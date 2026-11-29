@@ -34,6 +34,14 @@ const MSG = {
   PIN_SALAH: 'Nama atau PIN salah.',
   KASIR_TERKUNCI: 'Terlalu banyak PIN salah. Coba lagi 15 menit lagi.',
   SESI_KASIR_HABIS: 'Sesi kasir habis. Masuk lagi dengan PIN.',
+  AKUN_TIDAK_ADA: 'Email ini belum terdaftar. Cek lagi ejaannya, atau Daftar dulu.',
+  PASSWORD_LAMA_SALAH: 'Password lama salah.',
+  AKUN_BELUM_LENGKAP: 'Akun ini belum punya nomor HP. Hubungi admin OOT untuk reset password.',
+  NOMOR_HP_TIDAK_COCOK: 'Nomor HP tidak cocok dengan akun ini.',
+  RESET_TERKUNCI: 'Terlalu banyak nomor HP salah. Coba lagi 1 jam lagi, atau hubungi admin OOT.',
+  PASSWORD_PENDEK: 'Password minimal 6 karakter.',
+  NAMA_SEPERTI_EMAIL: 'Nama panggilan tidak boleh berisi email. Nama ini tampil di leaderboard.',
+  NAMA_SALAH: 'Nama panggilan 2-24 huruf.',
   EMAIL_PERLU_KONFIRMASI: 'Akun dibuat tapi butuh konfirmasi email. Hubungi admin OOT.',
   SEASON_TUTUP: 'Belum ada Season yang berjalan.',
   MISI_TIDAK_ADA: 'Misi tidak dikenal.',
@@ -51,6 +59,8 @@ export function errText(e) {
   const m = String(e?.message || e || '');
   for (const k of Object.keys(MSG)) if (m.includes(k)) return MSG[k];
   if (/rate limit|over_email_send_rate_limit/i.test(m)) return 'Terlalu sering minta kode. Tunggu sebentar lalu coba lagi.';
+  if (/should be different|same_password/i.test(m)) return 'Password baru harus beda dari password lama.';
+  if (/auth session missing/i.test(m)) return 'Sesi habis. Masuk lagi.';
   if (/expired|invalid.*otp|token has expired/i.test(m)) return 'Kode salah atau sudah kadaluarsa.';
   if (/invalid login credentials/i.test(m)) return 'Email atau password salah.';
   if (/anonymous sign-ins are disabled|signups not allowed/i.test(m)) return 'Pendaftaran sedang ditutup.';
@@ -83,6 +93,17 @@ export async function signUp(email, password) {
 }
 export async function signIn(email, password) {
   const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+}
+// Forgot password, no email sent (supabase/password_reset.sql): check the email has an account,
+// then set a new password when the phone number saved in the profile matches.
+export const emailRegistered = (email) => rpc('game_email_registered', { p_email: email });
+export async function resetPassword(email, phone, password) {
+  const r = await rpc('game_reset_password', { p_email: email, p_phone: phone, p_password: password });
+  if (r !== 'OK') throw new Error(r || 'Terjadi kesalahan.');
+}
+export async function setPassword(password) {
+  const { error } = await sb.auth.updateUser({ password });
   if (error) throw error;
 }
 export const isAnon = async () => !!(await session())?.user?.is_anonymous;

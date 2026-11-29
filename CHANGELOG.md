@@ -3,6 +3,20 @@
 Grand Tex Avenue – Kediri Stories (TEX CITY). Versions follow `MAJOR.MINOR.PATCH`.
 The version lives in `VERSION`, `GAME_VERSION` in `main.js` and the `main.js?v=` tag in `index.html`.
 
+## [1.4.4] - 2026-11-29
+
+### Added
+- Forgot password without email: "Lupa password?" on the login form opens a popup. Step 1 checks the email has an account ("Email ini belum terdaftar" if not). Step 2 asks for the phone number used at sign-up, a new password and the repeat; when the number matches, the password is changed and the player is logged in. Loading spinner, success and error states. After 5 wrong numbers in an hour the email is locked for that hour.
+- "ganti password" on the account line: popup with old password, new password and repeat; the old password is checked first.
+- Eye button on every password field to show or hide what was typed.
+- All fields are required on the sign-up, login and password forms: empty fields get a red outline and "Semua kolom wajib diisi."
+- The nickname may not contain "@" or be the part of the email before "@", since it is shown on the leaderboard and to other players (checked in the game and in `game_save_profile`).
+
+### Supabase (`supabase/password_reset.sql`, already run on the live project)
+- `game_email_registered(text)`, `game_reset_password(email, phone, password)` and the `game_reset_fails` table (wrong numbers, for the lock).
+- `game_save_profile` now rejects bad nicknames (`NAMA_SALAH`, `NAMA_SEPERTI_EMAIL`).
+- Trade-off: anyone who knows a player's email and phone number can set a new password. No reset email is sent, so no SMTP is needed.
+
 ## [1.4.3] - 2026-11-29
 
 ### Fixed

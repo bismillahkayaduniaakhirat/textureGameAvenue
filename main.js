@@ -6,7 +6,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
    TEX CITY / Grand Tex Avenue - mini open-world web game (Kediri, sunset)
    Edit CONFIG below. Server values (Supabase game_settings) override it.
    ========================================================= */
-export const GAME_VERSION = '1.4.3'; // keep in step with VERSION and CHANGELOG.md
+export const GAME_VERSION = '1.4.4'; // keep in step with VERSION and CHANGELOG.md
 window.__ootVersion = GAME_VERSION;
 const CONFIG = {
   FNB_RATE: 10, MERCH_RATE: 10, COIN_UNIT_RP: 15000, // Tex Coins per Rp15.000 (server: fnb_rate / merch_rate / coin_unit_rp)
@@ -2696,6 +2696,8 @@ async function authStep(step, msg = '', err = false) {
   $('aMsg').textContent = msg; $('aMsg').className = err ? 'err' : 'muted';
   $('auth').classList.remove('hidden');
   for (const el of document.querySelectorAll('#auth .aStep')) el.classList.toggle('hidden', el.id !== step);
+  if (!err) for (const el of document.querySelectorAll('#auth input.miss')) el.classList.remove('miss');
+  if (!err) for (const id of ['aPass', 'lPass']) $(id).eyeReset?.();
   if (step === 'authLogin') { setTimeout(() => $('lEmail').focus(), 50); return; }
   const editing = !!ON.me?.profile;
   // A password is needed only to create the account: when nobody is logged in, or for older
@@ -2717,9 +2719,9 @@ function renderAcct() {
   $('btnGuest').classList.toggle('hidden', !online || inn || ON.guest);
   // Same account line on the title screen and inside OOT STORE (so players can log out mid-game).
   const html = !online ? '' : inn
-    ? `Masuk sebagai <b>${esc(ON.me.name)}</b> · ◉ ${fmt(wallet().available)}${wallet().rank ? ` · peringkat #${wallet().rank}` : ''} · <a data-act="edit">ubah data</a> · <a data-act="out">keluar</a>`
+    ? `Masuk sebagai <b>${esc(ON.me.name)}</b> · ◉ ${fmt(wallet().available)}${wallet().rank ? ` · peringkat #${wallet().rank}` : ''} · <a data-act="edit">ubah data</a> · <a data-act="pw">ganti password</a> · <a data-act="out">keluar</a>`
     : ON.guest ? 'Mode tamu: progres hanya di HP ini. <a data-act="in">Daftar</a> · <a data-act="login">Masuk</a>' : '';
-  const acts = { edit: () => authStep('authProfile'), out: doLogout, in: () => authStep('authProfile'), login: () => authStep('authLogin') };
+  const acts = { edit: () => authStep('authProfile'), pw: () => pwOpen('change'), out: doLogout, in: () => authStep('authProfile'), login: () => authStep('authLogin') };
   for (const box of [$('acct'), $('storeAcct')]) {
     box.innerHTML = html;
     for (const a of box.querySelectorAll('a[data-act]')) a.onclick = acts[a.dataset.act];
@@ -2756,7 +2758,9 @@ $('aToSignup').onclick = () => authStep('authProfile');
 $('aSave').onclick = async () => {
   const name = $('aName').value.trim(), phone = $('aPhone').value.trim(), em = $('aEmail').value.trim().toLowerCase();
   const pass = $('aPass').value, needPass = !$('aPass').classList.contains('hidden');
+  if (missing(['aName', 'aPhone', 'aEmail', 'aPass'])) { authStep('authProfile', ALL_REQUIRED, true); return; }
   if (name.length < 2) { authStep('authProfile', 'Isi nama minimal 2 huruf.', true); return; }
+  if (looksLikeEmail(name, em)) { authStep('authProfile', NET.errText('NAMA_SEPERTI_EMAIL'), true); markMiss('aName'); return; }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { authStep('authProfile', 'Email tidak valid.', true); return; }
   if (needPass && pass.length < 6) { authStep('authProfile', 'Password minimal 6 karakter.', true); return; }
   let ph = phone.replace(/\D/g, '');
@@ -2771,12 +2775,97 @@ $('aSave').onclick = async () => {
 };
 $('lGo').onclick = async () => {
   const em = $('lEmail').value.trim().toLowerCase(), pass = $('lPass').value;
-  if (!em || !pass) { authStep('authLogin', 'Isi email dan password.', true); return; }
+  if (missing(['lEmail', 'lPass'])) { authStep('authLogin', ALL_REQUIRED, true); return; }
   $('lGo').disabled = true; $('aMsg').textContent = 'Masuk…'; $('aMsg').className = 'muted';
   try { await NET.signIn(em, pass); $('lPass').value = ''; await afterLogin(); }
   catch (e) { authStep('authLogin', NET.errText(e), true); }
   $('lGo').disabled = false;
 };
+/* ---------------- required fields + nickname check ---------------- */
+const ALL_REQUIRED = 'Semua kolom wajib diisi.';
+// Eye button on every password field, so players can check what they typed.
+const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.6 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';
+function eyeSet(btn, inp, show) {
+  inp.type = show ? 'text' : 'password'; btn.innerHTML = show ? EYE_OFF : EYE;
+  btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Lihat password'); btn.setAttribute('aria-pressed', show);
+}
+for (const inp of document.querySelectorAll('#auth input[type=password], #pwBox input[type=password]')) {
+  const wrap = document.createElement('span'), btn = document.createElement('button');
+  wrap.className = 'pwWrap'; btn.type = 'button'; btn.className = 'pwEye'; btn.tabIndex = -1;
+  inp.replaceWith(wrap); wrap.append(inp, btn); eyeSet(btn, inp, false);
+  btn.onmousedown = (e) => e.preventDefault();   // keep the keyboard open on phones
+  btn.onclick = () => eyeSet(btn, inp, inp.type === 'password');
+  inp.eyeReset = () => eyeSet(btn, inp, false);
+}
+function markMiss(id) { $(id).classList.add('miss'); }
+// Marks every empty visible field among ids; true when at least one is empty.
+function missing(ids) {
+  let any = false;
+  for (const id of ids) {
+    const el = $(id), empty = !el.classList.contains('hidden') && !el.value.trim();
+    el.classList.toggle('miss', empty); any ||= empty;
+  }
+  return any;
+}
+for (const el of document.querySelectorAll('#auth input, #pwBox input')) el.addEventListener('input', () => el.classList.remove('miss'));
+// The nickname is public (leaderboard, other players), so it must not show the email. Same rule as game_save_profile.
+const looksLikeEmail = (name, em) => name.includes('@') || name.toLowerCase() === em.split('@')[0];
+
+/* ---------------- password: forgot (email, then phone + new password) / change ---------------- */
+let pwMode = null;
+const PW_MODES = {
+  forgot: ['Lupa Password', 'Masukkan email akun kamu.', 'LANJUT', ['pwEmail']],
+  reset: ['Password Baru', 'Akun ditemukan. Masukkan nomor HP yang kamu pakai waktu daftar, lalu buat password baru.', 'SIMPAN', ['pwEmail', 'pwPhone', 'pwNew', 'pwNew2']],
+  change: ['Ganti Password', 'Masukkan password lama, lalu password baru.', 'SIMPAN', ['pwOld', 'pwNew', 'pwNew2']],
+};
+// kind: '' | 'load' (spinner) | 'ok' | 'err'
+function pwState(kind, text = '') { $('pwMsg').className = kind; $('pwMsg').textContent = text; }
+function pwOpen(mode, err = '') {
+  pwMode = mode;
+  const [title, text, go, fields] = PW_MODES[mode];
+  $('pwTitle').textContent = title; $('pwText').textContent = text; $('pwGo').textContent = go;
+  const email = mode === 'reset' ? $('pwEmail').value : $('lEmail').value.trim();
+  for (const id of ['pwEmail', 'pwPhone', 'pwOld', 'pwNew', 'pwNew2']) { $(id).classList.toggle('hidden', !fields.includes(id)); $(id).classList.remove('miss'); $(id).value = ''; }
+  $('pwEmail').value = mode === 'change' ? '' : email; $('pwEmail').disabled = mode === 'reset';
+  $('pwGo').disabled = false; $('pwGo').classList.remove('hidden'); $('pwCancel').textContent = 'Batal';
+  pwState(err ? 'err' : '', err);
+  for (const id of ['pwOld', 'pwNew', 'pwNew2']) $(id).eyeReset?.();
+  $('pwBox').classList.remove('hidden');
+  setTimeout(() => $(fields[mode === 'reset' ? 1 : 0]).focus(), 50);
+}
+function pwDone(text) { pwState('ok', text); $('pwGo').classList.add('hidden'); $('pwCancel').textContent = 'TUTUP'; }
+$('aForgot').onclick = () => pwOpen('forgot');
+$('pwCancel').onclick = () => $('pwBox').classList.add('hidden');
+$('pwGo').onclick = async () => {
+  const email = $('pwEmail').value.trim().toLowerCase(), old = $('pwOld').value, nw = $('pwNew').value;
+  if (missing(PW_MODES[pwMode][3])) { pwState('err', ALL_REQUIRED); return; }
+  if (pwMode !== 'change' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { pwState('err', 'Email tidak valid.'); return; }
+  if (pwMode !== 'forgot') {
+    if (nw.length < 6) { pwState('err', 'Password minimal 6 karakter.'); return; }
+    if (nw !== $('pwNew2').value) { pwState('err', 'Ulangi password baru: belum sama.'); return; }
+  }
+  $('pwGo').disabled = true; pwState('load', pwMode === 'forgot' ? 'Mencari akun…' : 'Menyimpan…');
+  try {
+    if (pwMode === 'forgot') {
+      if (!(await NET.emailRegistered(email))) throw new Error('AKUN_TIDAK_ADA');
+      pwOpen('reset');
+    } else if (pwMode === 'reset') {
+      await NET.resetPassword(email, $('pwPhone').value, nw);
+      await NET.signIn(email, nw);
+      $('auth').classList.add('hidden');
+      pwDone('Password baru tersimpan. Kamu sudah masuk, lanjut main!');
+      await afterLogin();
+    } else {
+      const em = (await NET.session())?.user?.email;
+      try { await NET.signIn(em, old); } catch { throw new Error('PASSWORD_LAMA_SALAH'); }
+      await NET.setPassword(nw);
+      pwDone('Password berhasil diganti.');
+    }
+  } catch (e) { pwState('err', NET.errText(e)); }
+  $('pwGo').disabled = false;
+};
+$('pwBox').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('pwGo').classList.contains('hidden')) $('pwGo').click(); });
 $('authProfile').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('aSave').click(); });
 $('authLogin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('lGo').click(); });
 if (NET) {
