@@ -182,7 +182,7 @@
       <input id="lEmail" type="email" placeholder="email@kamu.com" autocomplete="email">
       <input id="lPass" type="password" placeholder="Password" autocomplete="current-password">
       <div class="row"><button id="lCancel" class="ghost">Batal</button><button id="lGo">MASUK</button></div>
-      <p class="aSwitch">Belum punya akun? <a id="aToSignup">Daftar</a><br>Lupa password? Hubungi admin OOT.</p>
+      <p class="aSwitch">Belum punya akun? <a id="aToSignup">Daftar</a><br><a id="aForgot">Lupa password?</a></p>
     </div>
     <p id="aMsg" class="muted"></p>
   </div>
@@ -209,6 +209,21 @@
   </div>
 </div>
 
+<!-- Password: forgot (sends a reset link), new password after the link, change while logged in -->
+<div id="pwBox" class="modal hidden">
+  <div class="card">
+    <div class="tag">PASSWORD</div>
+    <h2 id="pwTitle"></h2>
+    <p id="pwText"></p>
+    <input id="pwEmail" type="email" placeholder="email@kamu.com" autocomplete="email">
+    <input id="pwOld" type="password" placeholder="Password lama" autocomplete="current-password">
+    <input id="pwNew" type="password" placeholder="Password baru (min. 6 karakter)" autocomplete="new-password">
+    <input id="pwNew2" type="password" placeholder="Ulangi password baru" autocomplete="new-password">
+    <p id="pwMsg" role="status" aria-live="polite"></p>
+    <div class="row"><button id="pwCancel" class="ghost">Batal</button><button id="pwGo"></button></div>
+  </div>
+</div>
+
 <!-- Title screen -->
 <div id="title">
   <div class="titleBg"></div>
@@ -232,6 +247,6 @@
 
 <div id="loading">MEMUAT…</div>
 
-<script type="module" src="main.js?v=1.4.3"></script>
+<script type="module" src="main.js?v=1.4.4"></script>
 </body>
 </html>

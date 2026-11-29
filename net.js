@@ -9,6 +9,12 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 export const SUPABASE_URL = 'https://rlgzaboxcwhocdizgddg.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_ievNNyEc4CE3fx1BTtvQkQ_adBubjQE';
 
+// Read the reset-link result before createClient: detectSessionInUrl consumes and clears the hash.
+// 'ok' = opened from a valid password-reset email, 'bad' = expired or already-used link.
+const HASH = new URLSearchParams(location.hash.slice(1));
+export const resetLink = HASH.get('type') === 'recovery' ? 'ok' : HASH.get('error_code') ? 'bad' : null;
+if (resetLink === 'bad') history.replaceState(null, '', location.pathname + location.search);
+
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'oot_street_auth' },
 });
@@ -34,6 +40,8 @@ const MSG = {
   PIN_SALAH: 'Nama atau PIN salah.',
   KASIR_TERKUNCI: 'Terlalu banyak PIN salah. Coba lagi 15 menit lagi.',
   SESI_KASIR_HABIS: 'Sesi kasir habis. Masuk lagi dengan PIN.',
+  AKUN_TIDAK_ADA: 'Email ini belum terdaftar. Cek lagi ejaannya, atau Daftar dulu.',
+  PASSWORD_LAMA_SALAH: 'Password lama salah.',
   EMAIL_PERLU_KONFIRMASI: 'Akun dibuat tapi butuh konfirmasi email. Hubungi admin OOT.',
   SEASON_TUTUP: 'Belum ada Season yang berjalan.',
   MISI_TIDAK_ADA: 'Misi tidak dikenal.',
@@ -51,6 +59,8 @@ export function errText(e) {
   const m = String(e?.message || e || '');
   for (const k of Object.keys(MSG)) if (m.includes(k)) return MSG[k];
   if (/rate limit|over_email_send_rate_limit/i.test(m)) return 'Terlalu sering minta kode. Tunggu sebentar lalu coba lagi.';
+  if (/should be different|same_password/i.test(m)) return 'Password baru harus beda dari password lama.';
+  if (/auth session missing/i.test(m)) return 'Sesi habis. Minta link reset baru.';
   if (/expired|invalid.*otp|token has expired/i.test(m)) return 'Kode salah atau sudah kadaluarsa.';
   if (/invalid login credentials/i.test(m)) return 'Email atau password salah.';
   if (/anonymous sign-ins are disabled|signups not allowed/i.test(m)) return 'Pendaftaran sedang ditutup.';
@@ -83,6 +93,17 @@ export async function signUp(email, password) {
 }
 export async function signIn(email, password) {
   const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+}
+// Forgot password: the game says "email not registered" first (supabase/password_reset.sql),
+// then Supabase emails a link back to this page, where the player sets a new password.
+export const emailRegistered = (email) => rpc('game_email_registered', { p_email: email });
+export async function sendReset(email) {
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  if (error) throw error;
+}
+export async function setPassword(password) {
+  const { error } = await sb.auth.updateUser({ password });
   if (error) throw error;
 }
 export const isAnon = async () => !!(await session())?.user?.is_anonymous;

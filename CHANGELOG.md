@@ -3,6 +3,18 @@
 Grand Tex Avenue – Kediri Stories (TEX CITY). Versions follow `MAJOR.MINOR.PATCH`.
 The version lives in `VERSION`, `GAME_VERSION` in `main.js` and the `main.js?v=` tag in `index.html`.
 
+## [1.4.4] - 2026-11-29
+
+### Added
+- Forgot password: "Lupa password?" on the login form opens a popup that checks the email (`game_email_registered`, new `supabase/password_reset.sql`) and sends a Supabase reset link back to the game. Shows a loading spinner, then success, "Email ini belum terdaftar", or the error.
+- New-password popup when the game is opened from the reset link (expired or used links show a message and let the player ask for a new one).
+- "ganti password" on the account line: popup with old password, new password and repeat; the old password is checked first.
+
+### Supabase
+- `game_email_registered(text)` function (already run on the live project).
+- Auth Site URL set to `https://texturecoffee.id/grandtexavenue/` and that path added to Redirect URLs.
+- Still needed: custom SMTP in Authentication > Emails. Without it Supabase only sends reset emails to project team members.
+
 ## [1.4.3] - 2026-11-29
 
 ### Fixed

@@ -86,6 +86,13 @@ body.touch #radarWrap{width:110px;height:110px;bottom:auto;top:56px}
 #title{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;overflow:auto}
 #auth,#guestWarn{z-index:35}
 #askBox{z-index:45} /* above the title screen: MASUK / DAFTAR opens it from there */
+#pwBox{z-index:46} /* opened from the login form, and on top of everything after a reset link */
+#pwMsg{min-height:1.4em;margin:2px 0 12px;font-weight:700}
+#pwMsg.load{color:#6b5a48}
+#pwMsg.load::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:pwSpin .7s linear infinite}
+#pwMsg.ok{color:#137a2c}
+#pwMsg.err{color:var(--red)}
+@keyframes pwSpin{to{transform:rotate(360deg)}}
 .titleBg{position:absolute;inset:0;background:url(assets/cover.jpg) 70% 40%/cover;filter:blur(2px) brightness(.75)}
 .titleBg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(12,6,4,.92) 0,rgba(12,6,4,.85) 40%,rgba(12,6,4,.3) 70%,rgba(12,6,4,.15))}
 @media (orientation:portrait){.titleBg::after{background:rgba(12,6,4,.86)}}
