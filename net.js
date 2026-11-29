@@ -18,7 +18,7 @@ const MSG = {
   BELUM_LOGIN: 'Kamu belum login.',
   PROFIL_KOSONG: 'Lengkapi nama dan nomor HP dulu.',
   NOMOR_HP_SALAH: 'Nomor HP tidak valid. Contoh: 0812xxxxxxx',
-  NOMOR_HP_DIPAKAI: 'Nomor HP ini sudah dipakai akun lain.',
+  NOMOR_HP_DIPAKAI: 'Nomor HP ini sudah dipakai akun lain. Pakai nomor lain atau hubungi admin OOT.',
   KODE_TIDAK_ADA: 'Kode nota tidak ditemukan. Cek lagi hurufnya.',
   KODE_SUDAH_DIPAKAI: 'Kode nota ini sudah pernah dipakai.',
   TERLALU_BANYAK_COBA: 'Terlalu banyak kode salah. Coba lagi 1 jam lagi.',

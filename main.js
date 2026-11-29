@@ -6,7 +6,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
    TEX CITY / Grand Tex Avenue - mini open-world web game (Kediri, sunset)
    Edit CONFIG below. Server values (Supabase game_settings) override it.
    ========================================================= */
-export const GAME_VERSION = '1.4.2'; // keep in step with VERSION and CHANGELOG.md
+export const GAME_VERSION = '1.4.3'; // keep in step with VERSION and CHANGELOG.md
 window.__ootVersion = GAME_VERSION;
 const CONFIG = {
   FNB_RATE: 10, MERCH_RATE: 10, COIN_UNIT_RP: 15000, // Tex Coins per Rp15.000 (server: fnb_rate / merch_rate / coin_unit_rp)
@@ -2698,12 +2698,15 @@ async function authStep(step, msg = '', err = false) {
   for (const el of document.querySelectorAll('#auth .aStep')) el.classList.toggle('hidden', el.id !== step);
   if (step === 'authLogin') { setTimeout(() => $('lEmail').focus(), 50); return; }
   const editing = !!ON.me?.profile;
-  // A password is needed to sign up, and for older anonymous accounts to secure them.
-  const needPass = !editing || (NET && await NET.isAnon());
-  $('aTitle').textContent = editing ? 'Ubah Data' : 'Daftar Pemain';
+  // A password is needed only to create the account: when nobody is logged in, or for older
+  // anonymous accounts to secure them. Logged in without a profile = finish the profile only.
+  const user = NET ? (await NET.session())?.user : null;
+  const needPass = !user || !!user.is_anonymous;
+  $('aTitle').textContent = editing ? 'Ubah Data' : needPass ? 'Daftar Pemain' : 'Lengkapi Data';
   $('aPass').classList.toggle('hidden', !needPass);
-  $('aToLoginP').classList.toggle('hidden', editing);
-  $('aEmail').disabled = editing && !needPass;
+  $('aToLoginP').classList.toggle('hidden', !needPass);
+  $('aEmail').disabled = !needPass;
+  if (!needPass && !editing && user.email) $('aEmail').value = user.email;
   if (ON.me?.name) { $('aName').value = ON.me.name; $('aPhone').value = '0' + String(ON.me.phone || '').slice(2); $('aEmail').value = ON.me.email || ''; }
   setTimeout(() => $('aName').focus(), 50);
 }
@@ -2756,10 +2759,13 @@ $('aSave').onclick = async () => {
   if (name.length < 2) { authStep('authProfile', 'Isi nama minimal 2 huruf.', true); return; }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { authStep('authProfile', 'Email tidak valid.', true); return; }
   if (needPass && pass.length < 6) { authStep('authProfile', 'Password minimal 6 karakter.', true); return; }
+  let ph = phone.replace(/\D/g, '');
+  if (ph.startsWith('0')) ph = '62' + ph.slice(1); else if (ph.startsWith('8')) ph = '62' + ph;
+  if (!/^62\d{8,13}$/.test(ph)) { authStep('authProfile', NET.errText('NOMOR_HP_SALAH'), true); return; }
   $('aSave').disabled = true; $('aMsg').textContent = 'Menyimpan…'; $('aMsg').className = 'muted';
   try {
     if (needPass) await NET.signUp(em, pass);
-    await NET.saveProfile(name, phone, em); $('aPass').value = ''; await afterLogin();
+    await NET.saveProfile(name, ph, em); $('aPass').value = ''; await afterLogin();
   } catch (e) { authStep('authProfile', NET.errText(e), true); }
   $('aSave').disabled = false;
 };

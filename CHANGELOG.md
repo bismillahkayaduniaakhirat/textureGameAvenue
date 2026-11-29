@@ -3,6 +3,15 @@
 Grand Tex Avenue – Kediri Stories (TEX CITY). Versions follow `MAJOR.MINOR.PATCH`.
 The version lives in `VERSION`, `GAME_VERSION` in `main.js` and the `main.js?v=` tag in `index.html`.
 
+## [1.4.3] - 2026-11-29
+
+### Fixed
+- Players stuck in a sign-up loop: when the first profile save was rejected (wrong or already-used phone number), the account already existed without a profile, and every retry called sign-up again and failed with "Email ini sudah terdaftar". A logged-in player without a profile now gets a "Lengkapi Data" form (name + phone only, no password), and the profile is saved without signing up again.
+- The phone number is checked before the account is created, so a bad number no longer leaves an account without a profile. Numbers typed without the leading 0 (`812...`) are accepted.
+
+### Changed
+- "Nomor HP sudah dipakai" message now tells players to use another number or contact the OOT admin.
+
 ## [1.4.2] - 2026-11-28
 
 ### Changed
