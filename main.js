@@ -2697,6 +2697,7 @@ async function authStep(step, msg = '', err = false) {
   $('auth').classList.remove('hidden');
   for (const el of document.querySelectorAll('#auth .aStep')) el.classList.toggle('hidden', el.id !== step);
   if (!err) for (const el of document.querySelectorAll('#auth input.miss')) el.classList.remove('miss');
+  if (!err) for (const id of ['aPass', 'lPass']) $(id).eyeReset?.();
   if (step === 'authLogin') { setTimeout(() => $('lEmail').focus(), 50); return; }
   const editing = !!ON.me?.profile;
   // A password is needed only to create the account: when nobody is logged in, or for older
@@ -2782,6 +2783,21 @@ $('lGo').onclick = async () => {
 };
 /* ---------------- required fields + nickname check ---------------- */
 const ALL_REQUIRED = 'Semua kolom wajib diisi.';
+// Eye button on every password field, so players can check what they typed.
+const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.6 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';
+function eyeSet(btn, inp, show) {
+  inp.type = show ? 'text' : 'password'; btn.innerHTML = show ? EYE_OFF : EYE;
+  btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Lihat password'); btn.setAttribute('aria-pressed', show);
+}
+for (const inp of document.querySelectorAll('#auth input[type=password], #pwBox input[type=password]')) {
+  const wrap = document.createElement('span'), btn = document.createElement('button');
+  wrap.className = 'pwWrap'; btn.type = 'button'; btn.className = 'pwEye'; btn.tabIndex = -1;
+  inp.replaceWith(wrap); wrap.append(inp, btn); eyeSet(btn, inp, false);
+  btn.onmousedown = (e) => e.preventDefault();   // keep the keyboard open on phones
+  btn.onclick = () => eyeSet(btn, inp, inp.type === 'password');
+  inp.eyeReset = () => eyeSet(btn, inp, false);
+}
 function markMiss(id) { $(id).classList.add('miss'); }
 // Marks every empty visible field among ids; true when at least one is empty.
 function missing(ids) {
@@ -2814,6 +2830,7 @@ function pwOpen(mode, err = '') {
   $('pwEmail').value = mode === 'change' ? '' : email; $('pwEmail').disabled = mode === 'reset';
   $('pwGo').disabled = false; $('pwGo').classList.remove('hidden'); $('pwCancel').textContent = 'Batal';
   pwState(err ? 'err' : '', err);
+  for (const id of ['pwOld', 'pwNew', 'pwNew2']) $(id).eyeReset?.();
   $('pwBox').classList.remove('hidden');
   setTimeout(() => $(fields[mode === 'reset' ? 1 : 0]).focus(), 50);
 }
