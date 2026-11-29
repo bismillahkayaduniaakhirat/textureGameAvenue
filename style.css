@@ -92,6 +92,8 @@ body.touch #radarWrap{width:110px;height:110px;bottom:auto;top:56px}
 #pwMsg.load::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:pwSpin .7s linear infinite}
 #pwMsg.ok{color:#137a2c}
 #pwMsg.err{color:var(--red)}
+/* Empty required field, marked when the player presses SIMPAN / MASUK */
+input.miss{outline:2px solid var(--red);outline-offset:1px}
 @keyframes pwSpin{to{transform:rotate(360deg)}}
 .titleBg{position:absolute;inset:0;background:url(assets/cover.jpg) 70% 40%/cover;filter:blur(2px) brightness(.75)}
 .titleBg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(12,6,4,.92) 0,rgba(12,6,4,.85) 40%,rgba(12,6,4,.3) 70%,rgba(12,6,4,.15))}

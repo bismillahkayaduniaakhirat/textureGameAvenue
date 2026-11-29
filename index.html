@@ -209,13 +209,14 @@
   </div>
 </div>
 
-<!-- Password: forgot (sends a reset link), new password after the link, change while logged in -->
+<!-- Password: forgot (email, then phone number + new password), change while logged in -->
 <div id="pwBox" class="modal hidden">
   <div class="card">
     <div class="tag">PASSWORD</div>
     <h2 id="pwTitle"></h2>
     <p id="pwText"></p>
     <input id="pwEmail" type="email" placeholder="email@kamu.com" autocomplete="email">
+    <input id="pwPhone" type="tel" placeholder="Nomor HP waktu daftar" autocomplete="tel">
     <input id="pwOld" type="password" placeholder="Password lama" autocomplete="current-password">
     <input id="pwNew" type="password" placeholder="Password baru (min. 6 karakter)" autocomplete="new-password">
     <input id="pwNew2" type="password" placeholder="Ulangi password baru" autocomplete="new-password">
