@@ -1,0 +1,17 @@
+[{"id":"demo-indo-perdana","demo":true,"slug":"indo-perdana","name":"Indo Perdana Aksesoris","category":"Aksesori HP","address":"Jl. W.R. Supratman No. 04, Pocanan, Kota Kediri","lat":-7.81202898,"lon":112.01232172,"color":"#0b5fa5","wa":null,
+"description":"Toko aksesori HP. Barang dan harga di sini hanya contoh untuk uji coba.",
+"products":[
+{"id":1,"name":"Kabel Data USB-C 1 m","category":"Kabel","keywords":"casan cas charger type c","price":25000,"icon":"🔌","description":"Kabel data dan isi daya USB-C.","ready":true},
+{"id":2,"name":"Kabel Data Lightning 1 m","category":"Kabel","keywords":"casan cas charger iphone","price":35000,"icon":"🔌","description":"Kabel data dan isi daya untuk iPhone.","ready":true},
+{"id":3,"name":"Kepala Charger 20W","category":"Charger","keywords":"casan cas adaptor fast charging","price":75000,"icon":"⚡","description":"Adaptor isi daya cepat, satu port USB-C.","ready":true},
+{"id":4,"name":"Power Bank 10.000 mAh","category":"Charger","keywords":"powerbank baterai","price":165000,"icon":"🔋","description":"Dua port keluaran, ada lampu indikator.","ready":true},
+{"id":5,"name":"Tempered Glass","category":"Pelindung","keywords":"antigores anti gores kaca","price":20000,"icon":"📱","description":"Sebutkan tipe HP kamu di catatan pesanan.","ready":true},
+{"id":6,"name":"Softcase Bening","category":"Pelindung","keywords":"casing case silikon","price":15000,"icon":"📱","description":"Sebutkan tipe HP kamu di catatan pesanan.","ready":true},
+{"id":7,"name":"Headset Kabel Jack 3.5 mm","category":"Audio","keywords":"earphone handsfree","price":30000,"icon":"🎧","description":"Dengan mikrofon dan tombol jawab.","ready":true},
+{"id":8,"name":"TWS Bluetooth","category":"Audio","keywords":"earphone headset wireless","price":120000,"icon":"🎧","description":"Earphone nirkabel dengan kotak isi daya.","ready":true},
+{"id":9,"name":"Speaker Bluetooth Mini","category":"Audio","keywords":"salon spiker","price":95000,"icon":"🔊","description":"Speaker kecil, bisa pakai kartu memori.","ready":false},
+{"id":10,"name":"MicroSD 64 GB","category":"Memori","keywords":"kartu memori memory card","price":85000,"icon":"💾","description":"Dengan adaptor kartu SD.","ready":true},
+{"id":11,"name":"Holder HP Motor","category":"Aksesori","keywords":"dudukan pegangan spion","price":45000,"icon":"🏍️","description":"Dipasang di setang atau spion.","ready":true},
+{"id":12,"name":"Ring Light 26 cm","category":"Aksesori","keywords":"lampu tripod konten","price":null,"icon":"💡","description":"Harga tergantung stok, tanya admin.","ready":true}],
+"promos":[{"id":1,"title":"Belanja Rp100.000 dapat bonus","body":"Isi keranjang minimal Rp100.000, kode bonusnya ikut terkirim ke admin.","task":"belanja","target":100000,"reward":"Bonus softcase (contoh)","code":"DEMO-KOTA100"},
+{"id":2,"title":"Lihat-lihat dulu","body":"Lihat 5 barang di toko ini.","task":"lihat","target":5,"reward":"Diskon 5% (contoh)","code":"DEMO-LIHAT5"}]}]

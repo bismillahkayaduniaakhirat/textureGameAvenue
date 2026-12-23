@@ -115,15 +115,18 @@ export const me = () => rpc('game_me');
 export const saveProfile = (name, phone, email) => rpc('game_save_profile', { p_name: name, p_phone: phone, p_email: email || null });
 export const redeemCode = (code) => rpc('game_redeem', { p_code: code });
 export const buy = (item) => rpc('game_buy', { p_item: item });
-// TEX CITY (supabase/texcity.sql): missions, wardrobe, equip. Rewards are paid by the server only.
-export const missionStart = (id) => rpc('game_mission_start', { p_mission: id });
-export const missionDone = (id) => rpc('game_mission_done', { p_mission: id });
+// TEX CITY (supabase/texcity.sql): wardrobe, equip.
 export const wardrobeBuy = (item) => rpc('game_wardrobe_buy', { p_item: item });
 export const equip = (eq) => rpc('game_equip', { p_equip: eq });
 export const leaderboard = (limit = 50) => rpc('game_leaderboard', { p_limit: limit });
 // Partner coffee shops (supabase/places.sql). Hits feed the admin's game_place_stats.
 export const places = () => rpc('game_places_list');
 export const placeHit = (id, kind) => rpc('game_place_hit', { p_place: id, p_kind: kind }).catch(() => {});
+// Shops (supabase/toko.sql). Hits are counted per shop for its owner.
+export const shops = () => rpc('game_shops_list');
+export const shopDetail = (id) => rpc('game_shop_detail', { p_shop: id });
+export const shopSearch = (q) => rpc('game_shop_search', { p_q: q });
+export const shopHit = (id, kind) => rpc('game_shop_hit', { p_shop: id, p_kind: kind }).catch(() => {});
 export async function myVouchers() {
   const { data, error } = await sb.from('game_vouchers').select('*').order('created_at', { ascending: false });
   if (error) throw error;

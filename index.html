@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <script>/* texturecoffee.id/grandtextureauto needs the trailing slash so relative files load */if(/\/grandtextureauto$/.test(location.pathname))location.replace(location.pathname+'/'+location.search+location.hash);</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#1a0f08">
-<title>Grand Tex Avenue – Kediri Stories</title>
+<meta name="theme-color" content="#fff3dc">
+<title>Dolan Kediri: keliling kota, mampir tokonya</title>
+<meta name="description" content="Jelajahi Kota Kediri, temukan toko dan barang yang kamu cari, lalu pesan lewat WhatsApp.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1.8.2">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
@@ -16,50 +18,116 @@
 <body>
 <canvas id="game"></canvas>
 
+<!-- Loading screen (first in the page, so it shows before the game code arrives) -->
+<div id="loading" role="status" aria-label="Memuat">
+  <img class="ldLogo" src="assets/logo_dolan.svg" alt="Dolan Kediri">
+  <div class="ldBar"><div id="ldFill"></div></div>
+  <div class="ldRow"><span id="ldTip">Menata toko di Jalan Dhoho…</span><b id="ldPct">0%</b></div>
+</div>
+<script>window.__ldTips=(function(t,i){return setInterval(function(){document.getElementById('ldTip').textContent=t[i++%t.length]},1800)})(['Menyeberangi Sungai Brantas…','Menyeduh kopi di warkop…','Membuka rolling door toko…','Menggoreng tahu takwa…','Mengatur lampu merah Jalan Dhoho…'],0)</script>
+
 <!-- HUD -->
 <div id="hud" class="hidden">
   <div id="topRight">
     <div id="clock">18:00</div>
     <div id="coins"><span class="coinIcon">◉</span><span id="coinVal">0</span></div>
     <div id="daily"><span id="seasonName">Season 1</span> · <span id="earnVal">0</span></div>
-    <div id="hp"><span>♥</span><div id="hpBar"><div id="hpFill"></div></div></div>
   </div>
-  <button id="radarWrap" title="Buka peta (M)"><canvas id="radar" width="160" height="160"></canvas><span class="radarTag">PETA</span></button>
+  <button id="radarWrap" title="Buka peta (M)"><canvas id="radar" width="160" height="160"></canvas><span class="radarTag">Peta</span></button>
   <div id="areaName"></div>
-  <div id="missionBar" class="hidden"><div id="missionTitle"></div><div id="missionInfo"></div><div id="missionTimer"></div><button id="missionQuit" title="Batalkan misi">✕</button></div>
-  <div id="hurt"></div>
-  <div id="wasted" class="hidden"><div class="wTxt">WASTED</div><button id="btnRespawn">RESPAWN</button></div>
   <div id="dialog" class="hidden">
-    <button id="dlgSkip">SKIP ››</button>
+    <button id="dlgSkip">Lewati</button>
     <div class="dlgBox"><p id="dlgText"></p><span id="dlgName"></span><span id="dlgMore">▼</span></div>
   </div>
   <div id="toast" class="hidden"></div>
   <div id="bigText" class="hidden"></div>
-  <button id="btnStore" class="topBtn">TEX WALLET</button>
+  <button id="btnStore" class="topBtn">Tex Wallet</button>
+  <button id="btnCari" class="topBtn">🔍 Cari barang atau tempat</button>
+  <div id="navBar" class="hidden"><span id="navTxt"></span><button id="navStop" title="Berhenti">✕</button></div>
   <div id="mpInfo"></div>
+  <div id="tpNear" class="hidden"><div><b id="tpnName"></b><span id="tpnInfo"></span></div><a id="tpnMap" target="_blank" rel="noopener">Google Maps</a><button id="tpnFix">Toko saya / salah?</button></div>
   <div id="emotes"><button data-e="0">👋</button><button data-e="1">👍</button><button data-e="2">😊</button><button data-e="3">💃</button></div>
   <button id="btnMute" class="topBtn small">♪</button>
   <!-- touch controls -->
   <div id="stick"><div id="knob"></div></div>
   <div id="actBtns">
-    <button id="btnRun" class="act">LARI</button>
-    <button id="btnEnter" class="act">MOTOR</button>
-    <button id="btnJump" class="act">LOMPAT</button>
-    <button id="btnPunch" class="act">PUKUL</button>
+    <button id="btnRun" class="act"><i>🏃</i>Lari</button>
+    <button id="btnEnter" class="act"><i>🛵</i><span id="enterTxt">Motor</span></button>
+    <button id="btnJump" class="act"><i>⤴️</i>Lompat</button>
+    <button id="btnSapa" class="act"><i>👋</i>Sapa</button>
   </div>
   <button id="btnPoster" class="hidden">LIHAT POSTER <small>[E]</small></button>
-  <div id="keysHint">WASD gerak · Shift lari · Space lompat · F naik/turun motor · M peta · Q pukul · 1-4 emote · Drag mouse putar kamera</div>
+  <div id="keysHint">WASD gerak · Shift lari · Space lompat · F naik/turun motor · M peta · Q sapa · 1-4 emote · Geser mouse putar kamera · Scroll zoom</div>
 </div>
 
-<!-- Prompt for mission start -->
-<div id="prompt" class="modal hidden">
-  <div class="card">
-    <div class="tag">MISI</div>
-    <h2 id="pTitle"></h2>
-    <p id="pDesc"></p>
-    <div class="row"><button id="pNo" class="ghost">Nanti</button><button id="pYes">MULAI</button></div>
-  </div>
+<!-- Search across every shop -->
+<div id="cari" class="modal hidden"><div class="card wide">
+  <div class="tag">CARI</div><h2>Cari apa di Kediri?</h2>
+  <input id="cariQ" type="search" placeholder="Barang atau tempat: casan, bakso, kopi" autocomplete="off" aria-label="Nama barang atau tempat">
+  <button id="btnPasang">🏪 Tokomu belum ada? Pasang di peta</button>
+  <div id="cariRows"></div>
+  <button class="ghost full" data-tkclose="cari">Tutup</button>
+</div></div>
+
+<!-- An owner adds or corrects a shop (pasang.js) -->
+<div id="pasang" class="modal hidden"><div class="card">
+  <div class="tag">PASANG TOKO</div><h2>Pasang tokomu di sini</h2>
+  <p id="psLok" class="muted"></p>
+  <button id="psGps" class="ghost full">Pakai lokasi HP saya (GPS)</button>
+  <select id="psJenis" aria-label="Keperluan"></select>
+  <input id="psNama" maxlength="40" placeholder="Nama toko" autocomplete="organization" aria-label="Nama toko">
+  <select id="psKat" aria-label="Jenis toko"></select>
+  <input id="psWa" type="tel" maxlength="20" placeholder="Nomor WhatsApp toko" autocomplete="tel" aria-label="Nomor WhatsApp toko">
+  <input id="psNote" maxlength="160" placeholder="Catatan (alamat, patokan)" autocomplete="off" aria-label="Catatan">
+  <button id="psLihat" class="ghost full">Lihat papannya di bangunan ini</button>
+  <a id="psGo" class="btnLink wa" target="_blank" rel="noopener">Kirim pendaftaran lewat WhatsApp</a>
+  <p id="psNoWa" class="muted hidden">Nomor admin belum diisi, jadi WhatsApp akan memintamu memilih kontak sendiri.</p>
+  <button class="ghost full" data-tkclose="pasang">Batal</button>
+</div></div>
+
+<!-- Inside a shop -->
+<div id="tokoHud" class="hidden">
+  <div class="tkTop"><b id="tkName"></b><span id="tkDemo" class="hidden">CONTOH: barang & harga bukan data asli</span></div>
+  <button id="tkExit">Keluar toko</button>
+  <button id="tkNear" class="hidden"><span></span><small>[E]</small></button>
+  <div class="tkBar"><button id="btnList">Daftar barang</button><button id="btnCart">Keranjang</button><button id="btnAsk">Tanya admin</button><button id="btnPromo">Promo</button></div>
 </div>
+<div id="tkList" class="modal hidden"><div class="card wide">
+  <div class="tag">DAFTAR BARANG</div>
+  <input id="tlQ" type="search" placeholder="Cari di toko ini" autocomplete="off" aria-label="Cari di toko ini">
+  <div id="tlRows" class="tkGrid"></div>
+  <button class="ghost full" data-tkclose="tkList">Tutup</button>
+</div></div>
+<div id="tkCart" class="modal hidden"><div class="card">
+  <div class="tag">KERANJANG</div>
+  <div id="tcRows"></div><p id="tcTotal"></p><p id="tcCodes" class="muted"></p>
+  <div id="tcForm">
+    <input id="tcNama" maxlength="40" placeholder="Nama kamu" autocomplete="name" aria-label="Nama kamu">
+    <select id="tcKirim" aria-label="Ambil atau kirim"><option>Ambil di toko</option><option>Minta dikirim</option></select>
+    <input id="tcNote" maxlength="200" placeholder="Catatan (tipe HP, alamat kirim, dll.)" autocomplete="off" aria-label="Catatan">
+    <a id="tcGo" class="btnLink wa" target="_blank" rel="noopener">Pesan lewat WhatsApp</a>
+    <p id="tcNoWa" class="muted hidden">Nomor WhatsApp toko belum diisi, jadi WhatsApp akan memintamu memilih kontak sendiri.</p>
+    <p id="tcSent" class="hidden">Sudah terkirim di WhatsApp? <button id="tcClear" class="sm">Kosongkan keranjang</button></p>
+  </div>
+  <button class="ghost full" data-tkclose="tkCart">Lanjut lihat-lihat</button>
+</div></div>
+<div id="tkPromo" class="modal hidden"><div class="card">
+  <div class="tag">PROMO & MISI TOKO</div><div id="tpRows"></div>
+  <button class="ghost full" data-tkclose="tkPromo">Tutup</button>
+</div></div>
+<div id="tkItem" class="modal hidden"><div class="card">
+  <div id="tiPic"></div><h2 id="tiName"></h2><p id="tiPrice"></p><p id="tiDesc"></p>
+  <div id="tiQtyRow" class="qty"><button id="tiMin" aria-label="Kurangi">−</button><span id="tiQty">1</span><button id="tiPlus" aria-label="Tambah">+</button></div>
+  <button id="tiAdd" class="full"></button>
+  <button id="tiAsk" class="ghost full">Tanya admin soal barang ini</button>
+  <button class="ghost full" data-tkclose="tkItem">Tutup</button>
+</div></div>
+<div id="tkAsk" class="modal hidden"><div class="card">
+  <div class="tag">TANYA ADMIN</div><p id="taAbout"></p>
+  <textarea id="taText" rows="3" maxlength="300" placeholder="Tulis pertanyaanmu" aria-label="Pertanyaan"></textarea>
+  <a id="taGo" class="btnLink wa" target="_blank" rel="noopener">Kirim lewat WhatsApp</a>
+  <button class="ghost full" data-tkclose="tkAsk">Batal</button>
+</div></div>
 
 <!-- Partner coffee shop (rows in Supabase game_places) -->
 <div id="placeCard" class="modal hidden">
@@ -106,13 +174,12 @@
   <button id="wrClose" class="shopExit">KELUAR ✕</button>
 </div>
 
-<!-- opening cutscene (letterbox) -->
+<!-- opening cutscene (logo, city, first shop) -->
 <div id="cine" class="hidden">
-  <div class="cineBar top"></div><div class="cineBar bot"></div>
   <div id="cineCard"></div>
   <div id="cineCap"></div>
   <div id="cineFade"></div>
-  <button id="cineSkip">SKIP ››</button>
+  <button id="cineSkip">Lewati</button>
 </div>
 
 <!-- Store -->
@@ -157,7 +224,7 @@
     <canvas id="mapCanvas"></canvas>
     <div class="mapBar">
       <div class="tag">PETA KOTA KEDIRI</div>
-      <div class="mapBtns"><button id="mapTexture" title="Texture Coffee">T</button><button id="mapCenter" title="Posisi kamu">◎</button><button id="mapZoomOut">−</button><button id="mapZoomIn">+</button><button id="mapClose" class="close">TUTUP</button></div>
+      <div class="mapBtns"><button id="mapTexture" title="Texture Coffee">T</button><button id="mapCenter" title="Posisi kamu">◎</button><button id="mapZoomOut">−</button><button id="mapZoomIn">+</button><button id="mapClose" class="close">Tutup</button></div>
     </div>
   </div>
 </div>
@@ -229,25 +296,17 @@
 <div id="title">
   <div class="titleBg"></div>
   <div class="titleInner">
-    <img class="logo" src="assets/logo_title.png" alt="Grand Tex Avenue – Kediri Stories">
-    <p class="intro">Jelajahi kota, temukan berbagai hal menarik, dan bangun ceritamu sendiri bersama pemain lainnya.</p>
-    <ul class="how">
-      <li>Jelajahi kota dan kumpulkan Tex Coins melalui berbagai aktivitas dan misi.</li>
-      <li>Selesaikan misi secara berurutan, mulai dari perjalanan pertamamu di Grand Tex Avenue Kediri Stories.</li>
-      <li>Bermain bersama hingga 50 pemain dalam satu room dan berinteraksi menggunakan emote.</li>
-      <li>Kunjungi Texture Coffee untuk mengganti outfit dan aksesori karakter di OOT Wardrobe.</li>
-      <li>Dapatkan Tex Coins dari misi dan voucher fisik Texture Coffee: setiap belanja Rp15.000 dapat 1 voucher bernilai 10 Tex Coins.</li>
-    </ul>
+    <img class="logo" src="assets/logo_dolan.svg" alt="Dolan Kediri">
+    <p class="intro">Jalan-jalan keliling Kediri, mampir ke tokonya, pesan lewat WhatsApp.</p>
     <div id="acct" class="acct"></div>
-    <button id="btnPlay">MAIN SEKARANG</button>
-    <button id="btnLogin" class="hidden">MASUK / DAFTAR</button>
-    <button id="btnGuest" class="ghostBtn hidden">Main tanpa login (progres hanya di HP ini)</button>
-    <div class="rotate">Putar HP ke mode landscape biar lebih enak 📱↻</div>
+    <button id="btnPlay">Mulai jalan-jalan</button>
+    <button id="btnLogin" class="hidden">Masuk / daftar</button>
+    <button id="btnGuest" class="ghostBtn hidden">Main tanpa login</button>
+    <div class="rotate">Lebih lega kalau HP diputar mendatar.</div>
   </div>
 </div>
 
-<div id="loading">MEMUAT…</div>
 
-<script type="module" src="main.js?v=1.4.4"></script>
+<script type="module" src="main.js?v=1.8.2"></script>
 </body>
 </html>
