@@ -5,7 +5,7 @@
    Every kind of thing is ONE instanced mesh that is refilled when the player has walked a bit, so the cost stays flat.
    ========================================================= */
 export function createHidup(d) {
-  const { THREE, scene, P, freeAt, lam, canvasTex, merge, G, propMat, crownGeo, MAP, KOTA, BLD, LOT, wallMat, hemi, dir, sky, fog, WIND } = d;
+  const { THREE, scene, P, freeAt, lam, canvasTex, merge, G, propMat, crownGeo, MAP, KOTA, BLD, LOT, wallMat, hemi, dir, sky, fog, WIND, vehicles } = d;
   const H = { night: 0 }, R = 62, PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
   const rnd = (a, b, s = 0) => { const v = Math.sin(a * 12.9898 + b * 78.233 + s * 37.719) * 43758.5453; return v - Math.floor(v); };
   const dark = '#8a5230', wood = '#b9713f', cream = '#fff3dc', red = '#e2583e', teal = '#3f8f83', gold = '#f2b53c';
@@ -238,6 +238,7 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
       if (D < 1.9 && !p.love) { p.h = Math.atan2(p.x - P.pos.x, p.z - P.pos.z); p.go = p.cat ? 2.2 : 2.8; p.t = 1.1; }     // startled: runs off a little
       else if (p.love > 0) { p.love -= dt; p.go = 0; p.h = Math.atan2(P.pos.x - p.x, P.pos.z - p.z); }
       else if (p.t < 0) { p.go = Math.random() < 0.55 ? (p.cat ? 0.75 : 0.5) : 0; p.t = 1 + Math.random() * 3; p.h += (Math.random() - 0.5) * 2.4; if (p.kid) { p.h = Math.atan2(hen.x - p.x, hen.z - p.z) + (Math.random() - 0.5) * 0.8; p.go = Math.hypot(hen.x - p.x, hen.z - p.z) > 0.7 ? 0.9 : p.go; p.t = 0.7; } }
+      if (vehicles) for (const vv of vehicles()) { if (vv.x == null) continue; const vd = Math.hypot(vv.x - p.x, vv.z - p.z); if (vd < 3 && vd > 0.1) { p.h = Math.atan2(p.x - vv.x, p.z - vv.z); p.go = p.cat ? 3 : 3.5; p.t = 0.8; break; } }
       if (p.go) { const nx = p.x + Math.sin(p.h) * p.go * dt, nz = p.z + Math.cos(p.h) * p.go * dt; if (freeAt(nx, nz, 0.25)) { p.x = nx; p.z = nz; v = p.go; } else p.h += 1.8; }
       p.ph = (p.ph || 0) + v * dt * (p.cat ? 11 : 16); p.g.position.set(p.x, 0.03, p.z); { let a = (p.h - p.g.rotation.y) % (PI * 2); if (a > PI) a -= PI * 2; if (a < -PI) a += PI * 2; p.g.rotation.y += a * Math.min(1, 7 * dt); }
       const s = Math.sin(p.ph) * Math.min(1, v) * 0.75; if (p.cat) { [s, -s, -s, s].forEach((q, i) => { p.legs[i].rotation.x = q; }); const sit = p.sit = lerp(p.sit || 0, v ? 0 : 1, Math.min(1, 3 * dt)); p.body.rotation.x = -0.75 * sit; p.body.position.y = 0.24 + 0.015 * sit; p.head.rotation.x = 0.75 * sit; p.head.rotation.y = v ? 0 : Math.sin(t * 0.6 + p.h) * 0.5; p.legs[2].rotation.x = lerp(-s, 1.2, sit); p.legs[3].rotation.x = lerp(s, 1.2, sit); p.tail.rotation.set(-0.6 - sit * 0.7, 0, Math.sin(t * 2.2 + p.h) * 0.45); }

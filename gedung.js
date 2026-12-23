@@ -165,6 +165,27 @@ export function createGedung(d) {
       if (k === 'warung' && L > 4 && ok(-L * .2, 2.4) && room) { s.box(-L * .2, .42, 1.95, 2, .09, .34, '#b9713f'); for (const q of [-.8, .8]) s.box(-L * .2 + q, 0, 1.95, .08, .42, .28, '#8a5230'); }
       if (k === 'ruko' && r > .45 && L > 4.5) { const u = L * .3; s.box(u, h * .55, .3, .9, .6, .5, '#eef0ee'); s.box(u - .1, h * .55 + .1, .56, .5, .4, .02, '#9aa5a5'); }
     }
+    // --- fences for institutional buildings ---
+    if ((k === 'sekolah' || k === 'kampus' || k === 'kantor' || k === 'rs' || k === 'tk') && o.area > 50) {
+      const spd = 1.5, fh = k === 'rs' ? 1.6 : 1.2, ft = 0.22, gw = k === 'tk' ? 2 : 3;
+      const fpd = k === 'sekolah' || k === 'tk' ? 4 : k === 'kampus' || k === 'kantor' ? 3.5 : 2.5;
+      const fc = k === 'rs' ? '#c8bfb4' : '#d4cbbf', pc = k === 'rs' ? '#e8ddd0' : '#c0b4a4';
+      let bU0 = -L / 2, bU1 = L / 2, bW0 = 0;
+      for (let i = 0; i < n; i++) { const dx = p[i * 2] - mid[0], dz = p[i * 2 + 1] - mid[1]; bU0 = Math.min(bU0, dx * t[0] + dz * t[1]); bU1 = Math.max(bU1, dx * t[0] + dz * t[1]); bW0 = Math.min(bW0, dx * nn[0] + dz * nn[1]); }
+      bW0 = Math.max(bW0, -Math.max(L * .5, 8));
+      const fu0 = bU0 - spd, fu1 = bU1 + spd, fw0 = bW0 - spd;
+      let fw1 = ok(0, fpd) ? fpd : ok(0, spd + .5) ? spd + .5 : ok(0, 1) ? 1 : ok(0, .4) ? .4 : 0;
+      const fw1s = Math.max(fw1, .4);
+      if (ok(0, fw0)) s.box((fu0 + fu1) / 2, 0, fw0, fu1 - fu0, fh, ft, fc);
+      if (ok(fu0, (fw0 + fw1s) / 2)) s.box(fu0, 0, (fw0 + fw1s) / 2, ft, fh, fw1s - fw0, fc);
+      if (ok(fu1, (fw0 + fw1s) / 2)) s.box(fu1, 0, (fw0 + fw1s) / 2, ft, fh, fw1s - fw0, fc);
+      if (fw1 > 0) {
+        const gl = -gw / 2, gr = gw / 2;
+        if (gl - fu0 > .8 && ok((fu0 + gl) / 2, fw1)) s.box((fu0 + gl) / 2, 0, fw1, gl - fu0, fh, ft, fc);
+        if (fu1 - gr > .8 && ok((gr + fu1) / 2, fw1)) s.box((gr + fu1) / 2, 0, fw1, fu1 - gr, fh, ft, fc);
+        s.box(gl, 0, fw1, .36, fh + .5, .36, pc); s.box(gr, 0, fw1, .36, fh + .5, .36, pc);
+      }
+    }
     return top;
   };
   D.buffers = (GeoBuf) => ({ gwall: new GeoBuf(), gpart: new GeoBuf() });

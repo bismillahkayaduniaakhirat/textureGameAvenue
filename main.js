@@ -2944,7 +2944,7 @@ $('tpnFix').onclick = () => { if (!TOKO.busy()) PASANG.open(TEMPAT.near?.mine ? 
 KOTA.load().catch((e) => console.warn('kota', e)).then(() => { LOAD.city = 0.6; LOAD.show(); return Promise.allSettled([TOKO.load().then(async () => { const s = TOKO.shops[0]; if (!s) return; await KOTA.settle(s.x, s.z); TOKO.front(s); const [x, z, h] = homePos(); P.pos.set(x, 0, z); P.heading = h; }), TEMPAT.load().then(() => PASANG.restore()).catch((e) => console.warn('tempat', e))]); }).finally(() => { LOAD.city = 1; LOAD.show(); LOAD.done(); });
 
 HIDUP = createHidup({ THREE, scene, P, freeAt, lam, canvasTex, merge, G, propMat, crownGeo, MAP, KOTA: () => KOTA, BLD, LOT: CAFE_LOT, wallMat: wallMatV, gedMat: GEDUNG.wallMat, hemi, dir, sky: skyMat, fog: scene.fog, WIND, makeChar, randomPerson, animChar, emotePose, toast, sfx,
-  places: (x, z, r) => (TEMPAT.ready ? TEMPAT.around(x, z, r) : []), shops: () => TOKO.shops, low: () => GFX.i > 1, minute: () => gameMin, bikeSpeed: () => bike?.speed || 0 });
+  places: (x, z, r) => (TEMPAT.ready ? TEMPAT.around(x, z, r) : []), shops: () => TOKO.shops, low: () => GFX.i > 1, minute: () => gameMin, bikeSpeed: () => bike?.speed || 0, vehicles: () => [...cars, ...riders] });
 
 /* ---------------- update loop ---------------- */
 const clock = new THREE.Clock();
@@ -3016,6 +3016,7 @@ function update(dt) {
     if (cfg !== PED && ag.x != null) { // brakes for the player
       const s = Math.sin(ag.h), c = Math.cos(ag.h), dx = tgt.x - ag.x, dz = tgt.z - ag.z, ahead = dx * s + dz * c, stop = ahead > 0 && ahead < 10 && Math.abs(dx * c - dz * s) < 1.9;
       ag.v = lerp(ag.v ?? ag.spd, stop ? 0 : ag.spd, Math.min(1, (stop ? 5 : 1.5) * dt)); if (stop && ahead < 4.2) ag.v = 0;
+      for (const arr of [cars, riders]) for (const o of arr) { if (o !== ag && o.x != null) { const fa = (o.x - ag.x) * s + (o.z - ag.z) * c; if (fa > 0 && fa < 8 && Math.abs((o.x - ag.x) * c - (o.z - ag.z) * s) < 2) ag.v = Math.min(ag.v, fa < 4 ? 0 : ag.spd * (fa - 4) / 4); } }
     } else ag.v = ag.spd;
     advance(ag, ag.v * dt, cfg.maxC);
     let [x, z, h] = agentPos(ag, lane(ag));
@@ -3045,10 +3046,10 @@ function update(dt) {
     if (n.hi > 0 && n.x != null) { // greeted: stops, turns to the player, waves back
       n.hi -= dt; n.h = angLerp(n.h, Math.atan2(P.pos.x - n.x, P.pos.z - n.z), Math.min(1, 7 * dt)); n.c.group.rotation.y = n.h; animChar(n.c, 0, dt); emotePose(n.c, dt); continue;
     }
-    drive(n, PED, (a) => a.side * (a.e.w / 2 + 0.9));
+    drive(n, PED, (a) => a.side * (a.e.w / 2 + 1.6));
     { // sidewalk runs into a wall: step in toward the street centre at once, drift back out slowly
-      const off = (f) => n.side * (n.e.w / 2 + 0.9) * f;
-      let want = 0; for (const f of [1, 0.6, 0.3]) { const [px, pz] = agentPos(n, off(f)); if (freeAt(px, pz, 0.35)) { want = f; break; } }
+      const off = (f) => n.side * (n.e.w / 2 + 1.6) * f;
+      let want = 0; for (const f of [1, 0.92, 0.84]) { const [px, pz] = agentPos(n, off(f)); if (freeAt(px, pz, 0.35)) { want = f; break; } }
       n.f = n.f == null || want < n.f ? want : n.f + (want - n.f) * Math.min(1, 2 * dt);
       if (n.f < 0.999) [n.x, n.z] = agentPos(n, off(n.f));
     }
