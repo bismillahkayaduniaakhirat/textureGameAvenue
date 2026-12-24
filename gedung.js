@@ -68,7 +68,7 @@ export function createGedung(d) {
     masjid: [6, ['#fffaf0', '#eef6ec', '#fff3d6'], '', ['#e6e0d0']], gereja: [6, ['#fffaf2', '#f3e6d2'], 'pelana', ['#8a4a38', '#a5442e']], klenteng: [6, ['#e2583e', '#d94a34'], 'limas', ['#e8a22a']], pura: [6, ['#f0b98a'], 'limas', ['#6a4a3a']],
     rs: [2, ['#ffffff', '#eaf6f2', '#eef4fa'], '', ['#d9dfdc']], mall: [3, ['#f7f2ea'], '', ['#cfc8bd']], pasar: [5, ['#ffe2a8', '#d6ecd0', '#ffd0b0'], 'pelana', ['#4f8fb0', '#3f8f6a', '#c8603c']], hotel: [7, ['#fff0d6', '#f2dcc0', '#e6e9ea'], '', ['#c9b699']], bank: [2, ['#eaf2fb', '#fff6e2', '#eef4ea'], '', ['#c4c8c8']],
     minimarket: [3, ['#ffffff'], '', ['#d8d2c8']], spbu: [2, ['#ffffff'], '', ['#dfe3e3']], pabrik: [4, ['#e6ebe8', '#dfe6ee', '#efe6d4'], 'pelana', ['#8fa3a8', '#7f97a5', '#a8b0a8']], ruko: [5, ['#fff0cf', '#ffdca0', '#f7c0a0', '#bfe2d2', '#f7efe2', '#c4dfe8', '#f5cfc2'], '', null], warung: [5, ['#ffe6b8', '#f7c9a0', '#d8ecc8', '#ffd9a0'], 'limas', TILES], stasiun: [1, ['#fffaf0'], 'limas', ['#8a4a38']] };
-  D.load = async () => { const r = await fetch('assets/kota/gedung.json?v=1.8.6'); if (!r.ok) throw new Error('gedung ' + r.status); const j = await r.json(); D.kinds = j.kinds; D.b = j.b; D.ready = true; };
+  D.load = async () => { const r = await fetch('assets/kota/gedung.json?v=1.10.0'); if (!r.ok) throw new Error('gedung ' + r.status); const j = await r.json(); D.kinds = j.kinds; D.b = j.b; D.ready = true; };
   // hand the kinds of one pack to its buildings; key = 'i,j' or 'c' for the centre
   D.tag = (key, list) => { for (const [i, k, h, fx, fz, nx, nz, L] of D.b[key] || []) { const b = list[i]; if (!b || b.nm || b.lmk || b.cut) continue; b.gd = D.kinds[k]; b.h = b.hh = h; b.fr = L ? [fx, fz, nx, nz, L] : null; } };
 
@@ -146,7 +146,7 @@ export function createGedung(d) {
     } else if (k === 'pura') { // candi bentar: the split gate
       const w0 = ok(0, 4) ? 4 : 1.2; for (const u of [-1, 1]) for (const [x, y, ww] of [[1.7, 0, 1.6], [1.55, 1.5, 1.25], [1.4, 2.8, .95], [1.27, 3.9, .65], [1.12, 4.7, .35]]) s.box(u * x, y, w0, ww, 1.5, 1.1 - y * .1, y % 3 ? '#c8693c' : '#b9582f');
     } else if (k === 'rs') {
-      parapet('#ffffff', 1); s.box(0, h + .1, .3, 2.5, 2.5, .3, '#ffffff'); s.box(0, h + 1.12, .48, 1.8, .5, .12, '#2f9d6a'); s.box(0, h + .47, .48, .5, 1.8, .12, '#2f9d6a'); const w = Math.min(L * .5, 7); s.box(0, 3.1, room ? 1.6 : .6, w, .3, room ? 3.2 : 1.2, '#2f9d6a'); if (room) for (const u of [-1, 1]) s.box(u * (w / 2 - .3), 0, 2.9, .24, 3.1, .24, '#ffffff');
+      parapet('#ffffff', 1); s.box(0, h + .1, .3, 2.5, 2.5, .3, '#ffffff'); s.box(0, h + 1.12, .48, 1.8, .5, .12, '#2f9d6a'); s.box(0, h + .47, .48, .5, 1.8, .12, '#2f9d6a'); const w = Math.min(L * .5, 7), ky = h < 5.5 ? 2.35 : 3.1; /* low building: the name board hangs at 2.7, keep the canopy under it */ s.box(0, ky, room ? 1.6 : .6, w, .3, room ? 3.2 : 1.2, '#2f9d6a'); if (room) for (const u of [-1, 1]) s.box(u * (w / 2 - .3), 0, 2.9, .24, ky, .24, '#ffffff');
     } else if (k === 'mall') {
       parapet('#e2583e', 1.6);  s.box(0, 3.9, room ? 2 : .7, Math.min(L * .5, 14), .4, room ? 4 : 1.4, '#f2c14e'); for (const [u, w] of [[-.22, -.1], [.2, .12], [.02, -.24]]) sc.box(u * o.lu * .7, h + .25, w * o.lw, 3, 1.6, 2.4, '#b9c2c4');
       if (room) for (const u of [-1, 1]) s.box(u * (Math.min(L * .5, 14) / 2 - .5), 0, 3.6, .5, 3.9, .5, '#fffaf0');
@@ -174,16 +174,23 @@ export function createGedung(d) {
       for (let i = 0; i < n; i++) { const dx = p[i * 2] - mid[0], dz = p[i * 2 + 1] - mid[1]; bU0 = Math.min(bU0, dx * t[0] + dz * t[1]); bU1 = Math.max(bU1, dx * t[0] + dz * t[1]); bW0 = Math.min(bW0, dx * nn[0] + dz * nn[1]); }
       bW0 = Math.max(bW0, -Math.max(L * .5, 8));
       const fu0 = bU0 - spd, fu1 = bU1 + spd, fw0 = bW0 - spd;
-      let fw1 = ok(0, fpd) ? fpd : ok(0, spd + .5) ? spd + .5 : ok(0, 1) ? 1 : ok(0, .4) ? .4 : 0;
-      const fw1s = Math.max(fw1, .4);
+      // front line: the deepest one that is mostly clear of the road. A gang right at the door leaves only a strip along the wall, and that still gets a fence.
+      const okF = (u, w) => { const q = s.P(u, 0, w); return free(q[0], q[2], .2); };
+      const share = (w) => { let a = 0, c = 0; for (let u = fu0; u <= fu1; u += 1.5) { c++; if (okF(u, w)) a++; } return a / (c || 1); };
+      let fw1 = .45, bs = 0; for (const w of [fpd, spd + .5, 1, .45]) { const q = share(w); if (q > bs) { bs = q; fw1 = w; } if (q >= .75) break; }
       if (ok(0, fw0)) s.box((fu0 + fu1) / 2, 0, fw0, fu1 - fu0, fh, ft, fc);
-      if (ok(fu0, (fw0 + fw1s) / 2)) s.box(fu0, 0, (fw0 + fw1s) / 2, ft, fh, fw1s - fw0, fc);
-      if (ok(fu1, (fw0 + fw1s) / 2)) s.box(fu1, 0, (fw0 + fw1s) / 2, ft, fh, fw1s - fw0, fc);
-      if (fw1 > 0) {
-        const gl = -gw / 2, gr = gw / 2;
-        if (gl - fu0 > .8 && ok((fu0 + gl) / 2, fw1)) s.box((fu0 + gl) / 2, 0, fw1, gl - fu0, fh, ft, fc);
-        if (fu1 - gr > .8 && ok((gr + fu1) / 2, fw1)) s.box((gr + fu1) / 2, 0, fw1, fu1 - gr, fh, ft, fc);
-        s.box(gl, 0, fw1, .36, fh + .5, .36, pc); s.box(gr, 0, fw1, .36, fh + .5, .36, pc);
+      if (ok(fu0, (fw0 + fw1) / 2)) s.box(fu0, 0, (fw0 + fw1) / 2, ft, fh, fw1 - fw0, fc);
+      if (ok(fu1, (fw0 + fw1) / 2)) s.box(fu1, 0, (fw0 + fw1) / 2, ft, fh, fw1 - fw0, fc);
+      if (bs > .1) {
+        let gc = 0; if (!okF(0, fw1)) { let bd = 1e9; for (let u = fu0 + gw; u <= fu1 - gw; u += .75) if (Math.abs(u) < bd && okF(u, fw1)) { bd = Math.abs(u); gc = u; } } // the gate opens in front of the door, or as near to it as the road allows
+        const gl = gc - gw / 2, gr = gc + gw / 2;
+        const rail = (u0, u1) => { // wall pieces between road mouths, with a post every few metres
+          const c = Math.max(1, Math.round((u1 - u0) / 1.2)), du = (u1 - u0) / c; let from = null; if (u1 - u0 < .5) return;
+          for (let q = 0; q <= c; q++) { const u = u0 + q * du, on = okF(u, fw1); if (on && from === null) from = u; if (from !== null && (!on || q === c)) { const to = on ? u : u - du; if (to - from > .4) { s.box((from + to) / 2, 0, fw1, to - from, fh, ft, fc); for (let v = from; v <= to + .01; v += Math.max(2.4, (to - from) / 12)) s.box(v, 0, fw1, .3, fh + .22, .3, pc); } from = null; } }
+        };
+        rail(fu0, gl); rail(gr, fu1);
+        for (const u of [gl, gr]) { s.box(u, 0, fw1, .42, fh + .7, .42, pc); s.box(u, fh + .7, fw1, .56, .14, .56, '#fffaf0'); }
+        for (let q = 0; q < 6; q++) s.box(gl - .3 - q * .3, .12, fw1 + .24, .06, fh, .06, '#5a6470'); s.box(gl - 1.05, fh, fw1 + .24, 1.7, .07, .07, '#5a6470'); s.box(gl - 1.05, .12, fw1 + .24, 1.7, .07, .07, '#5a6470'); // sliding gate, open
       }
     }
     return top;

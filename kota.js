@@ -12,11 +12,11 @@ export function createKota(d) {
   const oneway = onewayHit || (() => 0);
   const inCleared = (p) => { if (!cleared) return false; let a = 1e9, A = -1e9, c = 1e9, C = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); A = Math.max(A, p[i]); c = Math.min(c, p[i + 1]); C = Math.max(C, p[i + 1]); } for (const R of cleared) if (A > R.x0 && a < R.x1 && C > R.z0 && c < R.z1) return true; return false; };
   const [CX0, CX1, CZ0, CZ1] = crop;
-  const K = { ready: false, tiles: new Map(), base: null, box: null, img: null, imgScale: 5 };
+  const K = { water: [], ready: false, tiles: new Map(), base: null, box: null, img: null, imgScale: 5 };
   const lists = new Map(), packs = new Map();          // tile key -> what lies in it; pack key -> state
   const tkey = (i, j) => i * 4096 + j;
   const tileOf = (x, z) => { const [ox, oz] = toOsm(x, z); return [Math.floor((ox - CX0) / TILE), Math.floor((oz - CZ0) / TILE)]; };
-  const listAt = (i, j) => { const k = tkey(i, j); let l = lists.get(k); if (!l) lists.set(k, l = { roads: [], runs: [], bld: [], water: [], green: [], rails: [] }); return l; };
+  const listAt = (i, j) => { const k = tkey(i, j); let l = lists.get(k); if (!l) lists.set(k, l = { roads: [], runs: [], bld: [], water: [], green: [], rails: [], solid: [] }); return l; };
   const inCore = (ox, oz) => ox >= CX0 && ox < CX1 && oz >= CZ0 && oz < CZ1;
   const m = (a) => a.map((v) => v / 10);
   const pip = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
@@ -43,9 +43,10 @@ export function createKota(d) {
         run.p.push(s[2], s[3]);
       }
     }
-    for (const w of B.water) { const o = m(w.o), h = w.h.map(m), it = { o, h }; for (const [a, b] of tilesOf(o)) listAt(a, b).water.push(it); }
+    for (const w of B.water) { const o = m(w.o), h = w.h.map(m), it = { o, h }; K.water.push(it); for (const [a, b] of tilesOf(o)) listAt(a, b).water.push(it); }
     for (const [k, q] of B.green) { const p = m(q); for (const [a, b] of tilesOf(p)) listAt(a, b).green.push({ k, p }); }
     for (const q of B.rails) { const p = m(q); for (let i = 0; i + 3 < p.length; i += 2) { const s = p.slice(i, i + 4), [a, b] = tileOf((s[0] + s[2]) / 2, (s[1] + s[3]) / 2); listAt(a, b).rails.push(s); } }
+    for (const s of d.landmark?.solid || []) for (const [a, b] of tilesOf(s.p)) listAt(a, b).solid.push(s); // hand-built landmarks (landmark.js)
     for (const k of B.packs) packs.set(k.join(), { k, st: 0 });
     addRoads(roads, B.names); addGraph(m(B.graph.v), B.graph.e);
     // small-scale image of the city for the full map
@@ -77,7 +78,7 @@ export function createKota(d) {
       for (let o = 0; o < v.byteLength;) {
         const n = v.getUint8(o), h = v.getUint8(o + 1) / 4, k = v.getUint8(o + 2); o += 3; const p = new Array(n * 2); let cx = 0, cz = 0;
         for (let i = 0; i < n; i++, o += 4) { cx += p[i * 2] = v.getInt16(o, true) / 10 + ox; cz += p[i * 2 + 1] = v.getInt16(o + 2, true) / 10 + oz; }
-        if (inCleared(p)) continue; // footprint inside a hand-built landmark compound (e.g. Mako Polres): leave it out
+        if (inCleared(p) || d.landmark?.potong(p)) { all.push(null); continue; } // (null keeps the numbering that gedung.json refers to) footprint inside a hand-built landmark compound (e.g. Mako Polres): leave it out
         const b = { p, h, k, cx: cx / n, cz: cz / n }, [i, j] = tileOf(b.cx, b.cz); b.t = tkey(i, j); all.push(b);
         for (const [a, c] of tilesOf(p)) listAt(a, c).bld.push(b);
       }
@@ -97,11 +98,11 @@ export function createKota(d) {
       if (rd.c <= 3) { addStrip(bf.side, p, rd.w + 3.2, 0.03); addStrip(bf.major, p, rd.w, 0.06 + (3 - rd.c) * 0.004); }
       else if (rd.c <= 6) addStrip(bf.minor, p, rd.w, 0.05); else addStrip(bf.serv, p, rd.w, 0.04);
       if (rd.c <= 2) for (let q = 0; q + 3 < p.length; q += 2) { const dx = p[q + 2] - p[q], dz = p[q + 3] - p[q + 1], D = Math.hypot(dx, dz); if (oneway(p[q] + dx / 2, p[q + 1] + dz / 2, dx, dz)) continue; for (let s = 0; s < D; s += 6) { const e = Math.min(D, s + 3); addStrip(bf.dash, [p[q] + dx * s / D, p[q + 1] + dz * s / D, p[q] + dx * e / D, p[q + 1] + dz * e / D], 0.22, 0.075, 1, false); } }
-      if (rd.b && rd.c <= 6) for (const sg of [-1, 1]) { const q = offsetLine(p, sg * (rd.w / 2 + 0.15)), B = bf.bridge; for (let s = 0; s < q.length - 2; s += 2) { const a0 = B.v(q[s], 0, q[s + 1]), b0 = B.v(q[s + 2], 0, q[s + 3]), a1 = B.v(q[s], 1.1, q[s + 1]), b1 = B.v(q[s + 2], 1.1, q[s + 3]); B.idx.push(a0, b1, b0, a0, a1, b1); } }
+      if (rd.b && rd.c <= 6) for (const sg of [-1, 1]) { const q = offsetLine(p, sg * (rd.w / 2 + 0.15)), B = bf.bridge; for (let s = 0; s < q.length - 2; s += 2) { if (d.noRail?.((q[s] + q[s + 2]) / 2, (q[s + 1] + q[s + 3]) / 2)) continue; const a0 = B.v(q[s], 0, q[s + 1]), b0 = B.v(q[s + 2], 0, q[s + 3]), a1 = B.v(q[s], 1.1, q[s + 1]), b1 = B.v(q[s + 2], 1.1, q[s + 3]); B.idx.push(a0, b1, b0, a0, a1, b1); } }
     }
     for (const s of L.rails) { addStrip(bf.ballast, s, 3.2, 0.035, 0.3); for (const o of [-0.72, 0.72]) addStrip(bf.rail, offsetLine(s, o), 0.12, 0.11, 1, false); }
     for (const b of L.bld) {
-      if (b.t !== key) continue; if (b.gd) { d.gedung.draw(bf, b, (x, z) => !onRoadIn(L, x, z), d.isShop(b)); continue; } const p = b.p, n = p.length / 2, r = Math.abs(Math.sin(b.cx * 12.9898 + b.cz * 78.233) * 43758.5453) % 1, wc = WALLC[Math.floor(r * WALLC.length)]; let acc = 0;
+      if (b.t !== key) continue; if (b.gd) { d.gedung.draw(bf, b, (x, z, m) => !onRoadIn(L, x, z, m), d.isShop(b)); continue; } const p = b.p, n = p.length / 2, r = Math.abs(Math.sin(b.cx * 12.9898 + b.cz * 78.233) * 43758.5453) % 1, wc = WALLC[Math.floor(r * WALLC.length)]; let acc = 0;
       for (let q = 0; q < n; q++) {
         const e = (q + 1) % n, ax = p[q * 2], az = p[q * 2 + 1], bx = p[e * 2], bz = p[e * 2 + 1], D = Math.hypot(bx - ax, bz - az), u0 = acc / 8, u1 = (acc += D) / 8, W = bf.wall;
         const a0 = W.v(ax, 0, az, u0, 0, wc), b0 = W.v(bx, 0, bz, u1, 0, wc), a1 = W.v(ax, b.h, az, u0, b.h / 7, wc), b1 = W.v(bx, b.h, bz, u1, b.h / 7, wc); W.idx.push(a0, b1, b0, a0, a1, b1);
@@ -120,6 +121,7 @@ export function createKota(d) {
     g.fillStyle = 'rgb(255,0,0)'; for (const w of L.water) { g.beginPath(); path(g, w.o); for (const h of w.h) path(g, h); g.fill('evenodd'); }
     g.globalCompositeOperation = 'destination-out'; for (const [s, rd] of L.roads) { g.lineWidth = rd.w + 0.6; seg(g, s); } g.globalCompositeOperation = 'source-over';
     for (const b of L.bld) { g.fillStyle = `rgb(255,${Math.min(255, Math.round(b.h * 4))},0)`; g.beginPath(); path(g, b.p); g.fill(); }
+    for (const s of L.solid) { g.fillStyle = `rgb(255,${Math.min(255, Math.round(s.h * 4))},0)`; g.beginPath(); path(g, s.p); g.fill(); }
     const px = g.getImageData(0, 0, TILE, TILE).data; t.occ = new Uint8Array(TILE * TILE); t.hgt = new Uint8Array(TILE * TILE);
     for (let q = 0; q < t.occ.length; q++) if (px[q * 4 + 3] >= 128) { t.occ[q] = 1; t.hgt[q] = px[q * 4 + 1]; }
     // roadside trees: trunks block, so they go in after the buildings
@@ -129,7 +131,7 @@ export function createKota(d) {
       for (let s = 5; s < D && spots.length < 120; s += 19) {
         const r = Math.abs(Math.sin((p[q] + s) * 3.17 + p[q + 1] * 7.7) * 9973) % 1; if (r > (rd.c <= 3 ? 0.55 : 0.28)) continue;
         const sg = r * 100 % 1 < 0.5 ? 1 : -1, off = rd.w / 2 + 1.7, x = p[q] + dx * s / D - dz / D * off * sg, z = p[q + 1] + dz * s / D + dx / D * off * sg, [ox, oz] = toOsm(x, z), u = Math.floor(ox - CX0 - i * TILE), v = Math.floor(oz - CZ0 - j * TILE);
-        if (u < 2 || v < 2 || u > TILE - 3 || v > TILE - 3 || inCore(ox, oz)) continue;
+        if (u < 2 || v < 2 || u > TILE - 3 || v > TILE - 3 || inCore(ox, oz) || d.landmark?.di(x, z, 2)) continue;
         let ok = true; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (t.occ[(v + b) * TILE + u + a]) ok = false;
         if (ok && !onRoadIn(L, x, z)) { spots.push([x, z, 0.8 + r * 0.5]); t.occ[v * TILE + u] = 1; }
       }
@@ -143,14 +145,14 @@ export function createKota(d) {
       const [c, q] = img(true); q.save(); q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = '#f2e6c6'; q.fillRect(0, 0, TILE, TILE); q.restore();
       for (const f of L.green) { q.fillStyle = f.k === 2 ? '#cfe0a0' : '#b5d58a'; q.beginPath(); path(q, f.p); q.fill(); }
       q.fillStyle = '#8fcfe2'; for (const w of L.water) { q.beginPath(); path(q, w.o); for (const h of w.h) path(q, h); q.fill('evenodd'); }
-      q.fillStyle = '#dcc49a'; q.beginPath(); for (const b of L.bld) path(q, b.p); q.fill();
+      q.fillStyle = '#dcc49a'; q.beginPath(); for (const b of L.bld) path(q, b.p); for (const s of L.solid) if (s.h > 2.6) path(q, s.p); q.fill();
       q.strokeStyle = '#8d7b6a'; q.lineWidth = 2.4; for (const s of L.rails) seg(q, s);
       for (const [f, col, e] of [[(c1) => c1 > 6, '#e9dcc0', 0], [(c1) => c1 > 3 && c1 <= 6, '#fffdf6', 0], [(c1) => c1 <= 3, '#e0a94a', 3], [(c1) => c1 <= 3, '#ffd978', 0]]) { q.strokeStyle = col; for (const [s, rd] of L.roads) if (f(rd.c)) { q.lineWidth = rd.w + e; seg(q, s); } }
       t.img = c;
     }
     scene.add(t.grp); return t;
   }
-  function onRoadIn(L, x, z) { for (const [s, rd] of L.roads) { const dx = s[2] - s[0], dz = s[3] - s[1], q = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - s[0] - dx * q, z - s[1] - dz * q) < rd.w / 2 + 1) return true; } return false; }
+  function onRoadIn(L, x, z, m = 1) { for (const [s, rd] of L.roads) { const dx = s[2] - s[0], dz = s[3] - s[1], q = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - s[0] - dx * q, z - s[1] - dz * q) < rd.w / 2 + m) return true; } return false; }
   function hold(o, t, make) { if (!o.ref) { o.ref = 0; o.mesh = make(); scene.add(o.mesh); } o.ref++; (t.held ??= []).push(o); }
   function drop(k, t) {
     scene.remove(t.grp); t.grp.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) o.geometry.dispose(); });

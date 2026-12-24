@@ -19,14 +19,14 @@ tahu tokonya di mana. Dolan Kediri mempertemukan mereka:
   barang, masukkan ke keranjang, lalu checkout atau bertanya — semuanya diarahkan ke
   **WhatsApp admin toko** dengan pesan berisi daftar barang.
 - **Toko**: **bayar sekali** untuk masuk peta (passive income buat pemilik game).
-  Tiap toko mengatur sendiri promo/misinya — tidak ada misi global seperti game lama.
+  Tiap toko mengatur sendiri promonya. Misi warga (ojek dan misi lucu) milik game.
 - **Kunci jualannya: akurasi.** Target pelanggan adalah toko. Kalau tokonya tidak ada
   atau salah tempat di peta, mereka tidak mau pasang. Maka peta harus semirip mungkin
   dengan Kota Kediri asli.
 
 ---
 
-## 2. Status terakhir — v1.8.2 (2026-12-23)
+## 2. Status terakhir — v1.10.0 (2026-12-24)
 
 Versi dicatat di tiga tempat yang harus selalu seiring: `VERSION`, `GAME_VERSION` di
 `main.js`, dan tag `?v=` di `index.html` serta impor antar-modul. Riwayat lengkap ada
@@ -57,7 +57,23 @@ di [CHANGELOG.md](CHANGELOG.md).
   karakter + kendaraan + pohon dibuat di kode (`bentuk.js`), halaman awal dengan
   video pembuka, logo & nama sendiri, peta mini, dan backsound.
 
+- **Misi** (`misi.js`): ojek tanpa henti dengan 20 penumpang dan 16 misi cerita lucu, isinya dari database (`MISI.md`).
+- **Tempat usaha** (`toko.js`): semua bisa dimasuki; yang belum terdaftar diberi keterangan. Kedai terdaftar punya minigame kopi (`kopi.js`).
+  Hadiahnya koin.
+- **Dolan Mart** (`mart.js`, `busana.js`): koin dibelanjakan untuk 25 barang yang bisa
+  dipakai karakter. Mencoba gratis, membeli harus login.
+- **Akun Dolan Kediri sendiri** (`akun.js`, `net.js`): memakai proyek Supabase sendiri,
+  terpisah sepenuhnya dari game lama (Tex Avenue), yang tidak diubah.
+- **Enam landmark** (`landmark.js`): Taman dan Bundaran Sekartaji, Gereja Merah, Monumen
+  Kediri Syu, SMAN 1, SMAN 2. Dibuat dari foto pemilik; ukurannya perkiraan dari foto.
+- **HP selalu mendatar**: `index.html` memuat game dalam bingkai yang diputar saat HP tegak.
+- **Kendaraan** (`wahana.js`): motor, vespa, mobil, jip, angkot, becak, helikopter di
+  Bandara Gudang Garam, dan kereta kuda rahasia. Letak bandara di game ini karangan.
+
 ### Belum / batasan jujur
+
+- SQL (`dolan.sql`, `toko.sql`, `places.sql`) sudah dijalankan di proyek Supabase
+  Dolan Kediri pada 24 Desember 2026.
 
 - **Belum 100% akurat.** Data sekolah rata-rata meleset ~20 m; toko kecil bisa lebih
   jauh. **491 tempat ditandai "belum dicek".** Kantor kelurahan belum lengkap.
@@ -72,7 +88,7 @@ di [CHANGELOG.md](CHANGELOG.md).
 
 - **Static site, tanpa build step.** Dibuka langsung sebagai file.
 - **Three.js 0.160** via importmap dari CDN, modul ES.
-- **Supabase** (JS SDK) untuk akun pemain, dompet, toko, dll.
+- **Supabase** untuk akun pemain, koin, belanjaan, dan toko.
 - **Netlify** untuk hosting (`_headers`).
 - Jalan lokal: `python3 -m http.server 8123` (lihat `.claude/launch.json`), lalu buka
   `http://localhost:8123`.
@@ -89,15 +105,21 @@ di [CHANGELOG.md](CHANGELOG.md).
 | `bentuk.js` | Geometri yang dibuat di kode: orang, motor, mobil, pohon, properti. |
 | `kota.js` | Memuat kota dari paket data, bikin mesh tiap petak 256 m, grid tabrakan. |
 | `gedung.js` | Menggambar bangunan per jenis (sekolah, hotel, masjid, dll.) + papan nama. |
+| `landmark.js` | Enam landmark khusus, menggantikan bangunan otomatis di lokasinya. |
 | `hidup.js` | Yang membuat jalanan "hidup": properti jalan, jemuran, gerobak, hewan, siang-malam — semua mengikuti konteks bangunan sekitar. |
 | `tempat.js` | Tempat nyata: papan nama (canvas), titik+nama di peta, pencarian, kartu + tombol Google Maps. |
 | `toko.js` | Toko yang bisa dimasuki: rak barang, keranjang, checkout WhatsApp. |
 | `pasang.js` | Form "Pasang toko" untuk pemilik yang tokonya belum terpetakan. |
-| `net.js` | Supabase: akun, login, dompet, sinkronisasi. |
+| `misi.js` | Misi cerita, ojek, tokoh-tokohnya, dan daftar misi. |
+| `mart.js` | Layar Dolan Mart: pilih, coba, beli, pakai. |
+| `busana.js` | Bentuk 3D barang yang dijual. Id dan harga harus sama dengan `supabase/dolan.sql`. |
+| `akun.js` | Daftar, masuk, pemulihan, koin tamu dan koin akun. |
+| `wahana.js` | Semua kendaraan, parkir keliling, bandara, kereta kuda. |
+| `net.js` | Panggilan ke Supabase: akun Dolan Kediri, toko, main bareng. |
 
 ### Halaman
 
-- `index.html` — game. `admin.html` — panel admin toko. `kasir.html` — login kasir.
+- `index.html` — game. Satu-satunya halaman; panel admin dan kasir game lama sudah dihapus.
 
 ### Data kota (`assets/kota/`)
 
@@ -117,6 +139,8 @@ di [CHANGELOG.md](CHANGELOG.md).
 
 ### Supabase (`supabase/`)
 
+- `dolan.sql` — akun, koin, misi, dan belanja Dolan Kediri (`dolan_*`). Berdiri sendiri,
+  tidak menyentuh tabel game lama. Aman dijalankan ulang.
 - `schema.sql`, `texcity.sql` — tabel dasar (pemain, dompet, dsb.) warisan game lama.
 - `toko.sql` — tabel toko Dolan Kediri (yang bisa dimasuki & dipesan).
 - `places.sql`, `kasir_pin.sql`, `password_reset.sql`, `milestone_notify.sql`,

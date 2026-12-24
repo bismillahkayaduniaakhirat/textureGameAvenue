@@ -3,6 +3,48 @@
 Dolan Kediri (formerly Grand Tex Avenue – Kediri Stories). Versions follow `MAJOR.MINOR.PATCH`.
 The version lives in `VERSION`, `GAME_VERSION` in `main.js` and the `main.js?v=` tag in `index.html`.
 
+## [1.10.0] - 2026-12-24
+
+### Added
+- Missions, events, places and passengers come from the database, with `assets/misi.json` as fallback. Guide: `MISI.md`. `?koordinat` shows the player's position.
+- Jet skis on the Brantas with four docks, and a river mission.
+- Texture Coffee, Tropis Coffee and Lastay can be entered, with their real menus (`assets/toko_demo.json`). Tropis prices are from May 2025, Lastay prices from a visitor's photo; Lastay's position is approximate.
+- Every business can be entered. One that has not joined shows "Toko ini belum masuk game", has an empty room for its category and no invented goods. Schools, places of worship, banks, offices, police and hospitals stay closed.
+- A yellow ring marks the door of every business. Stepping into it on foot opens a joined shop, or a pop-up saying the shop is not registered yet with buttons to look inside or register it. Not shown while riding or on a mission.
+- Coffee minigame in the three coffee shops (`kopi.js`). Coins are granted by the server as mission `kopi`.
+- Six landmarks modelled after the owner's photos (`landmark.js`): Taman Sekartaji, Bundaran Sekartaji, Gereja Merah, Monumen Kediri Syu, SMAN 1 and SMAN 2. Sizes are estimated from the photos.
+- Phones always show the game in landscape, also when held upright and on iPhones. The map sits bottom left, the stick bottom right with the action buttons curving around it; emotes fold into one button.
+
+### Changed
+- Dolan Kediri has its own Supabase project. Accounts, coins, missions, shops and rooms no longer share anything with Tex Avenue, whose project is unchanged.
+- Dolan Mart has its own building. This supersedes the 1.9.0 note that it replaced Texture Coffee: that building and the partner coffee spots are back.
+
+### Fixed
+- Toasts no longer cover each other.
+- The partner card no longer opens on top of a coffee shop that is being entered; it appears after leaving.
+
+## [1.9.0] - 2026-12-24
+
+### Added
+- Missions (`misi.js`). An endless ojek job with 20 passengers (some in a hurry, some who hate speeding) and 15 story missions given by characters around the city: tofu and pecel deliveries, a runaway cat, escaped chickens, lost sandals, a shy pocong, a jaranan dance, selfies, a late groom, balloons, a bakso run, a street race, a tuyul chase, a helicopter patrol and one secret mission. They pay coins, have a minimum time and a cooldown, and appear on the map and in the new Misi list.
+- Dolan Mart (`mart.js`, `busana.js`). Coins buy 25 wearable items with a 3D preview. Trying on is free; buying needs an account. Bought items are visible to other players.
+- Dolan Kediri accounts (`akun.js`, `net.js`, `supabase/dolan.sql`): own tables and functions (`dolan_*`), name and password, recovery code. Coins, purchases and cooldowns are decided on the server. A guest's coins (100 at most) move to the new account.
+- More vehicles (`wahana.js`): sport bikes, vespas, cars, jeeps, racing cars, pickups, angkot, becak, two helicopters and a hidden horse carriage. Empty vehicles are always parked near the player, and traffic uses the same mix.
+- Bandara Gudang Garam with a runway, terminal, tower, hangar and two helipads. Helicopters fly over the whole city and can be left only after landing on open ground. The airport's position in the game is made up.
+
+### Changed
+- The Texture Coffee building is now Dolan Mart.
+
+### Removed
+- Everything left from Tex Avenue: Tex Wallet, vouchers, milestones, cashier codes, posters, `admin.html`, `kasir.html`, `tools/build_char.py` and the Texture and OutOfTex assets.
+
+### Fixed
+- Traffic deadlock at junctions. The braking rule for the vehicle ahead now covers only vehicles going the same way, merging vehicles no longer wait for each other, and a vehicle stuck for 3 s pushes through. In simulations at 38 junctions (90-120 s each) the longest stop was 11.8 s and none was permanent. Vehicles that push through can still overlap for a moment.
+- Low hospitals had no front fence and gate (RSUD Dr. Soetomo), and their canopy covered the name board.
+- Name boards of other places, grass and bushes no longer appear inside the Mako Polres Kediri Kota yard.
+- The "KOTA KEDIRI MAPAN" letters on the Jembatan Brawijaya gateways now have a dark outline and are readable.
+- The old railings in the middle of Jembatan Brawijaya are gone; only the outer pair stays.
+
 ## [1.8.6] - 2026-12-24
 
 ### Fixed

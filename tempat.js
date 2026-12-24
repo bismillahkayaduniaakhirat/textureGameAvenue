@@ -18,7 +18,7 @@ export function createTempat(d) {
   const { THREE, scene, P, wallAt, taken } = d, T = { list: [], ready: false, near: null, cells: new Map() }, grid = new Map();
   const ck = (i, j) => i * 4096 + j, at = (x, z) => [Math.floor(x / CELL), Math.floor(z / CELL)];
   T.load = async () => {
-    const r = await fetch('assets/kota/tempat.json?v=1.8.6'); if (!r.ok) throw new Error('tempat ' + r.status); const B = await r.json();
+    const r = await fetch('assets/kota/tempat.json?v=1.10.0'); if (!r.ok) throw new Error('tempat ' + r.status); const B = await r.json();
     for (const [name, c, detail, x, z, street, src, sign, sure = 1, lapak = null] of B.p) {
       const cat = B.cats[c], p = { name, cat, detail, gx: x, gz: z, street, src, sign, sure, x, z };
       if (lapak) { const [a, b, nx, nz] = lapak; p.lapak = lapak; p.sign = [a + nx * 1.36, b + nz * 1.36, nx, nz, 3, 2.02]; } // street food: a tent at the kerb (hidup.js) with its name on the banner
@@ -30,7 +30,7 @@ export function createTempat(d) {
   };
   // ---- name boards: one texture + one mesh per 128 m cell ----
   function build(k) {
-    const items = []; for (const p of grid.get(k) || []) { if (!p.sign || taken(p)) continue; const s = p.mine || p.lapak ? p.sign : wallAt(p.sign); if (s) items.push([p, s]); }
+    const items = []; for (const p of grid.get(k) || []) { if (!p.sign || taken(p)) continue; const s = p.mine || p.lapak ? p.sign : wallAt(p.sign); if (s) { items.push([p, s]); p.tembok = s; p.pintu = null; } }
     if (!items.length) { T.cells.set(k, null); return; }
     const rows = Math.ceil(items.length / COLS), cv = document.createElement('canvas'); cv.width = COLS * CW * Q; cv.height = rows * CH * Q; const g = cv.getContext('2d'); g.scale(Q, Q);
     const pos = [], uv = [], idx = []; g.textBaseline = 'middle';
@@ -50,14 +50,34 @@ export function createTempat(d) {
   }
   const drop = (k, me) => { if (me) { scene.remove(me); me.geometry.dispose(); me.material.map.dispose(); me.material.dispose(); } T.cells.delete(k); };
   T.refresh = () => { for (const [k, me] of [...T.cells]) drop(k, me); };
+  // ---- yellow ring at the door of every business that can be entered; stepping into it calls d.onPintu ----
+  const RING = 60, MAXR = 240, rings = new THREE.InstancedMesh(d.ringGeo, d.ringMat, MAXR), M4 = new THREE.Matrix4(); rings.count = 0; rings.frustumCulled = false; rings.userData.marker = true; scene.add(rings);
+  // first free spot in front of the board; slides along the wall when a neighbour already has that spot
+  function pintu(p, ada) {
+    const ok = (x, z) => d.freeAt(x, z, 0.45) && !ada.some((q) => q !== p && Math.hypot(q.pintu[0] - x, q.pintu[1] - z) < 1.9), s = p.tembok || p.sign;
+    if (s) { const [a, b, nx, nz] = s; for (const o of [1.3, 1.9, 2.6, 3.4]) for (const l of [0, 1, -1, 2, -2, 3, -3, 4.5, -4.5, 6, -6]) { const x = a + nx * o - nz * l, z = b + nz * o + nx * l; if (ok(x, z)) return [x, z]; }
+      for (let r = 4; r < 10; r++) for (let i = -4; i <= 4; i++) { const t = Math.atan2(nz, nx) + i * 0.35, x = a + Math.cos(t) * r, z = b + Math.sin(t) * r; if (ok(x, z)) return [x, z]; } } // crowded front: nearest free spot on that side
+    else for (let r = 1; r < 16; r += 1.5) for (let i = 0; i < 12; i++) { const x = p.gx + Math.cos(i * Math.PI / 6) * r, z = p.gz + Math.sin(i * Math.PI / 6) * r; if (ok(x, z)) return [x, z]; }
+    return null;
+  }
+  let injak = null; // the ring the player stands in, so its pop-up shows once per visit
+  function updateRings(x, z) {
+    const list = []; for (const p of around(x, z, RING)) if (d.bisa(p) && !taken(p)) list.push(p);
+    const ada = list.filter((p) => p.pintu);
+    for (const p of list) if (!p.pintu && (p.pintu = pintu(p, ada))) ada.push(p);
+    rings.count = Math.min(MAXR, ada.length); for (let i = 0; i < rings.count; i++) { const [a, b] = ada[i].pintu; rings.setMatrixAt(i, M4.makeTranslation(a, d.groundY(a, b) + 0.2, b)); } rings.instanceMatrix.needsUpdate = true;
+  }
   let last = 0;
   T.update = () => {
     if (!T.ready) return; const { x, z } = P.pos; let left = 1;
     for (let i = Math.floor((x - NEAR) / CELL); i <= Math.floor((x + NEAR) / CELL); i++) for (let j = Math.floor((z - NEAR) / CELL); j <= Math.floor((z + NEAR) / CELL); j++) { const k = ck(i, j); if (left && !T.cells.has(k)) { build(k); left--; } }
     const now = performance.now(); if (now - last < 250) return; last = now;
     for (const [k, me] of T.cells) { const i = Math.round(k / 4096), j = k - i * 4096; if (Math.hypot((i + 0.5) * CELL - x, (j + 0.5) * CELL - z) > DROP) drop(k, me); }
-    let best = null, bd = 5; for (const p of around(x, z, 6)) { if (taken(p)) continue; const D = Math.hypot(p.x - x, p.z - z); if (D < bd) { bd = D; best = p; } }
+    updateRings(x, z);
+    let best = null, bd = 5; for (const p of around(x, z, 9)) { if (taken(p)) continue; const D = p.pintu ? Math.hypot(p.pintu[0] - x, p.pintu[1] - z) : Math.hypot(p.x - x, p.z - z); if (D < bd) { bd = D; best = p; } }
     if (best !== T.near) { T.near = best; d.onNear(best); }
+    if (injak && injak.pintu && Math.hypot(injak.pintu[0] - x, injak.pintu[1] - z) > 2) injak = null;
+    if (best?.pintu && bd < 1.15 && best !== injak && d.onPintu(best)) injak = best;
   };
   function* around(x, z, R) { for (let i = Math.floor((x - R) / CELL); i <= Math.floor((x + R) / CELL); i++) for (let j = Math.floor((z - R) / CELL); j <= Math.floor((z + R) / CELL); j++) yield* grid.get(ck(i, j)) || []; }
   T.around = around;

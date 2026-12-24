@@ -96,3 +96,11 @@ select * from (values
   ('Kedai Kopi Moe Kediri', 'kedai.kopimoe', 'Jl. Soekarno Hatta No.22, Katang, Sukorejo, Ngasem', -7.8076997, 112.0397898, false, 'Prospek dari OpenStreetMap, DI LUAR peta game')
 ) v(name, instagram, address, lat, lon, active, note)
 where not exists (select 1 from public.game_places g where g.name = v.name);
+
+-- mitra lain yang sudah aktif di gim
+insert into public.game_places (name, instagram, address, lat, lon, active, note)
+select * from (values
+  ('Tropis Coffee', null, 'Jl. Dr. Setiabudi No.14, Pakelan, Kota Kediri', -7.8190061, 112.0106658, true, 'Mitra'),
+  ('Lastay Coffee', null, 'Jl. Pahlawan Kusuma Bangsa, Banjaran, Kota Kediri', -7.8158125, 112.0250781, true, 'Mitra')
+) v(name, instagram, address, lat, lon, active, note)
+where not exists (select 1 from public.game_places g where g.name = v.name);

@@ -91,7 +91,7 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
   /* ---------- where things stand ---------- */
   const PAL = [red, teal, gold, '#5b8fd0', '#7fb352', '#e98a9c'], segs = []; let solid = [], carts = [];
   const road = (x, z, m) => { for (const [ax, az, bx, bz, w] of segs) { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < w + m) return true; } return false; };
-  const special = (x, z, m = 0) => (x > LOT.x0 - 3 - m && x < LOT.x1 + 3 + m && z > LOT.z0 - 3 && z < LOT.z1 + 3 + m) || d.shops().some((s) => s.front && Math.hypot(s.x - x, s.z - z) < 7.5 + m) || MAP.lm.some((l) => l.id !== 'texture' && Math.hypot(l.x - x, l.z - z) < 22 + m);
+  const special = (x, z, m = 0) => (d.clear || []).some((c) => x > c.x0 - 1 - Math.max(m, 0) && x < c.x1 + 1 + Math.max(m, 0) && z > c.z0 - 1 - Math.max(m, 0) && z < c.z1 + 1 + Math.max(m, 0)) || (x > LOT.x0 - 3 - m && x < LOT.x1 + 3 + m && z > LOT.z0 - 3 && z < LOT.z1 + 3 + m) || d.shops().some((s) => s.front && Math.hypot(s.x - x, s.z - z) < 7.5 + m) || MAP.lm.some((l) => l.id !== 'texture' && Math.hypot(l.x - x, l.z - z) < 22 + m);
   const put = (L, k, x, z, a = 0, s = 1, y = 0, c = null) => L.push([k, x, y, z, a, s, c]);
   // ---- common sense: what may stand here depends on the buildings around it ----
   // laundry, banana plants and chickens belong to homes, never to a school, office, mosque, hospital, shop ...

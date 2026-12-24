@@ -1,112 +1,47 @@
 import * as THREE from 'three';
-import { makePerson, randomPerson, scooterGeo, carGeo, vehicle, crownGeo, merge, G, propMat } from './bentuk.js?v=1.8.6';
-import { createKota } from './kota.js?v=1.8.6';
-import { createGedung } from './gedung.js?v=1.8.6';
-import { createPasang } from './pasang.js?v=1.8.6';
-import { createToko } from './toko.js?v=1.8.6';
-import { createHidup } from './hidup.js?v=1.8.6';
-import { createTempat, CAT } from './tempat.js?v=1.8.6';
+import { makePerson, randomPerson, vehicle, crownGeo, merge, G, propMat } from './bentuk.js?v=1.10.0';
+import { createKota } from './kota.js?v=1.10.0';
+import { createLandmark } from './landmark.js?v=1.10.0';
+import { createGedung } from './gedung.js?v=1.10.0';
+import { createPasang } from './pasang.js?v=1.10.0';
+import { createToko } from './toko.js?v=1.10.0';
+import { createKopi } from './kopi.js?v=1.10.0';
+import { createHidup } from './hidup.js?v=1.10.0';
+import { createTempat, CAT } from './tempat.js?v=1.10.0';
+import { createAkun } from './akun.js?v=1.10.0';
+import { createBusana, bersih } from './busana.js?v=1.10.0';
+import { createMart } from './mart.js?v=1.10.0';
+import { JENIS, KODE, BANDARA, geoLalin, createWahana } from './wahana.js?v=1.10.0';
+import { createMisi } from './misi.js?v=1.10.0';
 
 /* =========================================================
    Dolan Kediri - jalan-jalan keliling Kota Kediri (gaya 3D kartun yang hangat, kamera dari atas)
-   Edit CONFIG below. Server values (Supabase game_settings) override it.
+   Misi: misi.js. Akun dan koin: akun.js. Belanja: mart.js dan busana.js. Kendaraan dan bandara: wahana.js.
    ========================================================= */
-export const GAME_VERSION = '1.8.6'; // keep in step with VERSION and CHANGELOG.md
-window.__ootVersion = GAME_VERSION;
-const CONFIG = {
-  FNB_RATE: 10, MERCH_RATE: 10, COIN_UNIT_RP: 15000, // Tex Coins per Rp15.000 (server: fnb_rate / merch_rate / coin_unit_rp)
-  // rewards of the old city missions (removed): only used to rescale coins in old guest saves
-  REWARD: { T1: 1, T2: 2, T3: 2, T4: 3, T5: 3, T6: 4, T7: 5, B1: 1, B2: 1, B3: 2 }, // max 5 per mission
-  MILESTONES: [
-    { n: 1, coins: 450, prize: 'Jersey OOT-SS25 "Pas Presse de Vivre"' },
-    { n: 2, coins: 550, prize: 'Kaos OOT-SS26 (hitam atau putih)' },
-  ],
-  SEASON: { id: 'S1', name: 'Season 1', ends_at: '2027-03-01T00:00:00+07:00' },
-  NOTIFY_EMAIL: 'hello.texturecoffee@gmail.com', // default Texture email for milestone winner alerts (server: notify_email)
-  NOTIFY_WEBHOOK: '',    // optional webhook URL in Supabase game_settings ('notify_webhook')
-  // OOT Wardrobe catalogue (server: tex_items). coins = Wardrobe price.
-  ITEMS: [
-    { id: 's1_jersey', season: 'S1', slot: 'outfit', name: 'OOT-SS25 "Pas Presse de Vivre" Jersey', coins: 37 },
-    { id: 's1_perfume', season: 'S1', slot: 'fragrance', name: 'OOT-SS25 "Roche Seche" Perfume', coins: 28 },
-    { id: 's1_sun_gray', season: 'S1', slot: 'eyewear', name: 'OOT-SS25 "Vue Seche" Sunglasses Smoked Gray', coins: 18 },
-    { id: 's1_sun_amber', season: 'S1', slot: 'eyewear', name: 'OOT-SS25 "Vue Seche" Sunglasses Burnt Amber', coins: 18 },
-    { id: 's1_ring', season: 'S1', slot: 'hand', name: 'OOT-SS25 "Pepouze" Ring', coins: 15 },
-    { id: 's1_key', season: 'S1', slot: 'keychain', name: 'OOT-SS25 "Accroche Crue" Keychain', coins: 15 },
-    { id: 's2_tee_black', season: 'S2', slot: 'outfit', name: 'OOT-SS26 "Piece Noir" Tshirt Black', coins: 33 },
-    { id: 's2_tee_white', season: 'S2', slot: 'outfit', name: 'OOT-SS26 "Chronique" Tshirt White', coins: 33 },
-    { id: 's2_tumbler', season: 'S2', slot: 'drink', name: 'OOT-SS26 "Achier Recyclee" Tumbler', coins: 22 },
-    { id: 's2_key', season: 'S2', slot: 'keychain', name: 'OOT-SS26 "Kit Accroche" Keychain', coins: 11 },
-  ],
-};
+export const GAME_VERSION = '1.10.0'; // keep in step with VERSION and CHANGELOG.md
+window.__dolanVersion = GAME_VERSION;
 const fmt = (n) => Number(n || 0).toLocaleString('id-ID');
-const ITEM = (id) => CONFIG.ITEMS.find((i) => i.id === id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ---------------- save ---------------- */
-const SAVE_KEY = 'oot_street_v1';
-let save = { muted: false, posters: {} };
-try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) {}
-// progress without an account (guest): kept in this browser only
-save.tex = Object.assign({ earned: 0, spent: 0, done: [], items: [], equip: {} }, save.tex || {});
+const SAVE_KEY = 'dolan_kediri_v1';
+let save = { muted: false };
+try { // data lama milik toko dan usulan tempat dibawa; koin dan akun Texture tidak
+  const s = localStorage.getItem(SAVE_KEY);
+  if (s) Object.assign(save, JSON.parse(s));
+  else { const old = JSON.parse(localStorage.getItem('oot_street_v1') || '{}'); for (const k of ['muted', 'cart', 'promo', 'buyer', 'guestName', 'usul']) if (old[k] !== undefined) save[k] = old[k]; }
+} catch (e) {}
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
-function rescaleGuestTex() { // migrate old pre-v1.1.0 guest saves (e.g. T1 = 3000 coins) to the current coin scale
-  const t = save.tex; if (!t || !Array.isArray(t.done)) return;
-  const maxPossible = Object.values(CONFIG.REWARD).reduce((a, b) => a + (+b || 0), 0);
-  const expectedEarned = t.done.reduce((s, id) => s + (+CONFIG.REWARD[id] || 0), 0);
-  if (t.earned > maxPossible || t.earned !== expectedEarned) {
-    t.earned = expectedEarned;
-    const eqCost = (t.items || []).reduce((s, id) => s + (ITEM(id)?.coins || 0), 0);
-    t.spent = Math.min(t.earned, eqCost);
-    persist();
-  }
-}
-rescaleGuestTex();
 /* ---------------- online (Supabase) ---------------- */
 // If the online layer cannot load (offline, blocked CDN), the game keeps the
 // progress in this browser so it still plays.
 let NET = null;
-try { NET = await import('./net.js'); } catch (e) { console.warn('online layer unavailable', e); }
-const ON = { me: null, guest: false, legacy: false };
-// Logged in AND the server has the TEX CITY functions (supabase/texcity.sql).
-const online = () => !!(NET && ON.me?.profile && !ON.legacy);
-async function refreshMe() {
-  if (!NET) return null;
-  try { ON.me = (await NET.session()) ? await NET.me() : null; } catch (e) { console.warn(e); ON.me = null; }
-  ON.legacy = !!(ON.me?.profile && ON.me.available === undefined);
-  if (ON.legacy) console.warn('Server game belum di-update: jalankan supabase/texcity.sql');
-  if (typeof updateHUD === 'function' && started) { updateHUD(); applyLook(player, wallet().equip); }
-  return ON.me;
-}
-// One view of the wallet for the HUD, and Wardrobe.
-function wallet() {
-  if (online()) {
-    const m = ON.me;
-    return { available: m.available, earned: m.earned, spent: m.spent, done: m.missions || [], items: m.items || [], equip: m.equip || {},
-      rank: m.rank, season: m.season, milestone: m.milestone, taken: m.milestones_taken || [] };
-  }
-  const t = save.tex;
-  return { available: t.earned - t.spent, earned: t.earned, spent: t.spent, done: t.done, items: t.items, equip: t.equip, rank: null, season: null, milestone: null, taken: [] };
-}
-async function loadSettings() {
-  if (!NET) return;
-  try {
-    const st = await NET.settings();
-    if (st.mission_rewards && (+st.mission_rewards.T1 || 0) <= 50) Object.assign(CONFIG.REWARD, st.mission_rewards);
-    if (Array.isArray(st.tex_items) && (+st.tex_items[0]?.coins || 0) <= 500) CONFIG.ITEMS = st.tex_items;
-    if (Array.isArray(st.milestones) && (+st.milestones[0]?.coins || 0) <= 5000) CONFIG.MILESTONES = st.milestones;
-    if (st.fnb_rate) CONFIG.FNB_RATE = +st.fnb_rate;
-    if (st.merch_rate) CONFIG.MERCH_RATE = +st.merch_rate;
-    if (st.coin_unit_rp) CONFIG.COIN_UNIT_RP = +st.coin_unit_rp;
-    if (typeof st.notify_email === 'string' && st.notify_email.trim()) CONFIG.NOTIFY_EMAIL = st.notify_email.trim();
-    if (typeof st.notify_webhook === 'string' && st.notify_webhook.trim()) CONFIG.NOTIFY_WEBHOOK = st.notify_webhook.trim();
-    rescaleGuestTex();
-  } catch (e) { console.warn(e); }
-}
-loadSettings();
-
+try { NET = await import('./net.js?v=1.10.0'); } catch (e) { console.warn('online layer unavailable', e); }
 /* ---------------- dom ---------------- */
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
+const AKUN = createAkun({ $, NET, save, persist, esc, fmt, toast, ask, releaseInput, isTouch, onMasuk: () => mpRename(), onChange: () => { updateHUD(); applyLook(player, AKUN.pakai()); } });
 
 /* ---------------- audio ---------------- */
 const bgm = new Audio(); bgm.preload = 'none'; bgm.loop = true; bgm.volume = 0.5; // src is set on first play, so the title screen does not download it
@@ -121,7 +56,7 @@ function applyMute() { $('btnMute').textContent = save.muted ? '✕' : '♪'; if
 /* ---------------- map data (real Kota Kediri, © OpenStreetMap contributors) ---------------- */
 await Promise.race([Promise.all(['600', '800'].map((w) => document.fonts?.load(`${w} 24px "Baloo 2"`))), new Promise((ok) => setTimeout(ok, 2500))]).catch(() => {}); // sign lettering
 const MAP = await (await fetch('assets/kediri.json')).json();
-const ONEWAY = await fetch('assets/oneway.json?v=1.8.6').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const ONEWAY = await fetch('assets/oneway.json?v=1.10.0').then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const XF = MAP.xf; const [CX0, CX1, CZ0, CZ1] = MAP.crop;
 const GW = Math.round(CX1 - CX0), GH = Math.round(CZ1 - CZ0); // 1 px = 1 m, OSM frame (north up)
 const toOsm = (gx, gz) => [(gx - 20) * XF.nz + gz * XF.nx + XF.fx, -(gx - 20) * XF.nx + gz * XF.nz + XF.fz];
@@ -174,15 +109,11 @@ function noise(g, w, h, amt = 18, step = 2) { amt *= 0.22; // just a hint of gra
     g.fillRect(x, y, step, step);
   }
 }
-const loadMgr = new THREE.LoadingManager();
-// loading screen: textures, then the city. LOAD.done() hides it once both are in (or have failed)
-const LOAD = { tex: 0.05, city: 0, wait: 2,
-  show() { const k = Math.round((this.tex * 0.5 + this.city * 0.5) * 100); $('ldFill').style.width = k + '%'; $('ldPct').textContent = k + '%'; },
-  done() { if (--this.wait > 0) return; this.tex = this.city = 1; this.show(); setTimeout(() => $('loading').classList.add('off'), 250); setTimeout(() => { $('loading').classList.add('hidden'); clearInterval(window.__ldTips); }, 900); } };
-loadMgr.onProgress = (_, n, all) => { LOAD.tex = Math.max(LOAD.tex, Math.min(0.95, n / all)); LOAD.show(); };
-{ let once = false; loadMgr.onLoad = () => { if (once) return; once = true; LOAD.tex = 1; LOAD.show(); LOAD.done(); }; }
-const texLoader = new THREE.TextureLoader(loadMgr);
-function imgTex(url) { const t = texLoader.load(url); t.colorSpace = THREE.SRGBColorSpace; return t; }
+// loading screen: LOAD.done() hides it once the city data is in (or has failed)
+const LOAD = { city: 0.1,
+  show() { const k = Math.round(this.city * 100); $('ldFill').style.width = k + '%'; $('ldPct').textContent = k + '%'; },
+  done() { this.city = 1; this.show(); setTimeout(() => $('loading').classList.add('off'), 250); setTimeout(() => { $('loading').classList.add('hidden'); clearInterval(window.__ldTips); }, 900); } };
+LOAD.show();
 
 // scale BoxGeometry UVs so textures tile per world unit
 function boxUV(geo, w, h, d, unit = 4, unitY = 3.5) {
@@ -269,17 +200,16 @@ T.roof = canvasTex(16, 16, (g, w, h) => { g.fillStyle = '#5a4a40'; g.fillRect(0,
 T.shoe = canvasTex(8, 8, (g) => { for (let y = 0; y < 8; y += 2) for (let x = 0; x < 8; x += 2) { g.fillStyle = ['#111', '#eee', '#888', '#eee'][(Math.random() * 4) | 0]; g.fillRect(x, y, 2, 2); } });
 T.shirt = canvasTex(16, 16, (g, w, h) => { g.fillStyle = '#e9e7e2'; g.fillRect(0, 0, w, h); noise(g, w, h, 22, 2); });
 T.shorts = canvasTex(16, 16, (g, w, h) => { g.fillStyle = '#d4d6d8'; g.fillRect(0, 0, w, h); noise(g, w, h, 30, 2); g.fillStyle = '#9aa0a8'; g.fillRect(7, 0, 1, 16); });
-T.jersey = imgTex('assets/jersey_tex.jpg');
-T.coin = canvasTex(32, 32, (g) => { g.fillStyle = '#ffcf3a'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#c98a12'; g.font = 'bold 13px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.fillText('OOT', 16, 21); });
 
 /* ---------------- world: real Kota Kediri from OpenStreetMap ----------------
    assets/kediri.json is generated by tools/build_kediri.py (map data © OpenStreetMap contributors, ODbL).
-   Game frame = OSM metres rotated so Texture Coffee's frontage road (Jl. Dr. Wahidin) runs along z = 0. */
+   Game frame = OSM metres rotated so the start area's frontage road (Jl. Dr. Wahidin) runs along z = 0. */
 const solids = [];      // AABB colliders {x0,x1,z0,z1} for props (game frame)
 function addSolid(x0, x1, z0, z1) { solids.push({ x0, x1, z0, z1 }); }
 const CAFE = { x: 20, z: 20 };
 const CAFE_LOT = { x0: 4, x1: 36, z0: 5, z1: 30 };
-function groundY(x, z) { return x > CAFE_LOT.x0 && x < CAFE_LOT.x1 && z > CAFE_LOT.z0 && z < CAFE_LOT.z1 ? 0.25 : 0; }
+let LANDMARK = null; // landmark.js
+function groundY(x, z) { return x > CAFE_LOT.x0 && x < CAFE_LOT.x1 && z > CAFE_LOT.z0 && z < CAFE_LOT.z1 ? 0.25 : LANDMARK ? LANDMARK.tinggi(x, z) : 0; }
 const CLS_W = [12, 11, 9, 7.5, 6, 5, 3.6, 3.5, 4];
 
 // ---- occupancy / height grid (1 m cells, OSM frame, drawn with a 2D canvas) ----
@@ -593,6 +523,7 @@ const NAMED = [
   { id: 'sopo', name: 'WARKOP SOPO 1970', ll: [-7.8178701, 112.0100124], kind: 'warkop', wall: '#8a5a32', roof: '#7a3e28', accent: '#f6d36b', fg: '#3a1e0e', h: 5 },
   { id: 'rukunwarga', name: 'TOKO KOPI RUKUN WARGA', pick: [175.4, -336.3], street: 'Jalan Stasiun', kind: 'cafe', wall: '#4a4440', roof: '#3a3634', accent: '#f4f1ea', fg: '#1a1a1a', h: 5, hx: 5 },
   { id: 'st18', name: 'ST 18', pick: [233, -357.7], street: 'Jalan Stasiun', kind: 'cafe', wall: '#ece4cf', roof: '#8a8276', accent: '#1f5a46', fg: '#f4ecd4', h: 8, hx: 8 },
+  { id: 'mart', name: 'DOLAN MART', pick: [64.5, 25.9], street: 'Jalan Dhoho', kind: 'mart', wall: '#fff1d2', roof: '#b5482f', accent: '#e2583e', fg: '#fff', h: 6.2, hx: 6.2 }, // across the street from Texture Coffee
   { id: 'giekie', name: 'GIE KIE KONG SOE', ll: [-7.8177181, 112.0110774], kind: 'temple', wall: '#b8302a', roof: '#2f6a4a', accent: '#b3262a', fg: '#ffd24a', h: 6 },
   { id: 'filadelfia', name: 'GEREJA FILADELFIA', ll: [-7.8180620, 112.0108344], street: 'Jalan Dokter Setiabudi', kind: 'church', wall: '#f2efe6', roof: '#7a4430', accent: '#1f3a68', fg: '#ffd86a', h: 7 },
 ];
@@ -610,6 +541,7 @@ const NAMED = [
 // Mako Polres Kediri Kota: hand-built compound on Jl. Brawijaya (the OSM data here is only plain kampung ruko, no police complex).
 // Gate faces Jl. Brawijaya (-z); behind it a parade ground, then the HQ block with two flagpoles. Clear the generic footprints under it.
 const MAKO = { x0: -164, x1: -128, z0: -610, z1: -576 };
+const CLEAR = [MAKO, BANDARA]; // hand-built compounds: no map footprints, name boards, grass or bushes inside
 // Jembatan Brawijaya: a divided bridge over the Brantas (two streamed one-way carriageways). The gap between them is a
 // planted MEDIAN, not road — walkers are pushed to the outer lanes and the median gets a kerb, lamps and golden gateways.
 const BRW = (() => {
@@ -617,6 +549,8 @@ const BRW = (() => {
   let dx = E[0] - W[0], dz = E[1] - W[1]; const len = Math.hypot(dx, dz); dx /= len; dz /= len;
   return { cx, cz, dx, dz, ax: -dz, az: dx, half: len / 2, yaw: Math.atan2(-dz, dx), carr: 3.65, span: 8.15, medHalf: 1.5 };
 })();
+// the old railings between the two carriageways: the planted median replaces them, only the outer pair stays
+const noRail = (x, z) => { const rx = x - BRW.cx, rz = z - BRW.cz; return Math.abs(rx * BRW.dx + rz * BRW.dz) < BRW.half + 6 && Math.abs(rx * BRW.ax + rz * BRW.az) < BRW.span - 2; };
 // if (x,z) is on the Brawijaya deck, the outer-lane spot on the same side (keeps walkers off the central median)
 function brwOuter(x, z) {
   const rx = x - BRW.cx, rz = z - BRW.cz, along = rx * BRW.dx + rz * BRW.dz, across = rx * BRW.ax + rz * BRW.az;
@@ -683,10 +617,10 @@ GEDUNG.tag('c', BLD);
   for (const { w, r, f, gwall, gpart } of chunks.values()) { if (w.n) w.mesh(wallMatV); if (gwall.n) gwall.mesh(GEDUNG.wallMat); if (gpart.n) gpart.mesh(GEDUNG.partMat); if (r.n) r.mesh(roofMatV); if (f.n) f.mesh(flatMatV); }
 }
 
-/* ----- Texture Coffee (client café) ----- */
+/* ----- Texture Coffee (partner shop) ----- */
 function buildCafe() {
   const x0 = 8, x1 = 32, z0 = 10, z1 = 27, h = 9; const w = x1 - x0, d = z1 - z0;
-  // Texture Coffee front, painted after the client's photo: 2-storey light sandstone, red half-sun emblem,
+  // two storeys of light sandstone with a shopping-bag emblem,
   // wide open door in the middle (wall is 24 m x 9 m; x from the left edge, y up from the ground)
   const front = canvasTex(512, 192, (g, W, H) => {
     const m = W / 24, R = (x, y, ww, hh, c) => { g.fillStyle = c; g.fillRect(Math.round(x * m), Math.round(H - (y + hh) * m), Math.round(ww * m), Math.round(hh * m)); };
@@ -831,11 +765,11 @@ function buildBrawijaya() { // Jembatan Brawijaya — divided deck with a plante
   }
   // golden gateways at both ends — two leaning pylons + a cross beam carrying the colourful sign
   const signTex = canvasTex(1024, 96, (g, W, H) => {
-    g.fillStyle = gold; g.fillRect(0, 0, W, H); g.fillStyle = goldL; g.fillRect(0, 0, W, 6); g.fillRect(0, H - 6, W, 6);
+    g.fillStyle = '#fff8e6'; g.fillRect(0, 0, W, H); g.fillStyle = gold; g.fillRect(0, 0, W, 8); g.fillRect(0, H - 8, W, 8); // cream board: every letter colour stays readable
     g.font = '800 54px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const cols = ['#e34b4b', '#e8902e', '#eccb2e', '#49b45a', '#3aa6c4', '#5b6ee0', '#a052c8'], txt = 'KOTA KEDIRI MAPAN';
     let tw = 0; g.font = '800 54px "Baloo 2", sans-serif'; for (const ch of txt) tw += g.measureText(ch).width; let xx = W / 2 - tw / 2;
-    for (let i = 0; i < txt.length; i++) { const ch = txt[i]; g.fillStyle = ch === ' ' ? '#fff' : cols[i % cols.length]; g.fillText(ch, xx + g.measureText(ch).width / 2, H / 2 + 2); xx += g.measureText(ch).width; }
+    for (let i = 0; i < txt.length; i++) { const ch = txt[i]; g.strokeStyle = '#33261a'; g.lineWidth = 9; g.lineJoin = 'round'; g.strokeText(ch, xx + g.measureText(ch).width / 2, H / 2 + 2); g.fillStyle = cols[i % cols.length]; g.fillText(ch, xx + g.measureText(ch).width / 2, H / 2 + 2); xx += g.measureText(ch).width; }
   });
   const gateway = (lx, dir) => { // dir = +1 facing outward
     const pyH = 11, half = B.span + 0.6;
@@ -930,6 +864,27 @@ function facadePen(g, W, H, sx, sy, L, h) {
 // bays of `bw` metres centred on the wall
 const bays = (L, bw) => { const n = Math.max(1, Math.floor(L / bw)), x0 = (L - n * bw) / 2; return Array.from({ length: n }, (_, i) => x0 + i * bw); };
 const FACADE = {
+  // Dolan Mart: cream shop with a coral sign, shopping-bag emblem, striped awning and dressed windows
+  mart(p) {
+    const { L, h, R, T, fit, g, sx, sy, Y } = p, c = L / 2, top = 3.5;
+    R(0, 0, L, h, '#fff1d2'); for (let y = 0.3; y < h; y += 0.42) R(0, y, L, 0.03, '#f3dfb6');
+    R(0, h - 0.3, L, 0.3, '#b5482f'); R(0, h - 0.36, L, 0.06, '#8f3522');
+    R(0.5, top + 0.55, L - 1, h - top - 1.15, '#e2583e'); R(0.5, top + 0.55, L - 1, 0.1, '#b5412c'); // sign
+    fit('DOLAN MART', c + 0.8, top + 0.55 + (h - top - 1.1) / 2, 1.15, L - 4.2, '#fff8ea', '"Baloo 2", sans-serif', 800);
+    { const bx = 1.1, by = top + 0.8, bh = h - top - 1.75; R(bx, by, 1.3, bh, '#ffd24a'); R(bx, by + bh - 0.14, 1.3, 0.14, '#f2b53c'); g.strokeStyle = '#fff8ea'; g.lineWidth = 0.09 * sx; g.beginPath(); g.ellipse((bx + 0.65) * sx, Y(by + bh), 0.32 * sx, 0.34 * sy, 0, Math.PI, 0); g.stroke(); T('D', bx + 0.65, by + bh * 0.45, 0.8, '#e2583e', 'center', '"Baloo 2", sans-serif', 800); }
+    const n = Math.round(L / 0.6); for (let i = 0; i < n; i++) { const x = i * L / n, w = L / n; R(x, top - 0.5, w, 0.75, i % 2 ? '#fff8ea' : '#3f8f83'); g.fillStyle = i % 2 ? '#fff8ea' : '#3f8f83'; g.beginPath(); g.ellipse((x + w / 2) * sx, Y(top - 0.5), w / 2 * sx, 0.16 * sy, 0, 0, Math.PI); g.fill(); } // awning
+    const win = (x, w) => { // lit window with shirts on a rail and folded stacks
+      R(x - 0.1, 0.55, w + 0.2, 2.2, '#8a5230'); R(x, 0.65, w, 2.0, '#ffe2a0'); R(x, 2.4, w, 0.06, '#7a4a2a');
+      const cols = ['#e2583e', '#3d4658', '#3f8f83', '#f2b53c', '#c86aa0', '#5b8fd0']; const m = Math.floor(w / 0.72);
+      for (let i = 0; i < m; i++) { const q = x + (w - m * 0.72) / 2 + i * 0.72, k = cols[(i + Math.round(x)) % 6]; R(q + 0.14, 1.55, 0.44, 0.8, k); R(q + 0.02, 1.95, 0.68, 0.36, k); R(q + 0.29, 1.85, 0.14, 0.14, '#fff8ea'); }
+      for (let i = 0; i < m; i++) for (let j = 0; j < 3; j++) R(x + (w - m * 0.72) / 2 + i * 0.72 + 0.1, 0.72 + j * 0.16, 0.52, 0.13, cols[(i * 2 + j) % 6]);
+      R(x, 0.45, w, 0.1, '#8a5230');
+    };
+    const dw = 2.4, ww = c - dw / 2 - 1.1; win(0.6, ww); win(c + dw / 2 + 0.5, ww);
+    R(c - dw / 2, 0.12, dw, 2.75, '#8a5230'); for (const s of [0, 1]) { const x = c - dw / 2 + 0.12 + s * (dw / 2 - 0.06); R(x, 0.3, dw / 2 - 0.18, 2.45, '#9fd4d6'); R(x + 0.1, 0.5, 0.12, 2.0, '#d6f0ee'); R(s ? x + 0.06 : x + dw / 2 - 0.32, 1.2, 0.08, 0.6, '#f2b53c'); }
+    R(c - 0.55, 1.95, 1.1, 0.42, '#fff8ea'); T('BUKA', c, 2.17, 0.32, '#3f8f83', 'center', '"Baloo 2", sans-serif', 800);
+    R(0, 0, L, 0.14, '#b8a07a');
+  },
   // corner motorbike dealer + service: white tiled storeys, ribbon windows, big red panel, blue shopfront with bikes
   aries(p) {
     const { L, h, R, speck, T, fit } = p;
@@ -1569,10 +1524,9 @@ function districtAt(x, z) {
 }
 
 /* ---------------- characters (bentuk.js) ---------------- */
-const cm = (opts) => new THREE.MeshLambertMaterial(opts);
 const box = (w, h, d, mat, x = 0, y = 0, z = 0, parent) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); if (parent) parent.add(m); return m; };
 const makeChar = makePerson;
-// the player's own person: plain shirt (the wardrobe changes its print), jeans, sneakers, a red sling bag
+// the player's own person: plain shirt (Dolan Mart items change its print), jeans, sneakers, a red sling bag
 const WARGA = { wear: true, bag: '#d9583e', pants: '#4b6a94', shoes: '#f4efe4', sole: '#e2583e', build: { h: 0.98, w: 1.04 } };
 function animChar(c, speed, dt, mode = 'walk') {
   const p = c.parts;
@@ -1605,141 +1559,14 @@ function animChar(c, speed, dt, mode = 'walk') {
   p.head.rotation.set(-0.24 * rb, -sn * amp * 0.08, 0);
 }
 
-// player look (OOT Wardrobe of Texture Coffee): the item picked there changes the shirt print or adds an accessory.
-const jerseyMap = (() => { const t = imgTex('assets/jersey_shirt.png'); t.flipY = false; return t; })();
-const glbTex = (t) => { t.flipY = false; t.needsUpdate = true; return t; }; // same UV orientation as the textures inside the glb
-// shirt texture 256x160: rows 0..128 torso (row 0 = collar), front centred on u 128, rows 128..160 sleeves
-// OOT mark: two dots + the slanted T (as on the neck label, tags and patches)
-function ootLogo(g, x, y, s, col) {
-  g.fillStyle = col;
-  g.beginPath(); g.arc(x - 0.95 * s, y + 0.42 * s, 0.26 * s, 0, 7); g.fill();
-  g.beginPath(); g.arc(x - 0.38 * s, y + 0.36 * s, 0.34 * s, 0, 7); g.fill();
-  g.beginPath(); g.moveTo(x - 0.25 * s, y - 0.25 * s); g.lineTo(x + 0.75 * s, y - 0.62 * s); g.quadraticCurveTo(x + 1.05 * s, y - 0.4 * s, x + 0.85 * s, y - 0.12 * s);
-  g.lineTo(x + 0.45 * s, y - 0.02 * s); g.lineTo(x + 0.42 * s, y + 0.62 * s); g.lineTo(x + 0.02 * s, y + 0.62 * s); g.lineTo(x + 0.02 * s, y + 0.05 * s); g.lineTo(x - 0.2 * s, y + 0.08 * s); g.closePath(); g.fill();
-}
-// plaid oval patch of "Piece Noir": khaki twill, white + navy checks, red mark, navy edge
-function plaidPatch(g, cx, cy, rx, ry) {
-  g.save(); g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.clip();
-  g.fillStyle = '#b3a26a'; g.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
-  g.fillStyle = '#f1efe6'; for (let x = cx - rx + rx * 0.22; x < cx + rx; x += rx * 0.36) g.fillRect(Math.round(x), cy - ry, Math.max(1, Math.round(rx * 0.09)), ry * 2);
-  g.fillStyle = '#263066'; for (const f of [-0.35, 0.3]) g.fillRect(cx - rx, Math.round(cy + f * ry), rx * 2, Math.max(1, Math.round(ry * 0.13)));
-  ootLogo(g, cx + rx * 0.08, cy, ry * 0.62, '#a8282c');
-  g.restore(); g.strokeStyle = '#263066'; g.lineWidth = Math.max(1, ry * 0.1); g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.stroke();
-}
-// "Chronique": rust line drawing of a monobloc chair on the left chest
-function chairArt(g, x, y, s, col) {
-  g.strokeStyle = col; g.lineWidth = Math.max(1, s * 0.06); g.lineJoin = 'round';
-  const P = (pts) => { g.beginPath(); pts.forEach(([a, b], i) => (i ? g.lineTo(x + a * s, y + b * s) : g.moveTo(x + a * s, y + b * s))); g.stroke(); };
-  P([[-0.3, 0.05], [-0.38, -0.45], [-0.1, -0.62], [0.3, -0.55], [0.38, -0.1], [0.3, 0.08]]); // backrest
-  P([[-0.2, -0.35], [0.2, -0.3]]); P([[-0.18, -0.25], [0.15, -0.21]]);                        // slots
-  P([[-0.45, 0.05], [0.42, 0.08], [0.5, 0.25], [-0.38, 0.22], [-0.45, 0.05]]);               // seat
-  P([[-0.42, 0.22], [-0.5, 0.75], [0.5, 0.75], [0.48, 0.25]]); P([[-0.5, 0.75], [-0.1, 0.55], [0.5, 0.75]]); // legs
-}
-const teePrint = (bg, art) => glbTex(canvasTex(256, 160, (g, w, h) => {
-  g.fillStyle = bg; g.fillRect(0, 0, w, h); noise(g, w, h, 14, 2);
-  art(g);
-  g.fillStyle = '#000'; g.globalAlpha = 0.18; g.fillRect(0, 0, w, 3); g.fillRect(0, 154, w, 6); g.globalAlpha = 1;
-  g.fillStyle = '#a8282c'; g.fillRect(186, 112, 5, 12); // woven red side tab
-}));
-const teeMap = glbTex(canvasTex(256, 160, (g) => { // cream shirt, red collar and sleeve ends
-  g.fillStyle = '#fff6e4'; g.fillRect(0, 0, 256, 160); g.fillStyle = '#e2583e'; g.fillRect(0, 0, 256, 7); g.fillRect(0, 153, 256, 7);
-}));
-const LOOK_TEX = {
-  s2_tee_black: teePrint('#141416', (g) => plaidPatch(g, 128, 46, 17, 9)),
-  s2_tee_white: teePrint('#f1f0ec', (g) => chairArt(g, 146, 38, 13, '#b4563a')),
-};
-// ---- merch props, modelled on the product shots (scaled up a little so they read in game)
-const MERCH_MAT = {};
-const mm = (k, o) => (MERCH_MAT[k] ??= lam(o));
-function makeShades(id) { // chunky rectangular "Vue Seche": clear smoke frame + dark lens, or burnt amber frame + amber lens
-  const amber = id === 's1_sun_amber', g = new THREE.Group();
-  const fr = amber ? mm('fA', { color: '#8c4210', emissive: '#2a1004', transparent: true, opacity: 0.9 }) : mm('fG', { color: '#dfe2e3', emissive: '#3a3c3e', transparent: true, opacity: 0.62 });
-  const ln = amber ? mm('lA', { color: '#b8782e', emissive: '#3a2208', transparent: true, opacity: 0.85 }) : mm('lG', { color: '#121418', transparent: true, opacity: 0.94 });
-  const pin = mm('pin', { color: '#cfd3d6', emissive: '#555' });
-  const b = (w, h, d, m, x, y, z) => box(w, h, d, m, x, y, z, g);
-  for (const s of [-1, 1]) {
-    const cx = s * 0.046;
-    b(0.084, 0.014, 0.02, fr, cx, 0.02, 0); b(0.084, 0.014, 0.02, fr, cx, -0.02, 0);
-    b(0.014, 0.054, 0.02, fr, cx + s * 0.035, 0, 0); b(0.014, 0.054, 0.02, fr, cx - s * 0.035, 0, 0);
-    b(0.058, 0.028, 0.006, ln, cx, 0, 0.002);
-    b(0.01, 0.013, 0.13, fr, s * 0.093, 0.012, -0.062);                       // temple
-    b(0.006, 0.006, 0.004, pin, s * 0.082, 0.02, 0.011); b(0.006, 0.006, 0.004, pin, s * 0.082, 0.005, 0.011); // hinge rivets
-  }
-  return g;
-}
-const ropeTex = canvasTex(16, 64, (g) => { g.fillStyle = '#f2f0ea'; g.fillRect(0, 0, 16, 64); g.fillStyle = '#141416'; for (let y = 0; y < 64; y += 4) g.fillRect(0, y, 16, 2); });
-const coilTex = (c) => canvasTex(8, 32, (g) => { g.fillStyle = c; g.fillRect(0, 0, 8, 32); g.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 3; y < 32; y += 4) g.fillRect(0, y, 8, 1); });
-const cdTex = canvasTex(64, 64, (g) => { // mini CD case "Accroche Crue"
-  g.fillStyle = '#dfe2e2'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#efe7cf'; g.fillRect(2, 2, 10, 60);
-  g.fillStyle = '#5a1414'; g.fillRect(14, 6, 46, 52);
-  g.fillStyle = '#8e2420'; g.beginPath(); g.arc(37, 32, 21, 0, 7); g.fill(); g.fillStyle = '#c9cdd2'; g.beginPath(); g.arc(37, 32, 4, 0, 7); g.fill();
-  g.fillStyle = '#f3e9d6'; g.font = 'bold 7px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.fillText('ACCROCHE', 37, 20); g.fillText('CRUE', 37, 27);
-  ootLogo(g, 52, 14, 4, '#e08a2c');
-});
-const teeCharmTex = canvasTex(64, 64, (g) => { // black enamel tee charm with the plaid patch
-  g.clearRect(0, 0, 64, 64); g.fillStyle = '#c9ccd0';
-  const tee = (o) => { g.beginPath(); g.moveTo(22 - o, 8 - o); g.lineTo(6 - o, 18); g.lineTo(12, 30 + o); g.lineTo(16, 28); g.lineTo(16, 58 + o); g.lineTo(48, 58 + o); g.lineTo(48, 28); g.lineTo(52, 30 + o); g.lineTo(58 + o, 18); g.lineTo(42 + o, 8 - o); g.quadraticCurveTo(32, 16, 22 - o, 8 - o); g.closePath(); g.fill(); };
-  tee(1.5); g.fillStyle = '#121214'; tee(0); plaidPatch(g, 32, 26, 7, 4);
-});
-function makeKeychain(id) { // silver carabiner + rope loop with ring coil + red OOT tag + charm (S1: mini CD case, S2: tee)
-  const s1 = id === 's1_key', g = new THREE.Group();
-  const metal = mm('metal', { color: '#cfd2d6', emissive: '#4a4c50' });
-  const cara = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 6, 16), metal); cara.scale.set(1, 1.7, 1); g.add(cara);
-  box(0.012, 0.03, 0.012, metal, 0.03, 0.012, 0, g);                                                  // screw gate
-  const rope = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.009, 6, 16), s1 ? mm('ropeS1', { map: ropeTex }) : mm('ropeS2', { color: '#18181b' }));
-  rope.scale.set(1, 2.2, 1); rope.position.y = -0.14; g.add(rope);
-  const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.05, 8), mm(s1 ? 'coilS1' : 'coilS2', { map: coilTex(s1 ? '#ebe2c6' : '#bdbab1') })); coil.position.y = -0.07; g.add(coil);
-  box(0.036, 0.052, 0.007, mm('tag', { color: '#b3262a', emissive: '#2a0606' }), 0.045, -0.085, 0, g);  // red rubber tag
-  const charm = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.052), s1 ? mm('cd', { map: cdTex, side: THREE.DoubleSide }) : mm('teeCharm', { map: teeCharmTex, side: THREE.DoubleSide, transparent: true, alphaTest: 0.4 }));
-  charm.position.set(-0.048, -0.085, 0); g.add(charm);
-  if (s1) box(0.054, 0.054, 0.008, mm('case', { color: '#e8ecee', transparent: true, opacity: 0.35 }), -0.048, -0.085, 0, g);
-  g.rotation.y = Math.PI / 2; // charms face outward from the hip
-  return g;
-}
-const steelTex = canvasTex(64, 64, (g) => { // brushed steel body, white OOT mark low on the front
-  for (let x = 0; x < 64; x++) { const v = 150 + 55 * Math.cos((x / 64) * Math.PI * 2 - Math.PI) ** 2 + (Math.random() * 10 - 5); g.fillStyle = `rgb(${v},${v + 2},${v + 5})`; g.fillRect(x, 0, 1, 64); }
-  g.save(); g.translate(16, 50); g.scale(0.7, 0.7); ootLogo(g, 0, 0, 6, '#ffffff'); g.restore();
-});
-const marbleTex = canvasTex(32, 32, (g) => {
-  g.fillStyle = '#16305e'; g.fillRect(0, 0, 32, 32);
-  for (let i = 0; i < 9; i++) { g.strokeStyle = ['#f4f6fa', '#2f7ad8', '#0b1a38'][i % 3]; g.lineWidth = 1 + (i % 2); g.beginPath(); g.moveTo(0, i * 4); g.bezierCurveTo(10, i * 4 - 6, 20, i * 4 + 8, 32, i * 4 - 2); g.stroke(); }
-});
-function makeTumbler() { // "Achier Recyclee": stainless bottle, stainless cap with marbled blue lid + loop handle
-  const g = new THREE.Group(), metal = mm('metal', { color: '#cfd2d6', emissive: '#4a4c50' });
-  const prof = [[0, 0], [0.036, 0], [0.04, 0.006], [0.04, 0.15], [0.034, 0.17], [0.026, 0.182], [0.026, 0.192], [0, 0.192]].map(([r, y]) => new THREE.Vector2(r, y));
-  g.add(new THREE.Mesh(new THREE.LatheGeometry(prof, 14), mm('steel', { map: steelTex, emissive: '#222' })));
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.026, 14), metal); cap.position.y = 0.205; g.add(cap);
-  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.008, 14), [mm('marbleS', { color: '#2a5aa8' }), mm('marble', { map: marbleTex }), mm('marbleS', {})]); lid.position.y = 0.222; g.add(lid);
-  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.003, 4, 12, Math.PI), metal); loop.position.y = 0.222; g.add(loop);
-  g.rotation.y = -Math.PI / 2; // logo faces out of the left hand
-  return g;
-}
-const sparkleTex = canvasTex(16, 16, (g) => { g.fillStyle = '#fff3b8'; g.fillRect(7, 1, 2, 14); g.fillRect(1, 7, 14, 2); g.fillStyle = '#fff'; g.fillRect(6, 6, 4, 4); });
-const SPARKLES = new Set();
-function applyLook(c, eq = {}) {
-  const p = c.parts, sm = p.shirt?.material; if (!sm) return;
-  sm.map = eq.outfit === 's1_jersey' ? jerseyMap : LOOK_TEX[eq.outfit] || teeMap; sm.needsUpdate = true;
-  if (p.acc) for (const a of p.acc) { a.parent?.remove(a); SPARKLES.delete(a); }
-  p.acc = [];
-  const add = (o, parent, x, y, z) => { o.position.set(x, y, z); parent.add(o); p.acc.push(o); return o; };
-  if (eq.eyewear) { const s = add(makeShades(eq.eyewear), p.head, 0, 0.122, 0.15); s.scale.set(1.28, 1.25, 1.1); }
-  if (eq.hand) add(new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.009, 6, 12), lam({ color: '#dfe3e8', emissive: '#444' })), p.elbowR, 0.01, -0.3, 0).rotation.x = Math.PI / 2;
-  if (eq.keychain) add(makeKeychain(eq.keychain), p.pelvis, 0.17, -0.05, 0.11);
-  if (eq.drink) add(makeTumbler(), p.elbowL, -0.01, -0.46, 0.05);
-  if (eq.fragrance) {
-    const g = new THREE.Group();
-    for (let i = 0; i < 6; i++) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkleTex, transparent: true, depthWrite: false }));
-      const a = i / 6 * Math.PI * 2; s.position.set(Math.cos(a) * 0.55, 0.4 + (i % 3) * 0.5, Math.sin(a) * 0.55); s.scale.setScalar(0.15); g.add(s);
-    }
-    add(g, c.group, 0, 0, 0); SPARKLES.add(g);
-  }
-}
+// player look: merchandise from Dolan Mart (busana.js)
+const BUSANA = createBusana({ THREE, canvasTex });
+const applyLook = (c, pakai) => BUSANA.pakaikan(c, pakai);
 const player = makeChar(WARGA);
 scene.add(player.group);
 const playerMarker = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.22, 16), new THREE.MeshBasicMaterial({ color: '#f2b53c' }));
 playerMarker.rotation.x = Math.PI; player.group.add(playerMarker);
-applyLook(player, wallet().equip);
+applyLook(player, AKUN.pakai());
 
 const P = { pos: new THREE.Vector3(20, 0, 4.4), vy: 0, heading: 0, speed: 0, onBike: false, grounded: true, knock: 0,
   kx: 0, kz: 0 };
@@ -1783,24 +1610,18 @@ function agentPos(ag, off = 0) { // off > 0 = left of travel direction (Indonesi
 }
 function respawnAgent(ag, maxC, rMin, rMax) { const pool = edgesNear(maxC, rMin, rMax); if (!pool.length) return false; placeOnEdge(ag, pool[Math.floor(Math.random() * pool.length)]); ag.h = null; return true; }
 
-/* ---------------- motorbikes ---------------- */
-const makeBikeMesh = (col) => vehicle(scooterGeo(col));
-const makeEvMesh = (col = '#d9583e') => vehicle(carGeo(col, 0, 3.1));
+/* ---------------- vehicles (shapes and driving feel: wahana.js) ---------------- */
 const bikes = [];
-function addBike(x, z, heading, col, ev = false) {
-  const bk = { group: ev ? makeEvMesh(col) : makeBikeMesh(col), pos: new THREE.Vector3(x, groundY(x, z), z), heading, speed: 0, lean: 0, ev };
+function addBike(x, z, heading, col, k = 'motor') {
+  const bk = { group: JENIS[k].buat(col), pos: new THREE.Vector3(x, groundY(x, z), z), heading, speed: 0, lean: 0, k };
   scene.add(bk.group); bikes.push(bk); return bk;
 }
-// driving feel: EV is quicker and faster than the motorbikes, turns a bit wider, never leans
-const VEH = { bike: { acc: 15, brake: 26, max: 24, rev: -6, turn: 2.1, r: 0.9 }, ev: { acc: 19, brake: 30, max: 34, rev: -8, turn: 1.8, r: 1.25 } };
+// seat someone: [height, forward] from the vehicle's own point
+const dudukkan = (o, x, y, z, h, [dy, f]) => { o.position.set(x + Math.sin(h) * f, y + dy, z + Math.cos(h) * f); o.rotation.set(0, h, 0); };
 let bike = addBike(33, 6.5, Math.PI / 2, '#e9e6e0'); // the white one next to Texture Coffee
-MAP.bikes.forEach(([x, z, h], i) => addBike(x, z, h, ['#e2583e', '#3f8f83', '#5b8fd0', '#f2b53c', '#fff3dc', '#7fb352'][i % 6]));
-// parked city EVs: one in front of Texture Coffee, the rest at the roadside clear of traffic lanes (x, z, heading, colour)
-const EV_SPOTS = [[38, 9.5, Math.PI / 2, '#a3141b'],
-  [312, -355.5, -3.1, '#e9e6e0'],   // Stasiun Kediri forecourt
-  [105.0, -476.5, -0.12, '#8fbcd8'], // Aries Motor, Jl. Dhoho roadside
-  [-132.4, -79.2, -0.02, '#c7d98a']]; // Setiabudi 6AM / Tropis corner roadside
-for (const [x, z, h, col] of EV_SPOTS) addBike(x, z, h, col, true);
+MAP.bikes.forEach(([x, z, h], i) => addBike(x, z, h, ['#e2583e', '#3f8f83', '#5b8fd0', '#f2b53c', '#fff3dc', '#7fb352'][i % 6], ['motor', 'vespa', 'motor', 'sport'][i % 4]));
+// parked cars: Texture Coffee, Stasiun Kediri forecourt, Jl. Dhoho roadside, Setiabudi corner (x, z, heading, colour, kind)
+for (const s of [[38, 9.5, Math.PI / 2, '#a3141b', 'mobil'], [312, -355.5, -3.1, '#e9e6e0', 'jip'], [105, -476.5, -0.12, '#8fbcd8', 'mobil'], [-132.4, -79.2, -0.02, '#c7d98a', 'balap']]) addBike(...s);
 
 /* ---------------- NPC pedestrians ---------------- */
 const npcs = [];
@@ -1813,25 +1634,32 @@ for (let i = 0; i < 30; i++) {
 
 /* ---------------- traffic ---------------- */
 const cars = [];
-const carCols = ['#fff3dc', '#e2583e', '#5b8fd0', '#f2b53c', '#3f8f83', '#f4a261'];
-const CAR = { maxC: 3, far: 170, r0: 60, r1: 150 }, RIDER = { maxC: 5, far: 170, r0: 60, r1: 150 };
-for (let i = 0; i < 12; i++) {
-  const kind = i % 6 === 3 ? 1 : i % 6 === 5 ? 2 : 0, g = vehicle(carGeo(carCols[i % carCols.length], kind));
+const riders = [], CAR = { maxC: 3, far: 170, r0: 60, r1: 150 }, RIDER = { maxC: 5, far: 170, r0: 60, r1: 150 };
+const jalur = (a) => a.e.w / 4; // vehicles keep to the middle of their own half
+function respawnKosong(ag, cfg, r0 = cfg.r0) { // like respawnAgent, but never on top of another vehicle
+  for (let t = 0; t < 8; t++) {
+    if (!respawnAgent(ag, cfg.maxC, r0, cfg.r1)) return false;
+    const [x, z] = agentPos(ag, jalur(ag)); ag.x = x; ag.z = z; ag.macet = 0; ag.terobos = 0;
+    if (![...cars, ...riders].some((o) => o !== ag && o.x != null && Math.hypot(o.x - x, o.z - z) < 9)) break;
+  }
+  return true;
+}
+for (let i = 0; i < 18; i++) {
+  const k = ['mobil', 'jip', 'mobil', 'angkot', 'mobil', 'pikap', 'balap', 'mobil', 'jip'][i % 9], g = vehicle(geoLalin[k](['#fff3dc', '#e2583e', '#5b8fd0', '#f2b53c', '#3f8f83', '#f4a261', '#c86aa0'][i % 7]));
   scene.add(g);
-  const car = { g, spd: rr(9, 13), pri: i * 2, ow: true }; respawnAgent(car, CAR.maxC, 0, CAR.r1); cars.push(car);
+  const car = { g, k, spd: rr(9, 13), pri: i * 2, ow: true }; respawnKosong(car, CAR, 0); cars.push(car);
 }
 // NPC motorbike riders
-const riders = [];
-for (let i = 0; i < 12; i++) {
-  const g = makeBikeMesh(['#3f8f83', '#e2583e', '#5b8fd0', '#f2b53c', '#fff3dc', '#7fb352'][i % 6]); scene.add(g);
-  const ojol = i % 4 === 0, c = makeChar({ ...randomPerson(rand), style: 'short', scarf: null, hat: 'helmet', bottom: 'long', shoes: '#3a3f4a', hatCol: ojol ? '#3f9b52' : pick(['#fff3dc', '#e2583e', '#5b8fd0', '#3d4658']), ...(ojol ? { shirt: '#3f9b52', sleeve: 'long' } : {}) });
+for (let i = 0; i < 18; i++) {
+  const k = ['motor', 'vespa', 'motor', 'sport', 'motor', 'becak'][i % 6], g = vehicle(geoLalin[k](['#3f8f83', '#e2583e', '#5b8fd0', '#f2b53c', '#fff3dc', '#7fb352', '#c86aa0'][i % 7])); scene.add(g);
+  const ojol = i % 4 === 0, c = makeChar({ ...randomPerson(rand), style: 'short', scarf: null, hat: k === 'becak' ? 'caping' : 'helmet', bottom: 'long', shoes: '#3a3f4a', hatCol: ojol ? '#3f9b52' : pick(['#fff3dc', '#e2583e', '#5b8fd0', '#3d4658']), ...(ojol ? { shirt: '#3f9b52', sleeve: 'long' } : {}) });
   scene.add(c.group);
-  const r = { g, c, spd: rr(8, 12), pri: i * 2 + 1, ow: true }; respawnAgent(r, RIDER.maxC, 0, RIDER.r1); riders.push(r);
+  const r = { g, c, k, spd: k === 'becak' ? rr(6, 7.5) : rr(8, 12), pri: i * 2 + 1, ow: true }; respawnKosong(r, RIDER, 0); riders.push(r);
 }
 
 /* ---------------- places in town ---------------- */
-const SPOT = { wardrobe: [15.5, 7.2], texture: [26.8, 6.6] }; // Texture Coffee front
-const KERB_AVOID = [SPOT.wardrobe, SPOT.texture]; // kerbFront keeps partner pins clear of these
+const SPOT = { mart: [49.3, 24] }; // Dolan Mart front
+const KERB_AVOID = [SPOT.mart]; // kerbFront keeps other pins clear of these
 const DHOHO = [[38, 65], [69, -180], [88, -307], [94, -350], [107, -453]]; // Jl. Dhoho, south (CFD gate) -> north
 function dhohoLine(t) {
   const L = []; let tot = 0;
@@ -1929,16 +1757,14 @@ function makeMarker(label, col, mat = markerCylMat) {
   const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: true })); icon.position.y = 2.6; icon.scale.setScalar(0.9); grp.add(icon);
   return { grp, icon };
 }
-// OOT Wardrobe marker inside Texture Coffee's front yard
-const wrMarker = makeMarker('W', '#ff8ac4', new THREE.MeshBasicMaterial({ color: '#ff8ac4', transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
-wrMarker.grp.position.set(SPOT.wardrobe[0], groundY(...SPOT.wardrobe), SPOT.wardrobe[1]); scene.add(wrMarker.grp);
+// Dolan Mart: walk into the ring to shop
+const martMarker = makeMarker('D', '#ff9a6b');
+martMarker.grp.position.set(SPOT.mart[0], groundY(...SPOT.mart), SPOT.mart[1]); scene.add(martMarker.grp);
 // direction arrow above player
 const arrow = new THREE.Mesh((() => { const g = new THREE.ConeGeometry(0.28, 0.7, 4); g.rotateX(Math.PI / 2); return g; })(), new THREE.MeshBasicMaterial({ color: '#ff3a2a' }));
 arrow.visible = false; scene.add(arrow);
 
-/* ---------------- partner coffee shops (Supabase game_places, see supabase/places.sql) ---------------- */
-// Admin adds rows (name, instagram, address, lat/lon). Each one inside the map gets a teal marker on the
-// kerb in front of the shop; walking into it opens a card with the address + Instagram + Google Maps.
+/* ---------------- lat/lon and kerbs ---------------- */
 const GEO = { lat0: -7.81925, lon0: 112.01125, kz: 110540 }; // same frame as tools/build_kediri.py
 GEO.kx = 111320 * Math.cos(GEO.lat0 * Math.PI / 180);
 const latLonToGame = (lat, lon) => toGame((lon - GEO.lon0) * GEO.kx, -(lat - GEO.lat0) * GEO.kz);
@@ -1956,13 +1782,17 @@ function kerbFront(x, z) {
   let ux = x - best.fx, uz = z - best.fz, m = Math.hypot(ux, uz);
   if (m < 0.5) { m = Math.hypot(best.dx, best.dz) || 1; ux = -best.dz; uz = best.dx; } // pin on the road: pick a side
   const off = best.w / 2 + 1.8; let px = best.fx + ux / m * off, pz = best.fz + uz / m * off;
-  // keep clear of the Wardrobe marker at Texture Coffee
+  // keep clear of the Dolan Mart marker
   const along = Math.hypot(best.dx, best.dz) || 1;
   for (let k = 0; k < 6 && KERB_AVOID.some(([ax, az]) => Math.hypot(ax - px, az - pz) < 3); k++) { px += best.dx / along * 1.5; pz += best.dz / along * 1.5; }
   // kerb inside a wall or obstacle: step back toward the road until the player can stand there
   for (let k = 0; k < 12 && !freeAt(px, pz, 0.6); k++) { px -= ux / m * 0.4; pz -= uz / m * 0.4; }
   return [px, pz];
 }
+
+/* ---------------- partner coffee shops (Supabase game_places, see supabase/places.sql) ---------------- */
+// Admin adds rows (name, instagram, address, lat/lon). Each one inside the map gets a teal marker on the
+// kerb in front of the shop; walking into it opens a card with the address + Instagram + Google Maps.
 const placeTex = canvasTex(32, 32, (g) => {
   g.fillStyle = '#13877f'; g.beginPath(); g.arc(16, 16, 15, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
   g.fillStyle = '#fff'; g.fillRect(9, 12, 11, 10); g.fillRect(8, 22, 13, 2); // cup + saucer
@@ -1976,9 +1806,10 @@ let placeOpen = null, placeSuppress = null;
 async function loadPlaces() {
   if (!NET?.places) return;
   let rows; try { rows = await NET.places(); } catch (e) { console.warn('places', e); return; }
+  for (let i = 0; i < 100 && !KOTA?.ready; i++) await new Promise((ok) => setTimeout(ok, 200)); // partners may sit anywhere in the city, not only in the centre
   for (const r of rows || []) {
     const [gx, gz] = latLonToGame(r.lat, r.lon); const [ox, oz] = toOsm(gx, gz);
-    if (ox < CX0 || ox > CX1 || oz < CZ0 || oz > CZ1) continue; // outside the playable map
+    if (KOTA?.ready ? !KOTA.inCity(gx, gz) : ox < CX0 || ox > CX1 || oz < CZ0 || oz > CZ1) continue; // outside the playable map
     const [x, z] = kerbFront(gx, gz);
     const grp = new THREE.Group(); grp.userData.marker = true;
     const cyl = new THREE.Mesh(placeCylGeo, placeCylMat); cyl.position.y = 0.2; grp.add(cyl);
@@ -2008,130 +1839,30 @@ function updatePlaces() {
     pl.icon.position.y = 2.6 + Math.sin(clock.elapsedTime * 3 + 1) * 0.15;
     if (Math.hypot(pl.x - P.pos.x, pl.z - P.pos.z) < 1.4) inside = pl;
   }
-  if (inside && inside !== placeSuppress && !placeOpen) openPlace(inside);
+  if (inside && inside !== placeSuppress && !placeOpen && !TOKO.diPintu()) openPlace(inside); // kedai yang bisa dimasuki: kartunya muncul setelah keluar
   if (!inside) placeSuppress = null;
 }
 loadPlaces();
 
-/* ---------------- posters (notice boards around town) ---------------- */
-const POSTERS = [
-  { title: 'Garage Sale 11.11 — Up to 50% Off', file: 'assets/poster_garage.jpg', dl: 'OOT-Garage-Sale-11.11.jpg', aspect: 1414 / 2000 },
-  { title: 'Garage Sale 11.11 — Story', file: 'assets/poster_story.jpg', dl: 'OOT-Garage-Sale-11.11-Story.jpg', aspect: 1080 / 1920 },
-  { title: 'OutOfTex — Koran Garage Sale', file: 'assets/poster_koran.jpg', dl: 'OutOfTex-Garage-Sale-Koran.jpg', aspect: 1414 / 2000 },
-  // Texture posters (from T2_POSTER on)
-  { title: 'Texture Coffee — With Love', file: 'assets/poster_tex_withlove.jpg', dl: 'Texture-Coffee-With-Love.jpg', aspect: 1333 / 2000 },
-  { title: 'Texture Coffee — Koran', file: 'assets/poster_tex_koran.jpg', dl: 'Texture-Coffee-Koran.jpg', aspect: 1333 / 2000 },
-  { title: 'Texture Coffee — Menu', file: 'assets/poster_tex_menu.jpg', dl: 'Texture-Coffee-Menu.jpg', aspect: 1333 / 2000 },
-];
-for (const po of POSTERS) { po.tex = texLoader.load(po.file.replace('.jpg', '_s.jpg')); po.tex.colorSpace = THREE.SRGBColorSpace; po.mat = new THREE.MeshBasicMaterial({ map: po.tex }); }
-const blankPosterMat = lam({ map: canvasTex(32, 48, (g, w, h) => { g.fillStyle = '#d9cfb8'; g.fillRect(0, 0, w, h); noise(g, w, h, 25, 2); g.fillStyle = '#8a7a5a'; g.font = 'bold 6px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.fillText('TEMPEL', w / 2, h / 2 - 2); g.fillText('DI SINI', w / 2, h / 2 + 6); }) });
-// [x, z, facing yaw] at real kerbsides around town, facing the road. Spot 0 = in front of Texture Coffee (board removed, kept for save indices)
-const POSTER_SPOTS = MAP.posters;
-save.posters = save.posters || {};
-const woodMat = lam({ color: '#5a3b24' });
-function setBoard(b, idx) {
-  b.poster = idx;
-  if (idx < 0) { b.face.material = blankPosterMat; b.face.scale.set(1.2, 1.7, 1); return; }
-  const po = POSTERS[idx]; b.face.material = po.mat; b.face.scale.set(Math.min(1.25, 1.75 * po.aspect), 1.75, 1);
-}
-function makeBoard(x, z, yaw, i) {
-  const g = new THREE.Group(); const y0 = groundY(x, z);
-  for (const s of [-0.62, 0.62]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.5, 0.1), woodMat); post.position.set(s, 1.25, -0.06); g.add(post); }
-  const back = new THREE.Mesh(new THREE.BoxGeometry(1.36, 1.92, 0.06), woodMat); back.position.set(0, 1.55, -0.04); g.add(back);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.08, 0.3), woodMat); roof.position.set(0, 2.55, 0); g.add(roof);
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), blankPosterMat); face.position.set(0, 1.55, 0.005); g.add(face);
-  g.position.set(x, y0, z); g.rotation.y = yaw; scene.add(g);
-  const b = { g, face, x, z, nx: Math.sin(yaw), nz: Math.cos(yaw), poster: -1 };
-  setBoard(b, i === 0 ? -1 : (save.posters[i] ?? -1));
-  return b;
-}
-const boards = POSTER_SPOTS.map(([x, z, yaw], i) => makeBoard(x, z, yaw, i));
-if (boards[0]) boards[0].g.visible = false; // no poster board in front of Texture Coffee
-// three notice boards with Texture posters: on the kerb in front of Aries Motor, Hotel Grand Surya and
-// Texture Coffee, set back from the kerb line and facing the street
-const T2_POSTER = 3; // first Texture poster in POSTERS
-for (const [id, off] of [['aries', -0.3], ['surya', 0.1], [null, 0]]) {
-  let px, pz, nx = 0, nz = -1, f = null; // Texture Coffee: Jl. Wahidin is north of the shop
-  if (id) { f = NAMED.find((n) => n.id === id)?.front; if (!f) continue; nx = f.nx; nz = f.nz; px = f.mx + f.nz * f.L * off + nx * 0.3; pz = f.mz - f.nx * f.L * off + nz * 0.3; } // just off the wall, so kerbFront keeps the shop's side of the road
-  else { px = 33; pz = 7; } // east of the shop pin, before the Dhoho corner
-  const [kx, kz] = kerbFront(px, pz); let bx = kx - nx * 1.1, bz = kz - nz * 1.1;
-  if (f) { const dp = (bx - f.mx) * nx + (bz - f.mz) * nz; if (dp < 1) { bx += nx * (1 - dp); bz += nz * (1 - dp); } } // narrow pavement: stay 1 m off the wall
-  const b = makeBoard(bx, bz, Math.atan2(nx, nz), boards.length); b.t2 = true; boards.push(b);
-  if (b.poster < T2_POSTER) setBoard(b, T2_POSTER + boards.filter((q) => q.t2).length - 1); // Texture posters
-}
-let nearBoard = null;
-function updatePosterNear() {
-  nearBoard = null;
-  if (!P.onBike) {
-    for (const b of boards) {
-      if (b.poster < 0) continue;
-      const fx = b.x + b.nx * 1.2, fz = b.z + b.nz * 1.2;
-      if (Math.hypot(fx - P.pos.x, fz - P.pos.z) < 2.2) { nearBoard = b; break; }
-    }
-  }
-  $('btnPoster').classList.toggle('hidden', !nearBoard || paused());
-}
-let pvIdx = 0;
-function openPoster(idx) {
-  pvIdx = (idx + POSTERS.length) % POSTERS.length; const po = POSTERS[pvIdx];
-  $('pvTitle').textContent = po.title; $('pvImg').src = po.file;
-  $('pvDl').href = po.file; $('pvDl').download = po.dl;
-  $('pvCount').textContent = `${pvIdx + 1}/${POSTERS.length}`;
-  $('posterView').classList.remove('hidden');
-  for (const k in keys) keys[k] = false;
-}
-
-function milestoneCheck() {
-  const w = wallet(); if (!w.milestone) return;
-  const key = `${w.season?.id}-${w.milestone.n}`; if (save.msSeen === key) return;
-  save.msSeen = key; persist();
-  notifyMilestoneWin(w);
-  setTimeout(() => say([`Selamat! Kamu pemenang Milestone ${w.milestone.n}: ${w.milestone.prize}.`, 'Tim OOT akan menghubungi kamu lewat nomor HP yang terdaftar. Bisa juga DM Instagram OOT.']), 3300);
-}
-function notifyMilestoneWin(w) {
-  const m = ON.me || {}, ms = w.milestone || {}, s = w.season?.name || w.season?.id || CONFIG.SEASON.name;
-  const payload = {
-    _subject: `[TEX CITY] Pemenang Milestone #${ms.n} (${s}): ${m.name || 'Pemain'}`,
-    season: s,
-    milestone: `#${ms.n} - ${ms.prize || ''}`,
-    player_name: m.name || '-',
-    player_phone: m.phone || '-',
-    player_email: m.email || '-',
-    earned_coins: w.earned ?? '-',
-    reached_at: ms.reached_at || new Date().toISOString(),
-  };
-  if (CONFIG.NOTIFY_EMAIL) {
-    fetch(`https://formsubmit.co/ajax/${encodeURIComponent(CONFIG.NOTIFY_EMAIL)}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(payload),
-    }).catch(() => {});
-  }
-  if (CONFIG.NOTIFY_WEBHOOK) {
-    fetch(CONFIG.NOTIFY_WEBHOOK, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    }).catch(() => {});
-  }
-}
 /* ---------------- input ---------------- */
 const keys = {};
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (TOKO.key(e)) return;
-  if (e.code === 'KeyE' && nearBoard && !paused()) openPoster(nearBoard.poster);
-  else if (e.code === 'KeyF' || e.code === 'KeyE') toggleBike();
-  if (e.code === 'Escape') { $('posterView').classList.add('hidden'); closeMap(); if (placeOpen) closePlace(); if (WR.open) closeWardrobe(); }
+  if (e.code === 'KeyE' && !e.repeat) aksi();
+  if (e.code === 'KeyF' && !e.repeat) toggleBike();
+  if (e.code === 'Escape') { closeMap(); if (placeOpen) closePlace(); MISI.tutup(); if (MART.open && !AKUN.terbuka()) MART.tutup(); }
   if (e.code === 'KeyM' && started) { if (mapOpen()) closeMap(); else if (!paused()) openMap(); }
-  if (e.code === 'Space') { jump(); e.preventDefault(); }
+  if (e.code === 'Space') { if (!e.repeat) jump(); if (started && !paused()) e.preventDefault(); }
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 // a key released while the page has no focus (alt-tab, right-click menu) never sends keyup: drop all held input
-function releaseInput() { for (const k in keys) keys[k] = false; stick.x = stick.y = 0; stick.id = null; const kn = $('knob'); if (kn) kn.style.transform = ''; }
+function releaseInput() { for (const k in keys) keys[k] = false; stick.x = stick.y = 0; stick.id = null; tahan.naik = tahan.turun = false; const kn = $('knob'); if (kn) kn.style.transform = ''; }
 addEventListener('blur', releaseInput);
 addEventListener('contextmenu', releaseInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseInput(); });
 const stick = { x: 0, y: 0, id: null };
-let runToggle = false, jumpReq = false;
+let runToggle = false; const tahan = { naik: false, turun: false }; // held touch buttons fly the helicopter
 {
   const el = $('stick'), knob = $('knob');
   const move = (e) => {
@@ -2143,23 +1874,10 @@ let runToggle = false, jumpReq = false;
   el.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) move(e); });
   const up = (e) => { if (e.pointerId !== stick.id) return; stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  $('btnRun').addEventListener('pointerdown', () => { runToggle = !runToggle; $('btnRun').classList.toggle('on', runToggle); });
+  $('btnRun').addEventListener('pointerdown', () => { if (terbangKah()) { tahan.turun = true; return; } runToggle = !runToggle; $('btnRun').classList.toggle('on', runToggle); });
   $('btnEnter').addEventListener('pointerdown', () => toggleBike());
-  $('btnJump').addEventListener('pointerdown', () => jump());
-  $('btnPoster').addEventListener('click', () => { if (nearBoard) openPoster(nearBoard.poster); });
-  $('pvClose').addEventListener('click', () => $('posterView').classList.add('hidden'));
-  $('pvPrev').addEventListener('click', () => openPoster(pvIdx - 1));
-  $('pvNext').addEventListener('click', () => openPoster(pvIdx + 1));
-  // inside a Claude Artifact plain <a download> is blocked: route through the downloads capability when present
-  const dlCap = window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
-  $('pvDl').addEventListener('click', async (e) => {
-    if (!window.claude?.use) return; // normal browser / Netlify: let the link download
-    e.preventDefault();
-    const dl = await dlCap; const po = POSTERS[pvIdx];
-    if (!dl) { window.open(po.file, '_blank'); return; }
-    try { const blob = await (await fetch(po.file)).blob(); await dl.save({ filename: po.dl, data: blob }); toast('Poster tersimpan!'); }
-    catch (err) { if (err?.code !== 'declined') toast('Download gagal, coba lagi'); }
-  });
+  $('btnJump').addEventListener('pointerdown', () => { if (terbangKah()) tahan.naik = true; else jump(); });
+  for (const [b, k] of [['btnRun', 'turun'], ['btnJump', 'naik']]) for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $(b).addEventListener(ev, () => { tahan[k] = false; });
 }
 // camera orbit drag
 const cam = { yaw: 0, pitch: 0.66, dist: 21, lastDrag: -10 }; // looks down on the street like a small diorama
@@ -2180,25 +1898,88 @@ const cam = { yaw: 0, pitch: 0.66, dist: 21, lastDrag: -10 }; // looks down on t
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 }
 function jump() { if (!DLG.on && !P.onBike && P.grounded) { P.vy = 6.2; P.grounded = false; } }
+function aksi() { if (paused() || DLG.on) return; if (MISI.aksi()) return; if (!P.onBike && !nearestBike(3) && masukTempat()) return; toggleBike(); }
+const terbangKah = () => P.onBike && JENIS[bike.k].terbang;
+const diAir = () => P.onBike && JENIS[bike.k].air;
+// is (x, z) on open water? The polygons, not the collision grid: roads punch holes in the grid under every bridge
+const AIR = { n: -1, list: [] };
+function airAt(x, z) {
+  const n = MAP.water.length + KOTA.water.length;
+  if (AIR.n !== n) { AIR.n = n; AIR.list = [...MAP.water, ...KOTA.water].map((w) => { let a = 1e9, b = -1e9, c = 1e9, e = -1e9; for (let i = 0; i < w.o.length; i += 2) { a = Math.min(a, w.o[i]); b = Math.max(b, w.o[i]); c = Math.min(c, w.o[i + 1]); e = Math.max(e, w.o[i + 1]); } return { w, a, b, c, e }; }); }
+  const dlm = (p) => { let k = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) k = !k; return k; };
+  return AIR.list.some((q) => x > q.a && x < q.b && z > q.c && z < q.e && dlm(q.w.o) && !q.w.h.some(dlm));
+}
+// dry spot next to a jet ski to step off on, or null in the middle of the river
+function tepiDekat(x, z, R = 8) {
+  for (let r = 1; r <= R; r += 0.5) for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, u = x + Math.sin(a) * r, v = z + Math.cos(a) * r; if (!airAt(u, v) && freeAt(u, v, 0.45) && !bridgeHalfWidth(u, v)) return [u, v]; }
+  return null;
+}
 function toggleBike() {
-  if (paused()) return;
+  if (paused() || DLG.on) return;
   if (P.onBike) {
-    P.onBike = false;
-    const off = bike.ev ? 1.7 : 1.1;
-    P.pos.set(bike.pos.x + Math.cos(bike.heading) * off, bike.pos.y, bike.pos.z - Math.sin(bike.heading) * off);
-    collide(P.pos, 0.4); bike.speed = 0; P.heading = bike.heading;
-    $('enterTxt').textContent = 'Motor';
+    if (bike.pos.y > groundY(bike.pos.x, bike.pos.z) + 0.6) { toast('Mendarat dulu di tanah yang lapang.', 2200); return; }
+    const darat = diAir() && tepiDekat(bike.pos.x, bike.pos.z);
+    if (diAir() && !darat) { toast('Masih di tengah sungai. Merapat dulu ke tepi.', 2200); return; }
+    const off = JENIS[bike.k].r + 0.6;
+    P.onBike = false; if (darat) P.pos.set(darat[0], 0, darat[1]); else P.pos.set(bike.pos.x + Math.cos(bike.heading) * off, bike.pos.y, bike.pos.z - Math.sin(bike.heading) * off);
+    collide(P.pos, 0.4); bike.speed = 0; bike.lean = 0; P.heading = bike.heading;
+    $('enterTxt').textContent = 'Naik'; $('heliInfo').classList.add('hidden');
     return;
   }
   const nb = nearestBike(3);
-  if (nb) { bike = nb; P.onBike = true; $('enterTxt').textContent = 'Turun'; cam.yaw = bike.heading; }
-  else toast('Tidak ada kendaraan di dekatmu — cari ikon M (motor) atau E (mobil) putih di radar.');
+  if (!nb) return toast('Tidak ada kendaraan di dekatmu. Cari ikon M (motor) atau E (mobil) di radar.');
+  bike = nb; P.onBike = true; $('enterTxt').textContent = 'Turun'; cam.yaw = bike.heading;
+  if (bike.k === 'kuda') WAHANA.ketemu();
+  if (diAir()) toast(isTouch ? 'Merapat ke tepi untuk turun.' : 'W gas, A/D belok. Merapat ke tepi untuk turun.', 3500);
+  if (JENIS[bike.k].terbang) toast(isTouch ? 'Tahan Lompat untuk naik, tahan Lari untuk turun.' : 'Tahan Spasi untuk naik, tahan Shift untuk turun.', 4500);
 }
 function nearestBike(maxD) {
   let nb = null, nd = maxD;
-  for (const b of bikes) { const d = Math.hypot(b.pos.x - P.pos.x, b.pos.z - P.pos.z) - (b.ev ? 1 : 0); if (d < nd) { nd = d; nb = b; } }
+  for (const b of bikes) { if (b.kosong) continue; const d = Math.hypot(b.pos.x - P.pos.x, b.pos.z - P.pos.z) - (JENIS[b.k].air ? 2.6 : JENIS[b.k].r > 1 ? 1 : 0); if (d < nd) { nd = d; nb = b; } }
   return nb;
 }
+// jet ski: slides on the river, the bank pushes it back, and it ducks out of sight under a bridge deck (decks lie at water level here)
+function berlayar(dt, ix, iy) {
+  const V = JENIS[bike.k], b = bike, t = clock.elapsedTime;
+  if (iy > 0) b.speed += iy * V.acc * dt; else if (iy < 0) b.speed += iy * (b.speed > 0 ? V.brake : 6) * dt;
+  b.speed = clamp(b.speed - b.speed * V.drag * dt - Math.sign(b.speed) * Math.min(Math.abs(b.speed), iy ? 0 : 1.5 * dt), V.rev, V.max);
+  b.heading -= ix * V.turn * clamp(Math.abs(b.speed) / 7, iy ? 0.35 : 0, 1) * (b.speed < -0.5 ? -1 : 1) * dt;
+  const k = Math.min(1, 2.6 * dt); b.vx = lerp(b.vx || 0, Math.sin(b.heading) * b.speed, k); b.vz = lerp(b.vz || 0, Math.cos(b.heading) * b.speed, k); // the hull drifts through a turn
+  const x0 = b.pos.x, z0 = b.pos.z; let x = x0 + b.vx * dt, z = z0 + b.vz * dt, nx = 0, nz = 0;
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, s = Math.sin(a), c = Math.cos(a); if (!airAt(x + s * V.r, z + c * V.r)) { nx -= s; nz -= c; } }
+  const L = Math.hypot(nx, nz);
+  if (L > 0.01) { // touching the bank: slide along it, lose the speed that went into it
+    nx /= L; nz /= L; const masuk = -(b.vx * nx + b.vz * nz);
+    if (masuk > 0) { b.vx += nx * masuk; b.vz += nz * masuk; b.speed *= Math.exp(-(masuk / 5) * 6 * dt); if (masuk > 7) { b.speed *= 0.35; toast('Awas tepian!', 1000); } }
+    x = x0 + b.vx * dt + nx * 2.5 * dt; z = z0 + b.vz * dt + nz * 2.5 * dt;
+  }
+  if (airAt(x, z)) { b.pos.x = x; b.pos.z = z; } else { b.speed *= 0.5; b.vx = b.vz = 0; }
+  P.kx = P.kz = 0;
+  const bawah = bridgeHalfWidth(b.pos.x, b.pos.z) > 0, laju = Math.abs(b.speed) / V.max;
+  b.pos.y = lerp(b.pos.y, bawah ? -3 : 0.03 + Math.sin(t * 2.1) * 0.04 + laju * 0.1, Math.min(1, (bawah ? 16 : 9) * dt));
+  b.lean = lerp(b.lean, -ix * laju * 0.42, Math.min(1, 5 * dt)); b.angguk = lerp(b.angguk || 0, -laju * 0.13 + Math.sin(t * (3 + laju * 9)) * (0.015 + laju * 0.03), Math.min(1, 6 * dt));
+  P.pos.set(b.pos.x, 0, b.pos.z); P.heading = b.heading;
+  if (t - cam.lastDrag > 1.2 && (Math.abs(b.speed) > 1 || ix)) cam.yaw = angLerp(cam.yaw, b.heading, 2.4 * dt);
+}
+// helicopter: lift with Space, sink with Shift; roofs carry it, walls stop it
+function terbang(dt, ix, iy) {
+  const V = JENIS[bike.k], b = bike, tanah = (x, z) => Math.max(groundY(x, z), heightAt(x, z)), up = (keys.Space || tahan.naik ? 1 : 0) - (keys.ShiftLeft || keys.ShiftRight || tahan.turun ? 1 : 0);
+  const atap = (x, z) => { let t = tanah(x, z); for (let i = 0; i < 8; i++) t = Math.max(t, tanah(x + Math.sin(i * Math.PI / 4) * V.r, z + Math.cos(i * Math.PI / 4) * V.r)); return t; };
+  let lantai = atap(b.pos.x, b.pos.z); if (lantai > b.pos.y + 0.6) lantai = groundY(b.pos.x, b.pos.z);
+  b.vy = lerp(b.vy || 0, up * 8, Math.min(1, 3 * dt)); b.pos.y += b.vy * dt;
+  if (b.pos.y <= lantai) { b.pos.y = lantai; b.vy = Math.max(0, b.vy); } if (b.pos.y > V.langit) { b.pos.y = V.langit; b.vy = Math.min(0, b.vy); }
+  const udara = b.pos.y > lantai + 0.35;
+  if (udara) { if (iy) b.speed += iy * (iy > 0 || b.speed <= 0 ? V.acc : V.brake) * dt; b.speed -= b.speed * (iy ? 0.35 : 0.9) * dt; b.heading -= ix * V.turn * dt; } else b.speed *= Math.exp(-6 * dt);
+  b.speed = clamp(b.speed, V.rev, V.max);
+  const nx = b.pos.x + Math.sin(b.heading) * b.speed * dt, nz = b.pos.z + Math.cos(b.heading) * b.speed * dt;
+  if (atap(nx, nz) > b.pos.y + 0.6 && Math.abs(b.speed) > 0.05) { if (Math.abs(b.speed) > 6) toast('Awas gedung! Naik lagi.', 1200); b.speed *= -0.25; } else { b.pos.x = nx; b.pos.z = nz; }
+  if (P.kx || P.kz) P.kx = P.kz = 0;
+  b.lean = lerp(b.lean, udara ? -ix * 0.22 : 0, Math.min(1, 4 * dt)); b.angguk = lerp(b.angguk || 0, udara ? b.speed / V.max * 0.2 : 0, Math.min(1, 3 * dt));
+  P.pos.copy(b.pos); P.heading = b.heading;
+  if (clock.elapsedTime - cam.lastDrag > 1.2 && (Math.abs(b.speed) > 1 || ix)) cam.yaw = angLerp(cam.yaw, b.heading, 2.4 * dt);
+  const t = `Tinggi ${Math.round(b.pos.y)} m · ${Math.round(Math.abs(b.speed) * 3.6)} km/jam`; $('heliInfo').classList.remove('hidden'); if (t !== b.info) $('heliInfo').innerHTML = `<b>${b.info = t}</b><br>${isTouch ? 'Tahan Lompat naik, Lari turun' : 'Spasi naik · Shift turun · F keluar'}`;
+}
+
 /* ---------------- train: runs the OSM main line through Stasiun Kediri ---------------- */
 // One loco + 4 coaches. Cycle: enter from one end, stop at the station, leave, wait off-map,
 // then come back the other way. Touching it works like the traffic (hitTest in update()).
@@ -2298,16 +2079,14 @@ function homePos() {
 
 /* ---------------- HUD ---------------- */
 function updateHUD() {
-  const w = wallet();
-  $('coinVal').textContent = fmt(w.available);
-  $('seasonName').textContent = w.season?.name || CONFIG.SEASON.name; $('earnVal').textContent = fmt(w.earned);
-  $('storeCoins').textContent = fmt(w.available); $('wrCoins').textContent = fmt(w.available);
+  $('coinVal').textContent = fmt(AKUN.koin()); $('aku').textContent = AKUN.nama();
 }
 let toastT = 0;
 function toast(msg, ms = 2600) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), ms); }
 let bigT = 0;
 function big(a, b, fail, ms) { const el = $('bigText'); el.innerHTML = `${a}${b ? `<small>${b}</small>` : ''}`; el.classList.toggle('fail', !!fail); el.classList.remove('hidden'); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; clearTimeout(bigT); bigT = setTimeout(() => el.classList.add('hidden'), ms); }
 
+const BX = (BANDARA.x0 + BANDARA.x1) / 2, BZ = (BANDARA.z0 + BANDARA.z1) / 2;
 /* ---------------- map image (radar + full map) ---------------- */
 const mapImg = document.createElement('canvas'); mapImg.width = GW; mapImg.height = GH;
 {
@@ -2346,13 +2125,14 @@ function drawRadar() {
     radar.beginPath(); radar.arc(sx, sy, rad, 0, 7); radar.fill(); radar.stroke();
     if (label) { radar.fillStyle = '#000'; radar.font = 'bold 9px "Baloo 2", sans-serif'; radar.textAlign = 'center'; radar.fillText(label, sx, sy + 3); }
   };
-  for (const pl of PLACES) dot(pl.x, pl.z, '#2ad1c2', 4); for (const [, x, z] of mapPins()) dot(x, z, '#2ad1c2', 3);
+  for (const [, x, z] of mapPins()) dot(x, z, '#2ad1c2', 3);
   if (TRAIN) for (const c of TRAIN.cars) if (c.visible) dot(c.position.x, c.position.z, '#d9622b', 2.5);
-  dot(20, 12, '#b3262a', 6, true, 'T');
-  { const nb = P.onBike ? null : bikes.reduce((a, b) => (Math.hypot(b.pos.x - px, b.pos.z - pz) < Math.hypot(a.pos.x - px, a.pos.z - pz) ? b : a));
-    for (const b of bikes) if (!(P.onBike && b === bike)) dot(b.pos.x, b.pos.z, '#ffffff', 5, b === nb, b.ev ? 'E' : 'M'); }
+  for (const pl of PLACES) dot(pl.x, pl.z, '#2ad1c2', 4);
+  dot(20, 12, '#e2583e', 5.5, false, 'T'); dot(...SPOT.mart, '#e2583e', 6, true, 'D');
+  { const ada = bikes.filter((b) => !b.kosong && !JENIS[b.k].rahasia && !(P.onBike && b === bike)), nb = P.onBike || !ada.length ? null : ada.reduce((a, b) => (Math.hypot(b.pos.x - px, b.pos.z - pz) < Math.hypot(a.pos.x - px, a.pos.z - pz) ? b : a));
+    for (const b of ada) dot(b.pos.x, b.pos.z, '#ffffff', 5, b === nb, JENIS[b.k].ikon); }
   for (const pr of MP.peers.values()) dot(pr.x, pr.z, '#7ad7ff', 3.5);
-  dot(SPOT.wardrobe[0], SPOT.wardrobe[1], '#ff8ac4', 4);
+  for (const [x, z, col, s] of MISI.titik()) dot(x, z, col, 5.5, s === '★', s);
   for (const s of TOKO.shops) dot(s.x, s.z, '#ffcf3a', 5, s === TOKO.target);
   // north tick on the rim
   { const a = Math.atan2(-(NORTH[0] * r[0] + NORTH[1] * r[1]), NORTH[0] * f[0] + NORTH[1] * f[1]); const nx = C - Math.sin(a) * 68, ny = C - Math.cos(a) * 68;
@@ -2407,10 +2187,10 @@ function drawMap() {
   for (const l of MAP.lm) { if (l.id === 'texture' || pinned.has(l.name)) continue; const [x, y] = toS(l.x, l.z); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); label(l.id === 'plaza' ? 'PLAZA' : l.name, x, y + 14); } // below the dot: pin labels sit above theirs
   { // partner places + named landmark pins; labels dodge each other (above, then below, else hidden until zoomed in)
     const boxes = [], fits = (x, y, w) => !boxes.some((b) => Math.abs(b[0] - x) < (b[2] + w) / 2 + 2 && Math.abs(b[1] - y) < 12);
-    const all = PLACES.filter((pl) => Math.hypot(pl.x - 20, pl.z - 12) > 20).map((pl) => [pl.name.toUpperCase(), pl.x, pl.z]);
+    const all = [];
     for (const s of TOKO.shops) all.unshift([s.name.toUpperCase(), s.x, s.z, '#ffcf3a']);
+    for (const pl of PLACES) all.push([pl.name.toUpperCase(), pl.x, pl.z]);
     for (const p of pins) if (!all.some((a) => a[0] === p[0])) all.push(p);
-    for (const pl of PLACES) pin(pl.x, pl.z, '#2ad1c2', '', 6);
     const dots = all.map(([, px, pz, col]) => (col ? null : pin(px, pz, '#2ad1c2', '', 6))); // shops last, on top of the rest
     all.forEach(([, px, pz, col], i) => { if (col) dots[i] = pin(px, pz, col, '', 9); });
     for (const [x, y] of dots) boxes.push([x, y + 4, 12]); // labels keep off the pins themselves
@@ -2428,6 +2208,9 @@ function drawMap() {
     }
   }
   { const [x, y] = pin(20, 12, '#b3262a', 'T', 10); label('TEXTURE COFFEE', x, y + 24, '#b5412c', 12); }
+  { const [x, y] = pin(...SPOT.mart, '#e2583e', 'D', 10); label('DOLAN MART', x, y + 24, '#b5412c', 12); }
+  { const [x, y] = pin(BX, BZ, '#c8202c', 'H', 10); label('BANDARA GUDANG GARAM', x, y + 24, '#a3141b', 12); }
+  for (const [mx, mz, col, s, nama] of MISI.titik()) { const [x, y] = pin(mx, mz, col, s === '★' ? '★' : s, 9); if (nama && (MV.zoom > 0.6 || s === '★')) label(nama, x, y - 13, '#7a4a10', 11); }
   // player
   { const [x, y] = toS(P.pos.x, P.pos.z), h = P.onBike ? bike.heading : P.heading, sh = Math.sin(h), ch = Math.cos(h);
     const du = XF.nz * sh + XF.nx * ch, dv = -XF.nx * sh + XF.nz * ch;
@@ -2454,293 +2237,32 @@ for (const ev of ['pointerup', 'pointercancel']) mapCv.addEventListener(ev, (e) 
 mapCv.addEventListener('wheel', (e) => { e.preventDefault(); mapZoom(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY); }, { passive: false });
 $('mapZoomIn').onclick = () => mapZoom(1.5); $('mapZoomOut').onclick = () => mapZoom(1 / 1.5);
 $('mapCenter').onclick = () => { [MV.cx, MV.cy] = toImg(P.pos.x, P.pos.z); };
-$('mapTexture').onclick = () => { [MV.cx, MV.cy] = toImg(20, 12); MV.zoom = Math.max(MV.zoom, 2); };
+$('mapMart').onclick = () => { [MV.cx, MV.cy] = toImg(...SPOT.mart); MV.zoom = Math.max(MV.zoom, 2); };
 $('mapClose').onclick = closeMap;
 $('radarWrap').onclick = () => { if (started && !paused()) openMap(); };
 
-/* ---------------- store ---------------- */
-const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function openStore(tab = 'items') { updateHUD(); $('store').classList.remove('hidden'); showTab(tab); }
-function renderWallet() {
-  const w = wallet(), sName = w.season?.name || CONFIG.SEASON.name;
-  const ends = new Date(w.season?.ends_at || CONFIG.SEASON.ends_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-  const ms = CONFIG.MILESTONES.map((m) => {
-    const mine = w.milestone?.n === m.n, taken = (w.taken || []).includes(m.n), pct = Math.min(100, w.earned / m.coins * 100);
-    return `<div class="ms${mine ? ' mine' : ''}"><div><b>Milestone ${m.n}</b> · ${fmt(m.coins)} → ${esc(m.prize)}${mine ? ' · <b>KAMU MENANG!</b>' : taken ? ' · <i>sudah ada pemenang</i>' : ''}</div><div class="bar"><i style="width:${pct}%"></i></div></div>`;
-  }).join('');
-  const note = online() ? '' : NET && ON.legacy ? 'Server game belum di-update. Progres disimpan di HP ini dulu.'
-    : 'Mode tamu: progres hanya tersimpan di browser ini. Login supaya masuk peringkat dan bisa redeem voucher.';
-  $('storeItems').innerHTML = `<div class="wstats"><div><small>Tersedia</small><b>◉ ${fmt(w.available)}</b></div><div><small>${esc(sName)} Earned</small><b>${fmt(w.earned)}</b></div><div><small>Terpakai</small><b>${fmt(w.spent)}</b></div></div>
-    <p class="muted">${esc(sName)} berakhir ${esc(ends)}. Peringkat memakai Season Earned, tidak berkurang walau koin dipakai di Wardrobe.${w.rank ? ` Posisi kamu: <b>#${w.rank}</b>.` : ''}</p>
-    <h3>Milestone ${esc(sName)}</h3>${ms}<p class="muted">Pemenang = pemain pertama yang mencapai target. Satu hadiah per akun.</p>
-    ${note ? `<p class="muted">${note}</p>` : ''}`;
-}
-async function renderVouchers() {
-  const v = $('storeVouchers');
-  let list;
-  if (NET) {
-    if (!ON.me?.profile) { v.innerHTML = '<p class="muted">Login dulu untuk melihat voucher lama kamu.</p>'; return; }
-    v.innerHTML = '<p class="muted">Memuat…</p>';
-    try {
-      list = (await NET.myVouchers()).map((x) => ({
-        code: x.code, name: x.item_name,
-        exp: x.used_at ? 'SUDAH DIPAKAI' : `berlaku s/d ${new Date(x.expires_at).toLocaleDateString('id-ID')}`,
-      }));
-    } catch (e) { v.innerHTML = `<p class="muted">${esc(NET.errText(e))}</p>`; return; }
-  } else list = [...(save.vouchers || [])].reverse().map((x) => ({ code: x.code, name: x.name, exp: `berlaku s/d ${x.exp}` }));
-  v.innerHTML = list.length ? '' : '<p class="muted">Tidak ada voucher dari OOT STORE lama.</p>';
-  for (const x of list) {
-    const el = document.createElement('div'); el.className = 'vrow';
-    el.innerHTML = `<div>${esc(x.name)}<br><span class="muted">${esc(x.exp)}</span></div><b>${esc(x.code)}</b>`;
-    v.appendChild(el);
-  }
-}
-async function renderBoard() {
-  const ol = $('boardList'), w = wallet();
-  if (!NET) { ol.innerHTML = '<li>Peringkat butuh koneksi internet.</li>'; return; }
-  ol.innerHTML = '<li>Memuat…</li>';
-  try {
-    const rows = await NET.leaderboard(50);
-    $('prizeInfo').innerHTML = `Peringkat ${esc(w.season?.name || CONFIG.SEASON.name)} berdasarkan Season Earned.${w.rank ? ` Posisi kamu: <b>#${w.rank}</b> · ${fmt(w.earned)}` : ''}`;
-    ol.innerHTML = rows.length ? '' : '<li>Belum ada pemain. Jadilah yang pertama!</li>';
-    for (const r of rows) {
-      const li = document.createElement('li'); li.className = r.is_me ? 'me' : '';
-      li.innerHTML = `<span class="rk">${r.rank}</span><span class="nm">${esc(r.name)}</span><b>◉ ${fmt(r.total)}</b>`;
-      ol.appendChild(li);
-    }
-  } catch (e) { ol.innerHTML = `<li>${esc(NET.errText(e))}</li>`; }
-}
-function showTab(tab) {
-  document.querySelectorAll('#store .tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
-  $('storeItems').classList.toggle('hidden', tab !== 'items');
-  $('storeVouchers').classList.toggle('hidden', tab !== 'vouchers');
-  $('storeNota').classList.toggle('hidden', tab !== 'nota');
-  $('storeBoard').classList.toggle('hidden', tab !== 'board');
-  if (tab === 'items') renderWallet();
-  if (tab === 'vouchers') renderVouchers();
-  if (tab === 'board') renderBoard();
-  if (tab === 'nota') {
-    $('notaMsg').textContent = !NET ? 'Redeem kode butuh koneksi internet.' : ON.legacy ? 'Server game belum di-update.' : !ON.me?.profile ? 'Login dulu untuk redeem voucher.' : '';
-    $('notaMsg').className = 'muted';
-  }
-}
-async function redeemNota() {
-  const msg = $('notaMsg'), code = $('notaCode').value.trim();
-  if (!online()) { msg.textContent = ON.legacy ? 'Server game belum di-update.' : 'Login dulu untuk redeem voucher.'; msg.className = 'err'; return; }
-  if (!code) return;
-  $('notaGo').disabled = true; msg.textContent = 'Mengecek…'; msg.className = 'muted';
-  try {
-    const r = await NET.redeemCode(code);
-    await refreshMe(); updateHUD();
-    const names = (r.items || []).map((id) => ITEM(id)?.name || id);
-    msg.textContent = `+${fmt(r.coins)} Tex Coins!` + (names.length ? ` Item digital terbuka: ${names.join(', ')}. Pakai di OOT Wardrobe (Texture Coffee).` : '');
-    msg.className = 'ok'; $('notaCode').value = ''; sfx('buy', 0.9); milestoneCheck();
-  } catch (e) { msg.textContent = NET.errText(e); msg.className = 'err'; }
-  $('notaGo').disabled = false;
-}
-$('btnStore').onclick = () => openStore();
-$('notaGo').onclick = redeemNota;
-$('notaCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') redeemNota(); });
-$('storeClose').onclick = () => $('store').classList.add('hidden');
-$('vOk').onclick = () => $('voucher').classList.add('hidden');
-document.querySelectorAll('#store .tabs button').forEach((b) => b.onclick = () => showTab(b.dataset.tab));
 $('btnMute').onclick = () => { save.muted = !save.muted; persist(); applyMute(); };
-const paused = () => !started || !$('mapView').classList.contains('hidden') || !$('posterView').classList.contains('hidden') || TOKO.busy() || !$('placeCard').classList.contains('hidden') || !$('store').classList.contains('hidden') || !$('voucher').classList.contains('hidden') || !$('auth').classList.contains('hidden') || !$('wardrobe').classList.contains('hidden') || CINE.on;
+const paused = () => !started || mapOpen() || placeOpen || TOKO.busy() || AKUN.terbuka() || MART.open || MISI.open || !$('askBox').classList.contains('hidden') || CINE.on;
 
 let started = false;
-/* ---------------- account / login ---------------- */
-// Players get an anonymous Supabase account kept in this browser; no email
-// verification. Name + phone + email are contact data for prize winners.
-// Email + password accounts (no email verification), so players can log in
-// again on another phone and keep their coins.
-async function authStep(step, msg = '', err = false) {
-  $('aMsg').textContent = msg; $('aMsg').className = err ? 'err' : 'muted';
-  $('auth').classList.remove('hidden');
-  for (const el of document.querySelectorAll('#auth .aStep')) el.classList.toggle('hidden', el.id !== step);
-  if (!err) for (const el of document.querySelectorAll('#auth input.miss')) el.classList.remove('miss');
-  if (!err) for (const id of ['aPass', 'lPass']) $(id).eyeReset?.();
-  if (step === 'authLogin') { setTimeout(() => $('lEmail').focus(), 50); return; }
-  const editing = !!ON.me?.profile;
-  // A password is needed only to create the account: when nobody is logged in, or for older
-  // anonymous accounts to secure them. Logged in without a profile = finish the profile only.
-  const user = NET ? (await NET.session())?.user : null;
-  const needPass = !user || !!user.is_anonymous;
-  $('aTitle').textContent = editing ? 'Ubah Data' : needPass ? 'Daftar Pemain' : 'Lengkapi Data';
-  $('aPass').classList.toggle('hidden', !needPass);
-  $('aToLoginP').classList.toggle('hidden', !needPass);
-  $('aEmail').disabled = !needPass;
-  if (!needPass && !editing && user.email) $('aEmail').value = user.email;
-  if (ON.me?.name) { $('aName').value = ON.me.name; $('aPhone').value = '0' + String(ON.me.phone || '').slice(2); $('aEmail').value = ON.me.email || ''; }
-  setTimeout(() => $('aName').focus(), 50);
+/* ---------------- dialogs and start ---------------- */
+function ask(title, text, okLabel, noLabel = 'Batal', altLabel = '') { // resolves true, false, or 'lain' for the optional middle button
+  releaseInput();
+  $('askTitle').textContent = title; $('askText').textContent = text; $('askOk').textContent = okLabel; $('askNo').textContent = noLabel; $('askAlt').textContent = altLabel; $('askAlt').classList.toggle('hidden', !altLabel); $('askBox').classList.remove('hidden');
+  return new Promise((done) => { const end = (v) => { $('askBox').classList.add('hidden'); done(v); }; $('askOk').onclick = () => end(true); $('askAlt').onclick = () => end('lain'); $('askNo').onclick = () => end(false); });
 }
-function renderAcct() {
-  const online = !!NET, inn = !!ON.me?.profile;
-  $('btnPlay').classList.toggle('hidden', online && !inn && !ON.guest);
-  $('btnLogin').classList.toggle('hidden', !online || inn || ON.guest);
-  $('btnGuest').classList.toggle('hidden', !online || inn || ON.guest);
-  // Same account line on the title screen and inside OOT STORE (so players can log out mid-game).
-  const html = !online ? '' : inn
-    ? `Masuk sebagai <b>${esc(ON.me.name)}</b> · ◉ ${fmt(wallet().available)}${wallet().rank ? ` · peringkat #${wallet().rank}` : ''} · <a data-act="edit">ubah data</a> · <a data-act="pw">ganti password</a> · <a data-act="out">keluar</a>`
-    : ON.guest ? 'Mode tamu: progres hanya di HP ini. <a data-act="in">Daftar</a> · <a data-act="login">Masuk</a>' : '';
-  const acts = { edit: () => authStep('authProfile'), pw: () => pwOpen('change'), out: doLogout, in: () => authStep('authProfile'), login: () => authStep('authLogin') };
-  for (const box of [$('acct'), $('storeAcct')]) {
-    box.innerHTML = html;
-    for (const a of box.querySelectorAll('a[data-act]')) a.onclick = acts[a.dataset.act];
-  }
-}
-// In-page yes/no box; native confirm() is blocked in some in-app browsers.
-function ask(title, text, okLabel, noLabel = 'Batal') {
-  $('askTitle').textContent = title; $('askText').textContent = text; $('askOk').textContent = okLabel; $('askNo').textContent = noLabel;
-  $('askBox').classList.remove('hidden');
-  return new Promise((done) => {
-    const end = (v) => { $('askBox').classList.add('hidden'); done(v); };
-    $('askOk').onclick = () => end(true); $('askNo').onclick = () => end(false);
-  });
-}
-async function doLogout() {
-  if (!(await ask('Keluar dari akun?', 'Tex Coins dan peringkat kamu tetap aman. Masuk lagi kapan saja, di HP mana saja, pakai email dan password kamu.', 'KELUAR'))) return;
-  await NET.logout().catch(() => {});
-  location.reload();
-}
-async function afterLogin() {
-  await refreshMe();
-  if (ON.me && !ON.me.profile) { authStep('authProfile', 'Lengkapi nama dan nomor HP dulu.'); return; }
-  $('auth').classList.add('hidden'); ON.guest = false; renderAcct();
-  if (started) { updateHUD(); applyLook(player, wallet().equip); mpRename(); toast(`Halo ${ON.me.name}! Tex Coins kamu sekarang tersimpan.`); }
-}
-$('btnLogin').onclick = () => authStep('authProfile');
-// Warn before guest play: coins are not saved without an account.
-$('btnGuest').onclick = () => $('guestWarn').classList.remove('hidden');
-$('gwLogin').onclick = () => { $('guestWarn').classList.add('hidden'); authStep('authProfile'); };
-$('gwPlay').onclick = () => { $('guestWarn').classList.add('hidden'); ON.guest = true; renderAcct(); $('btnPlay').click(); };
-$('aCancel').onclick = $('lCancel').onclick = () => $('auth').classList.add('hidden');
-$('aToLogin').onclick = () => authStep('authLogin');
-$('aToSignup').onclick = () => authStep('authProfile');
-$('aSave').onclick = async () => {
-  const name = $('aName').value.trim(), phone = $('aPhone').value.trim(), em = $('aEmail').value.trim().toLowerCase();
-  const pass = $('aPass').value, needPass = !$('aPass').classList.contains('hidden');
-  if (missing(['aName', 'aPhone', 'aEmail', 'aPass'])) { authStep('authProfile', ALL_REQUIRED, true); return; }
-  if (name.length < 2) { authStep('authProfile', 'Isi nama minimal 2 huruf.', true); return; }
-  if (looksLikeEmail(name, em)) { authStep('authProfile', NET.errText('NAMA_SEPERTI_EMAIL'), true); markMiss('aName'); return; }
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { authStep('authProfile', 'Email tidak valid.', true); return; }
-  if (needPass && pass.length < 6) { authStep('authProfile', 'Password minimal 6 karakter.', true); return; }
-  let ph = phone.replace(/\D/g, '');
-  if (ph.startsWith('0')) ph = '62' + ph.slice(1); else if (ph.startsWith('8')) ph = '62' + ph;
-  if (!/^62\d{8,13}$/.test(ph)) { authStep('authProfile', NET.errText('NOMOR_HP_SALAH'), true); return; }
-  $('aSave').disabled = true; $('aMsg').textContent = 'Menyimpan…'; $('aMsg').className = 'muted';
-  try {
-    if (needPass) await NET.signUp(em, pass);
-    await NET.saveProfile(name, ph, em); $('aPass').value = ''; await afterLogin();
-  } catch (e) { authStep('authProfile', NET.errText(e), true); }
-  $('aSave').disabled = false;
-};
-$('lGo').onclick = async () => {
-  const em = $('lEmail').value.trim().toLowerCase(), pass = $('lPass').value;
-  if (missing(['lEmail', 'lPass'])) { authStep('authLogin', ALL_REQUIRED, true); return; }
-  $('lGo').disabled = true; $('aMsg').textContent = 'Masuk…'; $('aMsg').className = 'muted';
-  try { await NET.signIn(em, pass); $('lPass').value = ''; await afterLogin(); }
-  catch (e) { authStep('authLogin', NET.errText(e), true); }
-  $('lGo').disabled = false;
-};
-/* ---------------- required fields + nickname check ---------------- */
-const ALL_REQUIRED = 'Semua kolom wajib diisi.';
-// Eye button on every password field, so players can check what they typed.
-const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
-const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.6 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';
-function eyeSet(btn, inp, show) {
-  inp.type = show ? 'text' : 'password'; btn.innerHTML = show ? EYE_OFF : EYE;
-  btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Lihat password'); btn.setAttribute('aria-pressed', show);
-}
-for (const inp of document.querySelectorAll('#auth input[type=password], #pwBox input[type=password]')) {
-  const wrap = document.createElement('span'), btn = document.createElement('button');
-  wrap.className = 'pwWrap'; btn.type = 'button'; btn.className = 'pwEye'; btn.tabIndex = -1;
-  inp.replaceWith(wrap); wrap.append(inp, btn); eyeSet(btn, inp, false);
-  btn.onmousedown = (e) => e.preventDefault();   // keep the keyboard open on phones
-  btn.onclick = () => eyeSet(btn, inp, inp.type === 'password');
-  inp.eyeReset = () => eyeSet(btn, inp, false);
-}
-function markMiss(id) { $(id).classList.add('miss'); }
-// Marks every empty visible field among ids; true when at least one is empty.
-function missing(ids) {
-  let any = false;
-  for (const id of ids) {
-    const el = $(id), empty = !el.classList.contains('hidden') && !el.value.trim();
-    el.classList.toggle('miss', empty); any ||= empty;
-  }
-  return any;
-}
-for (const el of document.querySelectorAll('#auth input, #pwBox input')) el.addEventListener('input', () => el.classList.remove('miss'));
-// The nickname is public (leaderboard, other players), so it must not show the email. Same rule as game_save_profile.
-const looksLikeEmail = (name, em) => name.includes('@') || name.toLowerCase() === em.split('@')[0];
-
-/* ---------------- password: forgot (email, then phone + new password) / change ---------------- */
-let pwMode = null;
-const PW_MODES = {
-  forgot: ['Lupa Password', 'Masukkan email akun kamu.', 'LANJUT', ['pwEmail']],
-  reset: ['Password Baru', 'Akun ditemukan. Masukkan nomor HP yang kamu pakai waktu daftar, lalu buat password baru.', 'SIMPAN', ['pwEmail', 'pwPhone', 'pwNew', 'pwNew2']],
-  change: ['Ganti Password', 'Masukkan password lama, lalu password baru.', 'SIMPAN', ['pwOld', 'pwNew', 'pwNew2']],
-};
-// kind: '' | 'load' (spinner) | 'ok' | 'err'
-function pwState(kind, text = '') { $('pwMsg').className = kind; $('pwMsg').textContent = text; }
-function pwOpen(mode, err = '') {
-  pwMode = mode;
-  const [title, text, go, fields] = PW_MODES[mode];
-  $('pwTitle').textContent = title; $('pwText').textContent = text; $('pwGo').textContent = go;
-  const email = mode === 'reset' ? $('pwEmail').value : $('lEmail').value.trim();
-  for (const id of ['pwEmail', 'pwPhone', 'pwOld', 'pwNew', 'pwNew2']) { $(id).classList.toggle('hidden', !fields.includes(id)); $(id).classList.remove('miss'); $(id).value = ''; }
-  $('pwEmail').value = mode === 'change' ? '' : email; $('pwEmail').disabled = mode === 'reset';
-  $('pwGo').disabled = false; $('pwGo').classList.remove('hidden'); $('pwCancel').textContent = 'Batal';
-  pwState(err ? 'err' : '', err);
-  for (const id of ['pwOld', 'pwNew', 'pwNew2']) $(id).eyeReset?.();
-  $('pwBox').classList.remove('hidden');
-  setTimeout(() => $(fields[mode === 'reset' ? 1 : 0]).focus(), 50);
-}
-function pwDone(text) { pwState('ok', text); $('pwGo').classList.add('hidden'); $('pwCancel').textContent = 'TUTUP'; }
-$('aForgot').onclick = () => pwOpen('forgot');
-$('pwCancel').onclick = () => $('pwBox').classList.add('hidden');
-$('pwGo').onclick = async () => {
-  const email = $('pwEmail').value.trim().toLowerCase(), old = $('pwOld').value, nw = $('pwNew').value;
-  if (missing(PW_MODES[pwMode][3])) { pwState('err', ALL_REQUIRED); return; }
-  if (pwMode !== 'change' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { pwState('err', 'Email tidak valid.'); return; }
-  if (pwMode !== 'forgot') {
-    if (nw.length < 6) { pwState('err', 'Password minimal 6 karakter.'); return; }
-    if (nw !== $('pwNew2').value) { pwState('err', 'Ulangi password baru: belum sama.'); return; }
-  }
-  $('pwGo').disabled = true; pwState('load', pwMode === 'forgot' ? 'Mencari akun…' : 'Menyimpan…');
-  try {
-    if (pwMode === 'forgot') {
-      if (!(await NET.emailRegistered(email))) throw new Error('AKUN_TIDAK_ADA');
-      pwOpen('reset');
-    } else if (pwMode === 'reset') {
-      await NET.resetPassword(email, $('pwPhone').value, nw);
-      await NET.signIn(email, nw);
-      $('auth').classList.add('hidden');
-      pwDone('Password baru tersimpan. Kamu sudah masuk, lanjut main!');
-      await afterLogin();
-    } else {
-      const em = (await NET.session())?.user?.email;
-      try { await NET.signIn(em, old); } catch { throw new Error('PASSWORD_LAMA_SALAH'); }
-      await NET.setPassword(nw);
-      pwDone('Password berhasil diganti.');
-    }
-  } catch (e) { pwState('err', NET.errText(e)); }
-  $('pwGo').disabled = false;
-};
-$('pwBox').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('pwGo').classList.contains('hidden')) $('pwGo').click(); });
-$('authProfile').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('aSave').click(); });
-$('authLogin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('lGo').click(); });
-if (NET) {
-  await refreshMe();
-  if (ON.me && !ON.me.profile) authStep('authProfile');
-}
-renderAcct();
+const keMart = () => { TOKO.guide({ name: 'Dolan Mart', x: SPOT.mart[0], z: SPOT.mart[1] }); toast('Ikuti panahnya ke Dolan Mart.', 2800); };
+$('coins').onclick = () => { if (!paused() && !DLG.on) AKUN.bukaDompet(); };
+$('dpMart').onclick = () => { $('dompet').classList.add('hidden'); keMart(); };
 $('btnPlay').onclick = () => {
+  if (started) return;
   started = true; $('title').classList.add('hidden'); $('hud').classList.remove('hidden');
-  applyMute(); updateHUD(); ensureBillboard(); applyLook(player, wallet().equip); mpJoin();
-  if (document.documentElement.requestFullscreen && isTouch) document.documentElement.requestFullscreen().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
+  applyMute(); updateHUD(); applyLook(player, AKUN.pakai()); mpJoin();
+  if (isTouch) { try { const luar = window.top; luar.document.documentElement.requestFullscreen?.()?.then?.(() => luar.screen.orientation?.lock?.('landscape')?.catch?.(() => {}))?.catch?.(() => {}); } catch (e) {} }
   const [gx, gz, gh] = homePos(); P.pos.set(gx, 0, gz); P.heading = gh; cam.yaw = gh;
-  playCutscene(() => playIntro(() => toast('Tekan Cari untuk mencari barang, tempat makan, atau kafe. Penanda kuning adalah toko yang bisa dimasuki.', 4500)));
+  playCutscene(() => playIntro(() => toast('Tekan Misi untuk melihat siapa yang butuh bantuan.', 4500)));
 };
+
 /* ---------------- opening cutscene ---------------- */
 // 1) the logo  2) morning over the neighbourhood of the first shop  3) the shop front, the player strolls up  4) down to the
 // player, who waves. Then the short welcome talk. LEWATI jumps straight to it.
@@ -2807,6 +2329,7 @@ const INTRO_SPEAKER = 'Pak RT';
 const INTRO_LINES = [
   'Sugeng rawuh! Selamat datang di Dolan Kediri. Silakan keliling, seluruh kota ini boleh dijelajahi.',
   'Cari barang atau tempat makan? Tekan CARI, lalu ketik namanya. Papan nama di jalan itu usaha sungguhan di Kediri.',
+  'Banyak warga butuh bantuan. Dekati yang ada tanda serunya, atau tekan MISI. Koinnya bisa dibelanjakan di Dolan Mart.',
   'Toko yang ada lingkaran kuningnya bisa dimasuki. Pilih barangnya, nanti pesanannya langsung ke WhatsApp toko. Monggo, mampir dulu!',
 ];
 // say(lines, speaker, done): the same dialogue box for the intro and other talk. Calls queue up.
@@ -2842,144 +2365,22 @@ $('dlgSkip').onclick = (e) => { e.stopPropagation(); dlgEnd(); };
 addEventListener('keydown', (e) => { if (DLG.on && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); dlgNext(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) bgm.pause(); else if (started && !save.muted) playBgm(); });
 
-/* ---------------- OOT Wardrobe (Texture Coffee) ---------------- */
-const SLOTS = [['outfit', 'Outfit'], ['eyewear', 'Kacamata'], ['fragrance', 'Parfum'], ['hand', 'Cincin'], ['keychain', 'Keychain'], ['drink', 'Tumbler']];
-const WR = { open: false, skip: false, slot: 'outfit', preview: null, view: null };
-// product shots for the catalogue; items without a photo get a drawn icon
-const WR_IMG = { s1_jersey: 'assets/jersey.jpg', s1_perfume: 'assets/parfum.jpg', s1_sun_gray: 'assets/kacamata_gray.jpg', s1_sun_amber: 'assets/kacamata_amber.jpg', s1_ring: 'assets/cincin.jpg',
-  s1_key: 'assets/keychain_s1.jpg', s2_key: 'assets/keychain_s2.jpg', s2_tee_black: 'assets/tee_black.jpg', s2_tee_white: 'assets/tee_white.jpg', s2_tumbler: 'assets/tumbler.jpg' };
-const wrIcon = (() => {
-  const cache = {};
-  const draw = (id) => {
-    const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, 96, 96); g.lineWidth = 3; g.strokeStyle = '#111';
-    const tee = (fill, ink, txt) => {
-      g.fillStyle = fill; g.beginPath(); g.moveTo(30, 18); g.lineTo(12, 30); g.lineTo(20, 44); g.lineTo(28, 40); g.lineTo(28, 80); g.lineTo(68, 80); g.lineTo(68, 40); g.lineTo(76, 44); g.lineTo(84, 30); g.lineTo(66, 18); g.quadraticCurveTo(48, 30, 30, 18); g.closePath(); g.fill(); g.stroke();
-      if (txt) { g.fillStyle = ink; g.font = 'bold 8px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.fillText(txt, 48, 50); }
-    };
-    if (id === '') tee('#eeece6');
-    else if (id === 's2_tee_black') tee('#18181b', '#eee', 'PIECE NOIR');
-    else if (id === 's2_tee_white') tee('#f2f0ea', '#111', 'CHRONIQUE');
-    else if (id === 's2_tumbler') { g.fillStyle = '#b8bcc2'; g.fillRect(34, 20, 28, 62); g.strokeRect(34, 20, 28, 62); g.fillStyle = '#555'; g.fillRect(32, 14, 32, 8); }
-    else { // keychains
-      g.beginPath(); g.arc(48, 26, 11, 0, Math.PI * 2); g.stroke();
-      g.fillStyle = id === 's1_key' ? '#b3262a' : '#1a1a1e'; g.fillRect(36, 38, 24, 40); g.strokeRect(36, 38, 24, 40);
-      g.fillStyle = '#fff'; g.font = 'bold 9px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.fillText('OOT', 48, 62);
-    }
-    return c.toDataURL();
-  };
-  return (id) => WR_IMG[id] || (cache[id] ??= draw(id));
-})();
-// separate little renderer for the shop preview, so the player is never hidden behind the menu
-function wrViewInit() {
-  if (WR.view) return WR.view;
-  const cv = $('wrView');
-  const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
-  r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.outputColorSpace = renderer.outputColorSpace;
-  const sc = new THREE.Scene();
-  sc.add(new THREE.HemisphereLight('#fff1dc', '#3a2418', 1.6));
-  const key = new THREE.DirectionalLight('#ffd7a8', 2.0); key.position.set(2, 4, 4); sc.add(key);
-  const rim = new THREE.DirectionalLight('#9fb8ff', 0.8); rim.position.set(-3, 3, -3); sc.add(rim);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.9, 32), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.35 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = 0.01; sc.add(floor);
-  const ch = makeChar(WARGA); sc.add(ch.group);
-  const c = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
-  const v = WR.view = { r, sc, c, ch, rot: 0, vel: 0, drag: null, idle: 0, w: 0, h: 0, t: 0 };
-  cv.addEventListener('pointerdown', (e) => { v.drag = e.clientX; v.idle = 0; cv.setPointerCapture(e.pointerId); });
-  cv.addEventListener('pointermove', (e) => { if (v.drag == null) return; v.rot += (e.clientX - v.drag) * 0.012; v.drag = e.clientX; });
-  const up = () => { v.drag = null; v.idle = 0; };
-  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  return v;
-}
-function wrViewRender(dt) {
-  const v = WR.view; if (!v) return;
-  const cv = $('wrView'), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
-  if (w !== v.w || h !== v.h) { v.w = w; v.h = h; v.r.setSize(w, h, false); v.c.aspect = w / h; v.c.updateProjectionMatrix(); }
-  // frame the whole body: a narrow stage needs the camera further back
-  const tn = Math.tan(THREE.MathUtils.degToRad(13)), fit = Math.max(1.25 / tn, 0.75 / (tn * v.c.aspect));
-  v.c.position.set(0, 1.05, fit); v.c.lookAt(0, 0.98, 0);
-  v.t += dt; if (v.drag == null && (v.idle += dt) > 2.5) v.rot = lerp(v.rot, Math.round(v.rot / (Math.PI * 2)) * Math.PI * 2, Math.min(1, dt * 2)); // drift back to the front
-  v.ch.group.rotation.set(0, v.rot + Math.sin(v.t * 0.6) * 0.12, 0);
-  animChar(v.ch, 0, dt); v.ch.parts.torso.rotation.x = Math.sin(v.t * 1.6) * 0.015; // standing, breathing
-  for (const s of SPARKLES) s.rotation.y += dt * 1.6;
-  v.r.render(v.sc, v.c);
-}
-function wrShowLook() {
-  const v = wrViewInit(), look = WR.preview || wallet().equip || {};
-  applyLook(v.ch, look);
-  const names = Object.values(look).map((id) => ITEM(id)?.name).filter(Boolean);
-  $('wrNow').textContent = (WR.preview ? 'COBA: ' : 'DIPAKAI: ') + (names.length ? names.join(' + ') : 'Kaos Putih Polos');
-}
-function openWardrobe() {
-  WR.open = true; WR.skip = true; WR.preview = null;
-  wrMarker.grp.visible = false;
-  for (const k in keys) keys[k] = false;
-  $('wardrobe').classList.remove('hidden'); $('hud').classList.add('shopHide');
-  sfx('whoosh', 0.5); wrViewInit(); WR.view.rot = 0; renderWardrobe(); wrShowLook(); updateHUD();
-}
-function closeWardrobe() {
-  WR.open = false; WR.preview = null; $('wardrobe').classList.add('hidden'); $('hud').classList.remove('shopHide'); wrMarker.grp.visible = true;
-  applyLook(player, wallet().equip);
-}
-function renderWardrobe() {
-  const w = wallet(), own = new Set(w.items), eq = { ...(w.equip || {}) }, slot = WR.slot, tryId = WR.preview ? (WR.preview[slot] ?? '') : null;
-  $('wrSlots').innerHTML = SLOTS.map(([k, n]) => `<button data-s="${k}" class="${k === slot ? 'on' : ''}">${n}</button>`).join('');
-  for (const b of $('wrSlots').querySelectorAll('button')) b.onclick = () => { WR.slot = b.dataset.s; renderWardrobe(); };
-  const list = CONFIG.ITEMS.filter((i) => i.slot === slot && i.digital !== false);
-  if (slot === 'outfit') list.unshift({ id: '', name: 'Kaos Putih Polos (bawaan)', base: true });
-  const box = $('wrList'); box.innerHTML = list.length ? '' : '<p class="muted">Belum ada item.</p>';
-  for (const it of list) {
-    const has = it.base || own.has(it.id), on = it.base ? !eq.outfit : eq[slot] === it.id;
-    const card = document.createElement('div'); card.className = 'shopItem' + (on ? ' on' : '') + (tryId === (it.id || '') ? ' try' : '');
-    const price = it.base ? 'GRATIS' : has ? 'DIMILIKI' : `◉ ${fmt(it.coins)}`;
-    const act = on ? (it.base ? '<button disabled>DIPAKAI</button>' : '<button data-a="off" class="ghost">LEPAS</button>')
-      : has ? '<button data-a="on">PAKAI</button>' : `<button data-a="buy" ${w.available < it.coins ? 'disabled' : ''}>BELI</button>`;
-    card.innerHTML = `<img alt="" src="${wrIcon(it.id)}" style="${it.id === 's1_sun_amber' ? 'filter:sepia(1) saturate(4) hue-rotate(-12deg)' : ''}"><div class="nm">${esc(it.name)}</div><div class="pr">${price}</div><div class="st">${it.base ? '' : esc(it.season || '')}</div>${act}`;
-    card.onclick = (e) => { const b = e.target.closest('button[data-a]'); wrAction(b ? b.dataset.a : 'try', it, eq); };
-    box.appendChild(card);
-  }
-}
-async function wrAction(a, it, eq) {
-  const slot = WR.slot;
-  if (a === 'try') { WR.preview = { ...eq, [slot]: it.id || undefined }; for (const k of Object.keys(WR.preview)) if (!WR.preview[k]) delete WR.preview[k]; wrShowLook(); renderWardrobe(); if (WR.view) WR.view.idle = 0; return; }
-  if (a === 'on') return setEquip({ ...eq, [slot]: it.id || undefined });
-  if (a === 'off') return setEquip({ ...eq, [slot]: undefined });
-  if (a !== 'buy') return;
-  if (!(await ask('Beli item digital?', `${it.name} seharga ${fmt(it.coins)} Tex Coins. Item ini permanen di akunmu.`, 'BELI'))) return;
-  if (online()) {
-    try { await NET.wardrobeBuy(it.id); await refreshMe(); } catch (e) { toast(NET.errText(e), 3500); return; }
-  } else {
-    if (wallet().available < it.coins) return;
-    save.tex.spent += it.coins; save.tex.items.push(it.id); persist();
-  }
-  sfx('buy', 0.9); toast(`${it.name} jadi milikmu!`);
-  await setEquip({ ...eq, [slot]: it.id });
-}
-async function setEquip(eq) {
-  for (const k of Object.keys(eq)) if (!eq[k]) delete eq[k];
-  if (online()) { try { await NET.equip(eq); await refreshMe(); } catch (e) { toast(NET.errText(e), 3200); } }
-  else { save.tex.equip = eq; persist(); }
-  WR.preview = null; applyLook(player, wallet().equip); MP.sendT = 0; MP.last = '';
-  renderWardrobe(); if (WR.open) wrShowLook(); updateHUD();
-}
-$('wrClose').onclick = closeWardrobe;
-
 /* ---------------- multiplayer (Supabase Realtime broadcast + presence, nothing stored) ---------------- */
-// Room = channel "texcity-N", 50 players per room by join order; extra players move to the next room.
+// Room = channel "dolan-N", 50 players per room by join order; extra players move to the next room.
 // Position goes out ~4x per second while moving and every 3 s when standing still.
 const MP_CAP = 50;
 const MP = { ch: null, room: 0, id: Math.random().toString(36).slice(2, 10), name: '', t0: Date.now(), peers: new Map(), allowed: null,
   sendT: 0, last: '', sentEmote: -99, count: 1 };
 const EMOTES = ['👋', '👍', '😊', '💃'];
 function mpName() {
-  if (ON.me?.profile) return ON.me.name;
+  if (AKUN.nama()) return AKUN.nama();
   if (!save.guestName) { save.guestName = `Tamu ${1000 + Math.floor(Math.random() * 9000)}`; persist(); }
   return save.guestName;
 }
 function mpJoin(room = 1) {
   if (!NET?.sb || MP.ch) return;
   MP.name = mpName(); MP.room = room;
-  const ch = NET.sb.channel(`texcity-${room}`, { config: { broadcast: { self: false }, presence: { key: MP.id } } });
+  const ch = NET.sb.channel(`dolan-${room}`, { config: { broadcast: { self: false }, presence: { key: MP.id } } });
   ch.on('broadcast', { event: 's' }, ({ payload }) => mpState(payload))
     .on('broadcast', { event: 'e' }, ({ payload }) => mpEmoteIn(payload))
     .on('presence', { event: 'sync' }, mpSync)
@@ -2997,7 +2398,6 @@ function mpSync() {
   MP.count = Math.max(1, Math.min(list.length, MP_CAP));
   $('mpInfo').textContent = `ROOM ${MP.room} · ${MP.count} ONLINE`;
 }
-const sanitizeEq = (eq) => { const o = {}; if (eq && typeof eq === 'object') for (const [k] of SLOTS) if (typeof eq[k] === 'string' && ITEM(eq[k])?.slot === k) o[k] = eq[k]; return o; };
 function mpState(p) {
   if (!p || p.id === MP.id || typeof p.x !== 'number' || typeof p.z !== 'number') return;
   if (MP.allowed && MP.allowed.size && !MP.allowed.has(p.id)) return;
@@ -3008,8 +2408,8 @@ function mpState(p) {
     pr = { c, x: p.x, z: p.z, y: +p.y || 0, h: +p.h || 0, eqKey: null, nameKey: '', label: null, bike: null };
     MP.peers.set(p.id, pr);
   }
-  Object.assign(pr, { tx: p.x, tz: p.z, ty: +p.y || 0, th: +p.h || 0, spd: +p.s || 0, onBike: !!p.b, ev: +p.b === 2, seen: performance.now() });
-  const ek = JSON.stringify(p.eq || {}); if (ek !== pr.eqKey) { pr.eqKey = ek; applyLook(pr.c, sanitizeEq(p.eq)); }
+  Object.assign(pr, { tx: p.x, tz: p.z, ty: +p.y || 0, th: +p.h || 0, spd: +p.s || 0, onBike: !!KODE[+p.b - 1], k: KODE[+p.b - 1], seen: performance.now() });
+  const ek = JSON.stringify(p.eq || {}); if (ek !== pr.eqKey) { pr.eqKey = ek; applyLook(pr.c, bersih(p.eq)); }
   const name = String(p.n || 'Pemain').slice(0, 24), nk = name;
   pr.name = name;
   if (nk !== pr.nameKey) { pr.nameKey = nk; setPeerLabel(pr, name); }
@@ -3025,7 +2425,7 @@ function setPeerLabel(pr, name) {
   g.font = 'bold 20px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#3b2a20'; g.strokeText(name, 96, 22); g.fillStyle = '#fff'; g.fillText(name, 96, 22);
   tex.needsUpdate = true;
 }
-function mpDrop(id) { const pr = MP.peers.get(id); if (!pr) return; scene.remove(pr.c.group); if (pr.bike) scene.remove(pr.bike); MP.peers.delete(id); }
+function mpDrop(id) { const pr = MP.peers.get(id); if (!pr) return; BUSANA.lepas(pr.c); scene.remove(pr.c.group); if (pr.bike) scene.remove(pr.bike); MP.peers.delete(id); }
 const emoteTex = EMOTES.map((e) => canvasTex(64, 64, (g) => {
   g.fillStyle = '#fff'; g.beginPath(); g.arc(32, 28, 24, 0, 7); g.fill(); g.beginPath(); g.moveTo(26, 48); g.lineTo(32, 62); g.lineTo(38, 48); g.fill();
   g.font = '30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 32, 30);
@@ -3047,20 +2447,21 @@ function emotePose(c, dt) {
 function mpEmoteIn(p) { const pr = p && MP.peers.get(p.id); if (pr && p.k >= 0 && p.k < EMOTES.length) showEmote(pr.c, p.k | 0); }
 function doEmote(k) {
   if (!started || paused() || clock.elapsedTime - MP.sentEmote < 1) return;
-  MP.sentEmote = clock.elapsedTime; showEmote(player, k);
+  MP.sentEmote = clock.elapsedTime; showEmote(player, k); MISI.emote(k);
   MP.ch?.send({ type: 'broadcast', event: 'e', payload: { id: MP.id, k } });
 }
-document.querySelectorAll('#emotes button').forEach((b) => b.addEventListener('pointerdown', (e) => { e.stopPropagation(); doEmote(+b.dataset.e); }));
+document.querySelectorAll('#emotes button').forEach((b) => b.addEventListener('pointerdown', (e) => { e.stopPropagation(); doEmote(+b.dataset.e); $('emotes').classList.remove('buka'); }));
+$('btnEmote').addEventListener('pointerdown', (e) => { e.stopPropagation(); $('emotes').classList.toggle('buka'); });
 addEventListener('keydown', (e) => { const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (k >= 0 && !DLG.on) doEmote(k); });
 function mpUpdate(dt) {
   if (MP.ch) {
     MP.sendT -= dt;
     const h = P.onBike ? bike.heading : P.heading, y = P.onBike ? bike.pos.y : P.pos.y;
-    const x = +P.pos.x.toFixed(2), z = +P.pos.z.toFixed(2), key = `${x},${z},${y.toFixed(2)},${h.toFixed(2)},${P.onBike ? (bike.ev ? 2 : 1) : 0}`;
+    const x = +P.pos.x.toFixed(2), z = +P.pos.z.toFixed(2), key = `${x},${z},${y.toFixed(2)},${h.toFixed(2)},${P.onBike ? KODE.indexOf(bike.k) + 1 : 0}`;
     if ((key !== MP.last && MP.sendT <= 0) || MP.sendT <= -2.75) {
       MP.sendT = 0.25; MP.last = key;
       MP.ch.send({ type: 'broadcast', event: 's', payload: { id: MP.id, n: MP.name, x, z, y: +y.toFixed(2), h: +h.toFixed(3),
-        s: +(P.onBike ? Math.abs(bike.speed) : P.speed).toFixed(1), b: P.onBike ? (bike.ev ? 2 : 1) : 0, eq: wallet().equip } });
+        s: +(P.onBike ? Math.abs(bike.speed) : P.speed).toFixed(1), b: P.onBike ? KODE.indexOf(bike.k) + 1 : 0, eq: AKUN.pakai() } });
     }
   }
   const now = performance.now(), k = Math.min(1, 8 * dt);
@@ -3070,11 +2471,11 @@ function mpUpdate(dt) {
     pr.x = lerp(pr.x, pr.tx, k); pr.z = lerp(pr.z, pr.tz, k); pr.y = lerp(pr.y, pr.ty, k); pr.h = angLerp(pr.h, pr.th, k);
     const far = Math.hypot(pr.x - P.pos.x, pr.z - P.pos.z) > 140, g = pr.c.group; g.visible = !far;
     if (pr.onBike) {
-      if (pr.bike && pr.bikeEv !== pr.ev) { scene.remove(pr.bike); pr.bike = null; }
-      if (!pr.bike) { pr.bike = pr.ev ? makeEvMesh() : makeBikeMesh('#2a2a2a'); pr.bikeEv = pr.ev; scene.add(pr.bike); }
-      g.visible = !far && !pr.ev;
+      if (pr.bike && pr.bikeK !== pr.k) { scene.remove(pr.bike); pr.bike = null; }
+      if (!pr.bike) { pr.bike = JENIS[pr.k].buat('#5b8fd0'); pr.bikeK = pr.k; scene.add(pr.bike); }
+      g.visible = !far && !JENIS[pr.k].tutup; if (!far) pr.bike.userData.gerak?.(dt, pr.spd, true);
       pr.bike.visible = !far; pr.bike.position.set(pr.x, pr.y, pr.z); pr.bike.rotation.set(0, pr.h, 0);
-      g.position.set(pr.x - Math.sin(pr.h) * 0.25, pr.y + 0.02, pr.z - Math.cos(pr.h) * 0.25); g.rotation.set(0, pr.h, 0);
+      dudukkan(g, pr.x, pr.y, pr.z, pr.h, JENIS[pr.k].duduk || [0, 0]);
       if (!far) animChar(pr.c, 0, dt, 'ride');
     } else {
       if (pr.bike) { scene.remove(pr.bike); pr.bike = null; }
@@ -3094,13 +2495,15 @@ addEventListener('keydown', (e) => { if (e.code === 'KeyQ' && !e.repeat) sapa();
 $('btnSapa').addEventListener('pointerdown', (e) => { e.stopPropagation(); sapa(); });
 
 /* ---------------- the rest of the city + shops ---------------- */
-KOTA = createKota({ THREE, scene, GeoBuf, addStrip, offsetLine, shapeGeo, lam, toOsm, toGame, crop: MAP.crop, IMG_FROM_GAME, CLS_W, trunkGeo, leafGeo, trunkMat, WALLC, TILEC: TILE, FLATC: FLAT, addRoof, gedung: GEDUNG, isShop, cleared: [MAKO], onewayHit,
+LANDMARK = createLandmark({ scene, canvasTex, lam, trunkGeo, leafGeo, trunkMat, leafMats, roads: () => MAP.roads });
+KOTA = createKota({ landmark: LANDMARK, THREE, scene, GeoBuf, addStrip, offsetLine, shapeGeo, lam, toOsm, toGame, crop: MAP.crop, IMG_FROM_GAME, CLS_W, trunkGeo, leafGeo, trunkMat, WALLC, TILEC: TILE, FLATC: FLAT, addRoof, gedung: GEDUNG, isShop, cleared: CLEAR, noRail, onewayHit,
   mats: { side: sideMat, serv: lam({ map: T.side, color: '#f0e4cc' }), minor: lam({ map: T.asphalt, color: '#fff2e0' }), major: lam({ map: T.asphalt }), dash: lam({ color: '#fff6dc' }), ballast: lam({ color: '#6a625a' }), rail: lam({ color: '#a0a0a0' }),
     bridge: lam({ color: '#d8d2c4', side: THREE.DoubleSide }), wall: wallMatV, roof: roofMatV, flat: flatMatV, grass: grassMat, pitch: lam({ map: T.grass, color: '#c8ffb0' }), field: lam({ map: T.grass, color: '#d6ff9a' }), leaf: leafMats[1], water: lam({ map: riverTex, emissive: '#10262a' }) },
   addRoads: (roads, names) => { MAP.core = MAP.roads.slice(); MAP.edge = MAP.core.filter((r) => { if (r.c >= 8) return false; for (let i = 0; i < r.p.length; i += 2) if (cellOf(r.p[i], r.p[i + 1]) < 0) return true; return false; }); MAP.names = names; for (const r of roads) { MAP.roads.push(r); hashRoad(r); } if (KOTA.base.river.length) MAP.river = KOTA.base.river; },
   addGraph: (v, e) => { for (const q of v) GV.push(q); addEdges(e); } });
 // jump to a place far away: wait for its buildings first, so nobody lands inside a wall
 async function teleport(x, z, h = 0) {
+  if (diAir()) { P.onBike = false; bike.speed = 0; bike.vx = bike.vz = 0; $('enterTxt').textContent = 'Naik'; } // no bank needed when leaving by teleport
   if (P.onBike) toggleBike();
   await KOTA.settle(x, z);
   P.pos.set(x, 0, z); collide(P.pos, 0.4); P.heading = cam.yaw = h; P.kx = P.kz = P.vy = 0; P.last = null; MP.last = ''; releaseInput();
@@ -3111,7 +2514,7 @@ function findBld(x, z) { // core footprint, else a streamed one
 }
 // a name board's wall in the hand-made centre: footprints there are adjusted at load, so follow the wall; none on landmarks
 function wallAt(s) {
-  const [x, z, nx, nz, w, y] = s, [u, v] = toImg(x, z); if (u < 0 || v < 0 || u >= GW || v >= GH) return s;
+  const [x, z, nx, nz, w, y] = s, [u, v] = toImg(x, z); if (CLEAR.some((c) => x > c.x0 - 2.5 && x < c.x1 + 2.5 && z > c.z0 - 2.5 && z < c.z1 + 2.5) || LANDMARK.di(x, z)) return null; if (u < 0 || v < 0 || u >= GW || v >= GH) return s;
   let best = null, bd = 3.5;
   for (const b of BLD) {
     if (b.cut || Math.hypot(b.cx - x, b.cz - z) > 90) continue; const p = b.p, n = p.length;
@@ -3125,21 +2528,36 @@ function wallAt(s) {
   return [best[1], best[2], nx, nz, w, y];
 }
 const nameKey = (n) => n.toLowerCase().replace(/[^a-z0-9]/g, '');
-const TEMPAT = createTempat({ THREE, scene, P, wallAt,
+const TEMPAT = createTempat({ THREE, scene, P, wallAt, freeAt, groundY, ringGeo: markerGeo, ringMat: markerCylMat, bisa: (p) => TOKO.bisa(p),
+  onPintu: (p) => { if (paused() || DLG.on || MISI.sibuk() || P.onBike) return false; tokoBelum(p); return true; }, // riding past or running an errand never opens it
   taken: (p) => TOKO.shops.some((s) => Math.hypot(s.gx - p.gx, s.gz - p.gz) < 60 && (nameKey(p.name).includes(nameKey(s.name).slice(0, 10)) || Math.hypot(s.gx - p.gx, s.gz - p.gz) < 4)),
-  onNear: (p) => { $('tpNear').classList.toggle('hidden', !p); if (p) { $('tpnName').textContent = `${CAT[p.cat][3]} ${p.name}`; $('tpnInfo').textContent = [CAT[p.cat][0], p.street, p.mine ? 'usulanmu' : p.sure ? '' : 'belum dicek'].filter(Boolean).join(' · '); $('tpnMap').href = TEMPAT.gmaps(p); } } });
-const TOKO = createToko({ tempat: TEMPAT, CAT, THREE, $, NET, scene, renderer, camera, P, cam, keys, stick, player, save, persist, esc, fmt, toast, say, sfx, lam, canvasTex, makeChar, animChar, applyLook, makeMarker, box, arrow, addBike, freeAt, groundY,
-  latLonToGame, kerbFront, findBld, teleport, releaseInput, openMap, isTouch, running: () => runToggle, look: () => wallet().equip, playerName: () => (ON.me?.profile ? ON.me.name : ''), cityReady: () => KOTA.ready, roadNameAt, merge, G, propMat, randomPerson, showEmote, emotePose, addSolid, WARGA });
+  onNear: (p) => { $('tpNear').classList.toggle('hidden', !p); if (p) { $('tpnName').textContent = `${CAT[p.cat][3]} ${p.name}`; $('tpnInfo').textContent = [CAT[p.cat][0], p.street, p.mine ? 'usulanmu' : p.sure ? '' : 'belum dicek'].filter(Boolean).join(' · '); const buka = TOKO.bisa(p); $('tpnBelum').classList.toggle('hidden', !buka); $('tpnMasuk').classList.toggle('hidden', !buka); $('tpnFix').textContent = buka ? 'Daftarkan toko ini' : 'Toko saya / salah?'; $('tpnMap').href = TEMPAT.gmaps(p); } } });
+const TOKO = createToko({ kopi: () => KOPI, daftar: (p) => PASANG.open(p, 'klaim'), tempat: TEMPAT, CAT, THREE, $, NET, scene, renderer, camera, P, cam, keys, stick, player, save, persist, esc, fmt, toast, say, sfx, lam, canvasTex, makeChar, animChar, applyLook, makeMarker, box, arrow, addBike, freeAt, groundY,
+  latLonToGame, kerbFront, findBld, teleport, releaseInput, openMap, isTouch, running: () => runToggle, look: () => AKUN.pakai(), playerName: () => AKUN.nama(), cityReady: () => KOTA.ready, roadNameAt, merge, G, propMat, randomPerson, showEmote, emotePose, addSolid, WARGA });
 SHOPS = () => TOKO.shops;
+const KOPI = createKopi({ $, esc, fmt, toast, sfx, AKUN });
 const PASANG = createPasang({ $, P, save, persist, toast, CAT, tempat: TEMPAT, latLonToGame, roadNameAt, teleport, releaseInput, inCity: (x, z) => KOTA.inCity(x, z),
   gameToLatLon: (x, z) => { const [ox, oz] = toOsm(x, z); return [GEO.lat0 - oz / GEO.kz, GEO.lon0 + ox / GEO.kx]; },
   buildings: (x, z, R) => [...BLD.filter((b) => !b.cut && Math.hypot(b.cx - x, b.cz - z) < R), ...(KOTA.ready ? KOTA.near(x, z, R).bld.filter((b) => Math.hypot(b.cx - x, b.cz - z) < R + 40) : [])] });
 $('btnPasang').onclick = () => { $('cari').classList.add('hidden'); PASANG.open(); };
+// a business that is not in the database yet: say so, then let the player look inside or register it
+async function tokoBelum(p) {
+  const v = await ask(p.name, 'Toko ini belum terdaftar di game, jadi daftar barang dan harganya belum ada. Kamu tetap bisa melihat ke dalam.', 'Lihat ke dalam', 'Tutup', 'Ini toko saya, daftarkan');
+  if (v === 'lain') PASANG.open(p, 'klaim'); else if (v) TOKO.masuk(p);
+}
+const masukTempat = () => { if (TOKO.busy() || paused() || !TOKO.bisa(TEMPAT.near)) return false; if (P.onBike) toggleBike(); if (!P.onBike) TOKO.masuk(TEMPAT.near); return true; };
+$('tpnMasuk').onclick = masukTempat;
 $('tpnFix').onclick = () => { if (!TOKO.busy()) PASANG.open(TEMPAT.near?.mine ? null : TEMPAT.near); };
 KOTA.load().catch((e) => console.warn('kota', e)).then(() => { LOAD.city = 0.6; LOAD.show(); return Promise.allSettled([TOKO.load().then(async () => { const s = TOKO.shops[0]; if (!s) return; await KOTA.settle(s.x, s.z); TOKO.front(s); const [x, z, h] = homePos(); P.pos.set(x, 0, z); P.heading = h; }), TEMPAT.load().then(() => PASANG.restore()).catch((e) => console.warn('tempat', e))]); }).finally(() => { LOAD.city = 1; LOAD.show(); LOAD.done(); });
 
 HIDUP = createHidup({ THREE, scene, P, freeAt, lam, canvasTex, merge, G, propMat, crownGeo, MAP, KOTA: () => KOTA, BLD, LOT: CAFE_LOT, wallMat: wallMatV, gedMat: GEDUNG.wallMat, hemi, dir, sky: skyMat, fog: scene.fog, WIND, makeChar, randomPerson, animChar, emotePose, toast, sfx,
-  places: (x, z, r) => (TEMPAT.ready ? TEMPAT.around(x, z, r) : []), shops: () => TOKO.shops, low: () => GFX.i > 1, minute: () => gameMin, bikeSpeed: () => bike?.speed || 0, vehicles: () => [...cars, ...riders] });
+  places: (x, z, r) => (TEMPAT.ready ? TEMPAT.around(x, z, r) : []), shops: () => TOKO.shops, low: () => GFX.i > 1, minute: () => gameMin, bikeSpeed: () => (diAir() ? 0 : bike?.speed || 0), vehicles: () => [...cars, ...riders], clear: [...CLEAR, ...LANDMARK.area] });
+
+/* ---------------- vehicles to borrow, Dolan Mart, missions ---------------- */
+let martSkip = false; // the shop does not reopen until the player has left the ring
+const WAHANA = createWahana({ scene, P, bikes, addBike, edgesNear, agentPos, freeAt, onRoad, canvasTex, lam, addSolid, save, persist, big, toast, sfx, naik: () => (P.onBike ? bike : null) });
+const MART = createMart({ TEMBUS, THREE, $, AKUN, BUSANA, NET, esc, fmt, toast, sfx, ask, animChar, renderer, makeChar: () => makeChar(WARGA), releaseInput, onTutup: () => { martSkip = true; } });
+const MISI = createMisi({ THREE, scene, P, $, AKUN, TOKO, NET, BUSANA, makePerson, animChar, randomPerson, emotePose, showEmote, makeMarker, player, say, ask, toast, big, sfx, fmt, esc, kerbFront, freeAt, onRoad, edgesNear, agentPos, advance, roadNameAt, merge, G, propMat, BANDARA, JENIS, save, releaseInput, groundY, bike: () => bike, paused, aksi, cine: () => CINE.on });
 
 /* ---------------- update loop ---------------- */
 const clock = new THREE.Clock();
@@ -3154,14 +2572,15 @@ function update(dt) {
   if (DLG.on) ix = iy = 0;
   const mag = Math.min(1, Math.hypot(ix, iy));
 
-  if (P.onBike) {
-    const thr = iy, V = bike.ev ? VEH.ev : VEH.bike;
+  if (terbangKah()) terbang(dt, ix, iy); else if (diAir()) berlayar(dt, ix, iy);
+  else if (P.onBike) {
+    const thr = iy, V = JENIS[bike.k];
     if (thr > 0) bike.speed += thr * V.acc * dt; else if (thr < 0) bike.speed += thr * (bike.speed > 0 ? V.brake : 8) * dt;
-    bike.speed -= bike.speed * (bike.ev ? 0.5 : 0.7) * dt; if (!thr) bike.speed -= Math.sign(bike.speed) * Math.min(Math.abs(bike.speed), 4 * dt);
+    bike.speed -= bike.speed * V.drag * dt; if (!thr) bike.speed -= Math.sign(bike.speed) * Math.min(Math.abs(bike.speed), 4 * dt);
     bike.speed = clamp(bike.speed, V.rev, V.max);
     const turn = ix * V.turn * clamp(Math.abs(bike.speed) / 5, 0, 1) * Math.sign(bike.speed || 1);
     bike.heading -= turn * dt;
-    bike.lean = bike.ev ? 0 : lerp(bike.lean, -ix * clamp(bike.speed / 20, 0, 1) * 0.35, 6 * dt);
+    bike.lean = V.tutup || V.r > 1 ? 0 : lerp(bike.lean, -ix * clamp(bike.speed / 20, 0, 1) * 0.35, 6 * dt);
     bike.pos.x += Math.sin(bike.heading) * bike.speed * dt; bike.pos.z += Math.cos(bike.heading) * bike.speed * dt;
     if (P.kx || P.kz) { bike.pos.x += P.kx * dt; bike.pos.z += P.kz * dt; const k = Math.exp(-5 * dt); P.kx *= k; P.kz *= k; }
     if (collide(bike.pos, V.r) && Math.abs(bike.speed) > 6) {
@@ -3187,7 +2606,7 @@ function update(dt) {
     collide(P.pos, 0.4);
     // hint when standing next to a bike
     const nb = nearestBike(2.6);
-    if (nb && !P.bikeHint) { P.bikeHint = true; const w = nb.ev ? 'mobil' : 'motor'; toast(isTouch ? `Tekan tombol Motor untuk naik ${w}` : `Tekan F untuk naik ${w}`, 1800); }
+    if (nb && !P.bikeHint) { P.bikeHint = true; const w = JENIS[nb.k].nama; toast(isTouch ? `Tekan tombol Naik untuk naik ${w}` : `Tekan F untuk naik ${w}`, 1800); }
     if (!nearestBike(4)) P.bikeHint = false;
     const gy = groundY(P.pos.x, P.pos.z);
     P.vy -= 18 * dt; P.pos.y += P.vy * dt;
@@ -3195,8 +2614,9 @@ function update(dt) {
   }
 
   // traffic: cars + motorbike riders follow the real street graph
-  const tgt = P.onBike ? bike.pos : P.pos, tr = P.onBike ? (bike.ev ? 1.2 : 0.9) : 0.4;
+  const tgt = P.onBike ? bike.pos : P.pos, tr = P.onBike ? JENIS[bike.k].r : 0.4;
   const hitTest = (cx, cz, h, hl, hw, spd, name) => { // vehicle-local box test (h = heading, hl/hw = half length/width)
+    if (tgt.y > 3 || diAir()) return; // flying above the traffic, or on the river below it
     const s = Math.sin(h), c = Math.cos(h), dx = tgt.x - cx, dz = tgt.z - cz;
     const ahead = dx * s + dz * c, side = dx * c - dz * s;                  // ahead > 0: in front of the vehicle
     if (Math.abs(ahead) > hl + tr || Math.abs(side) > hw + tr) return;
@@ -3209,40 +2629,45 @@ function update(dt) {
   };
   const drive = (ag, cfg, lane) => { // move a graph agent, recycle it near the player when it wanders off
     if (cfg !== PED && ag.x != null) { // brakes for the player
-      const s = Math.sin(ag.h), c = Math.cos(ag.h), dx = tgt.x - ag.x, dz = tgt.z - ag.z, ahead = dx * s + dz * c, stop = ahead > 0 && ahead < 10 && Math.abs(dx * c - dz * s) < 1.9;
+      const s = Math.sin(ag.h), c = Math.cos(ag.h), dx = tgt.x - ag.x, dz = tgt.z - ag.z, ahead = dx * s + dz * c, stop = tgt.y < 3 && !diAir() && ahead > 0 && ahead < 10 && Math.abs(dx * c - dz * s) < 1.9;
       ag.v = lerp(ag.v ?? ag.spd, stop ? 0 : ag.spd, Math.min(1, (stop ? 5 : 1.5) * dt)); if (stop && ahead < 4.2) ag.v = 0;
+      ag.terobos = Math.max(0, (ag.terobos || 0) - dt);
       for (const arr of [cars, riders]) for (const o of arr) {
         if (o === ag || o.x == null) continue;
         const rx = o.x - ag.x, rz = o.z - ag.z, cd = Math.hypot(rx, rz); if (cd > 10) continue;
-        const fa = rx * s + rz * c, la = rx * c - rz * s;
-        if (fa > 0 && fa < 8 && Math.abs(la) < 2) ag.v = Math.min(ag.v, fa < 4 ? 0 : ag.spd * (fa - 4) / 4); // same-lane leader: brake
-        // crossing conflict only (not same-lane followers or oncoming): predict ~0.8 s ahead; the lower-priority vehicle yields and stops WELL BACK of the junction so the higher-priority one has a clear path (no deadlock — pri is a total order)
-        const os = Math.sin(o.h ?? 0), oc = Math.cos(o.h ?? 0), align = s * os + c * oc;
-        if (Math.abs(align) < 0.85 && fa > -0.5) { // paths cross (not a same-lane follower or oncoming) and the other is not behind
+        const fa = rx * s + rz * c, la = rx * c - rz * s, os = Math.sin(o.h ?? 0), oc = Math.cos(o.h ?? 0), align = s * os + c * oc;
+        // same-lane leader: brake. Only for one going the same way: a crossing vehicle also counted as "leader" made two of them wait for each other forever
+        const samping = -(rx * os + rz * oc) > 0 && (ag.pri ?? 0) > (o.pri ?? 0); // merging: each sees the other in front, so only one of them waits
+        if (align > 0.5 && fa > 0 && fa < 8 && Math.abs(la) < 1.7 && !samping) { ag.v = Math.min(ag.v, fa < 4 ? 0 : ag.spd * (fa - 4) / 4); continue; }
+        // crossing conflict only (not same-lane followers or oncoming): predict ~0.8 s ahead; the lower-priority vehicle yields and stops WELL BACK of the junction so the higher-priority one has a clear path
+        if (!(ag.terobos > 0) && Math.abs(align) < 0.85 && fa > -0.5) { // paths cross and the other is not behind
           const T = 0.8, ov = o.v ?? o.spd;
           const pd = Math.hypot((ag.x + s * ag.v * T) - (o.x + os * ov * T), (ag.z + c * ag.v * T) - (o.z + oc * ov * T));
           if ((pd < 3.5 || cd < 2.8) && (ag.pri ?? 0) < (o.pri ?? 0)) ag.v = Math.min(ag.v, cd < 4.8 ? 0 : ag.spd * (cd - 4.8) / 3.2);
         }
       }
+      // a ring of queues can still lock a junction: after a few seconds one of them takes its turn; a hopeless one far from the player starts somewhere else
+      if (ag.v < 0.5 && !stop) { ag.macet = (ag.macet || 0) + dt; if (ag.macet > 3 + (ag.pri % 7) * 0.35 && !(ag.terobos > 0)) ag.terobos = 2.6; } else if (ag.v > 2 || stop) ag.macet = 0;
+      if (ag.macet > 12 && Math.hypot(dx, dz) > 40) respawnKosong(ag, cfg);
     } else ag.v = ag.spd;
     advance(ag, ag.v * dt, cfg.maxC);
     let [x, z, h] = agentPos(ag, lane(ag));
-    if (Math.hypot(x - P.pos.x, z - P.pos.z) > cfg.far && respawnAgent(ag, cfg.maxC, cfg.r0, cfg.r1)) [x, z, h] = agentPos(ag, lane(ag));
+    if (Math.hypot(x - P.pos.x, z - P.pos.z) > cfg.far && (cfg === PED ? respawnAgent(ag, cfg.maxC, cfg.r0, cfg.r1) : respawnKosong(ag, cfg))) [x, z, h] = agentPos(ag, lane(ag));
     ag.h = ag.h == null ? h : angLerp(ag.h, h, Math.min(1, 6 * dt)); ag.x = x; ag.z = z;
   };
   for (const c of cars) {
-    drive(c, CAR, (a) => a.e.w / 4);
+    drive(c, CAR, jalur);
     c.g.position.set(c.x, Math.abs(Math.sin(clock.elapsedTime * 11 + c.spd * 9)) * 0.012 * Math.min(1, c.v), c.z); c.g.rotation.set(Math.sin(clock.elapsedTime * 7 + c.spd * 5) * 0.004 + clamp(((c.pv ?? c.v) - c.v) / Math.max(dt, 0.001) * 0.006, -0.05, 0.05), c.h, 0); c.pv = c.v;
     hitTest(c.x, c.z, c.h, 2.1, 1.1, c.v, 'mobil');
   }
   for (const r of riders) {
-    drive(r, RIDER, (a) => a.e.w / 4);
+    drive(r, RIDER, jalur);
     const h = r.h;
     r.g.position.set(r.x, groundY(r.x, r.z), r.z); r.g.rotation.set(0, h, 0);
     const far = Math.hypot(r.x - P.pos.x, r.z - P.pos.z) > 95;
     r.c.group.visible = !far;
     if (!far) {
-      r.c.group.position.set(r.x - Math.sin(h) * 0.25, r.g.position.y + 0.02, r.z - Math.cos(h) * 0.25); r.c.group.rotation.set(0, h, 0);
+      dudukkan(r.c.group, r.x, r.g.position.y, r.z, h, JENIS[r.k].duduk);
       animChar(r.c, 0, dt, 'ride');
     }
     hitTest(r.x, r.z, h, 1.0, 0.45, r.v, 'motor');
@@ -3277,12 +2702,12 @@ function update(dt) {
     animChar(n.c, n.spd, dt); emotePose(n.c, dt);
   }
 
-  // OOT Wardrobe at Texture Coffee
-  wrMarker.icon.position.y = 2.6 + Math.sin(clock.elapsedTime * 3 + 1) * 0.15;
-  { const inW = Math.hypot(SPOT.wardrobe[0] - P.pos.x, SPOT.wardrobe[1] - P.pos.z) < 1.4; if (inW && !WR.skip && !P.onBike && !DLG.on) openWardrobe(); if (!inW) WR.skip = false; }
+  updatePlaces();
+  martMarker.icon.position.y = 2.6 + Math.sin(clock.elapsedTime * 3 + 1) * 0.15;
+  { const di = Math.hypot(SPOT.mart[0] - P.pos.x, SPOT.mart[1] - P.pos.z) < 1.4; if (di && !martSkip && !P.onBike && !DLG.on) MART.buka(); if (!di) martSkip = false; }
   mpUpdate(dt);
   updateTrain(dt, hitTest);
-  updatePlaces();
+  WAHANA.update(dt); MISI.update(dt);
   TOKO.update(dt);
 
   // clock
@@ -3294,15 +2719,12 @@ let HOLE = 1.9;
 function place(dt) {
   // player visuals
   player.group.position.copy(P.pos);
-  playerMarker.visible = !arrow.visible && !WR.open && !CINE.on;
-  updatePosterNear();
+  playerMarker.visible = !arrow.visible && !MART.open && !CINE.on;
   playerMarker.position.y = 2.55 + Math.sin(performance.now() * 0.004) * 0.08;
   playerMarker.rotation.y += dt * 2;
-  player.group.visible = !(P.onBike && bike.ev);
+  player.group.visible = !(P.onBike && JENIS[bike.k].tutup);
   if (P.onBike) {
-    player.group.position.y = bike.pos.y + 0.02;
-    player.group.position.x -= Math.sin(bike.heading) * 0.25; player.group.position.z -= Math.cos(bike.heading) * 0.25;
-    player.group.rotation.set(0, bike.heading, 0); player.group.rotateZ(bike.lean);
+    dudukkan(player.group, bike.pos.x, bike.pos.y, bike.pos.z, bike.heading, JENIS[bike.k].duduk || [0, 0]); player.group.rotateZ(bike.lean);
     animChar(player, 0, dt, 'ride');
   } else {
     player.group.rotation.set(0, P.heading, 0);
@@ -3310,11 +2732,14 @@ function place(dt) {
     if (!P.grounded) { const pp = player.parts; pp.legL.rotation.x = -0.6; pp.legR.rotation.x = 0.3; pp.kneeL.rotation.x = 0.9; pp.kneeR.rotation.x = 0.4; pp.armL.rotation.x = pp.armR.rotation.x = -2.4; pp.elbowL.rotation.x = pp.elbowR.rotation.x = -0.3; }
   }
   emotePose(player, dt);
-  for (const s of SPARKLES) s.rotation.y += dt * 1.6;
-  for (const b of bikes) { b.group.position.copy(b.pos); b.group.rotation.set(0, b.heading, 0); b.group.rotateZ(b.lean); }
+  BUSANA.update(dt, clock.elapsedTime);
+  for (const b of bikes) {
+    if (b.kosong) continue; const dipakai = P.onBike && b === bike; b.group.position.copy(b.pos); b.group.rotation.set(0, b.heading, 0); if (b.angguk) b.group.rotateX(b.angguk); b.group.rotateZ(b.lean);
+    if (b.group.userData.gerak && Math.hypot(b.pos.x - P.pos.x, b.pos.z - P.pos.z) < 170) b.group.userData.gerak(dt, b.speed, dipakai);
+  }
 
   // camera
-  const dist = P.onBike ? Math.max(cam.dist, bike.ev ? 27 : 24) : cam.dist;
+  const dist = P.onBike ? Math.max(cam.dist, terbangKah() ? 34 : JENIS[bike.k].r > 1 ? 27 : 24) : cam.dist;
   const target = tmpV.set(P.pos.x, P.pos.y + 1.2, P.pos.z), cp = Math.cos(cam.pitch);
   const want = new THREE.Vector3(target.x - Math.sin(cam.yaw) * dist * cp, target.y + Math.sin(cam.pitch) * dist, target.z - Math.cos(cam.yaw) * dist * cp);
   camera.position.lerp(want, Math.min(1, 14 * dt));
@@ -3326,9 +2751,14 @@ function place(dt) {
 }
 
 let areaT = 0, areaLast = '';
+const KOORDINAT = new URLSearchParams(location.search).has('koordinat'); // ?koordinat: posisi untuk menulis misi (MISI.md)
 function areaName() {
   const x = P.pos.x, z = P.pos.z;
+  if (diAir()) return 'KALI BRANTAS';
   if (Math.hypot(x - CAFE.x, z - CAFE.z) < 18) return 'TEXTURE COFFEE';
+  if (Math.hypot(x - SPOT.mart[0], z - SPOT.mart[1]) < 9) return 'DOLAN MART';
+  if (x > BANDARA.x0 - 15 && x < BANDARA.x1 + 10 && z > BANDARA.z0 - 10 && z < BANDARA.z1 + 10) return 'BANDARA GUDANG GARAM';
+  { const n = LANDMARK.nama(x, z); if (n) return n; }
   let best = null, bd = 1e9;
   for (const l of MAP.lm) { if (l.id === 'texture') continue; const d = Math.hypot(l.x - x, l.z - z); if (d < l.r && d < bd) { bd = d; best = l; } }
   if (best) return best.id === 'plaza' ? 'PLAZA' : best.name;
@@ -3348,7 +2778,7 @@ function quality(ms) { // average real frame time over 90 frames; too slow = one
 function loop() {
   { const now = performance.now(); if (started && GFX.last) quality(now - GFX.last); GFX.last = now; }
   const dt = Math.min(0.05, clock.getDelta());
-  if (started || TOKO.shops[0]?.h != null) { KOTA.update(P.pos.x, P.pos.z); if (!TOKO.inside) TEMPAT.update(); }
+  if (started || TOKO.shops[0]?.h != null) { KOTA.update(P.pos.x, P.pos.z); LANDMARK.siap = KOTA.ready; LANDMARK.update(dt, P.pos.x, P.pos.z); if (!TOKO.inside) TEMPAT.update(); }
   if (P.last && KOTA.ready && !KOTA.inCity(P.pos.x, P.pos.z)) { // city limits
     if (P.onBike) { bike.pos.set(P.last[0], bike.pos.y, P.last[1]); bike.speed = 0; } P.pos.x = P.last[0]; P.pos.z = P.last[1]; toast('Ini batas Kota Kediri. Putar balik, ya.');
   } else P.last = [P.pos.x, P.pos.z];
@@ -3356,22 +2786,23 @@ function loop() {
   if (!paused()) update(dt);
   place(paused() && !CINE.on ? 0 : dt);
   if (CINE.on) cineUpdate(dt); else if (!started) titleCam();
-  TOKO.idle(dt); if (!TOKO.inside && !WR.open) HIDUP.update(dt);
+  TOKO.idle(dt); if (!TOKO.inside && !MART.open) HIDUP.update(dt);
   for (const c of CLOUDS) { const a = Math.atan2(c.position.z, c.position.x) + dt * 0.004; c.position.x = Math.cos(a) * 330; c.position.z = Math.sin(a) * 330; c.material.color.copy(skyMat.color); }
   riverTex.offset.y -= dt * 0.05; // Brantas flows north
   skyGroup.position.set(camera.position.x, 0, camera.position.z);
   if (mapOpen()) drawMap();
-  if ((areaT -= dt) < 0) { areaT = 0.4; const a = areaName(); if (a !== areaLast) { areaLast = a; $('areaName').textContent = a; } }
+  if ((areaT -= dt) < 0) { areaT = 0.4; const a = areaName() + (KOORDINAT ? ` · [${P.pos.x.toFixed(1)}, ${P.pos.z.toFixed(1)}]` : ''); if (a !== areaLast) { areaLast = a; $('areaName').textContent = a; } }
   if (TOKO.inside) TOKO.render(dt); // indoors: only the shop is drawn
-  else if (WR.open) wrViewRender(dt); // the shop covers the whole screen: draw only the preview
+  else if (MART.open) MART.render(dt); // the shop covers the whole screen: draw only the preview
   else renderer.render(scene, camera);
-  if (started && !WR.open && !TOKO.inside) drawRadar();
+  if (started && !MART.open && !TOKO.inside) drawRadar();
   requestAnimationFrame(loop);
 }
+AKUN.muat();
 // initial camera
 camera.position.set(20, 14, -20); camera.lookAt(20, 2, 10);
 updateHUD();
 loop();
 // debug handle (handy for QA in a background tab)
-window.__oot = { GEDUNG, PASANG, BLD, HIDUP, setMin: (v) => { gameMin = v; }, DLG, TOKO_: TOKO, GFX, TEMBUS, CINE, camera, renderer, scene, homePos, MAP, get OCC() { return OCC; }, cellOf, EDGES, PLACES, TRAIN, NAMED, toGame, toOsm, heightAt, freeAt, openMap, cars, areaName, roadNameAt, boards, openPoster, get nearBoard() { return nearBoard; }, P, get bike() { return bike; }, bikes, riders, npcs, cam, save, keys, playCutscene, openWardrobe, closeWardrobe, toggleBike, applyLook, player, MP, wallet, say, KOTA, TOKO, TEMPAT, heightAt, collide, edgesNear,
+window.__dolan = { LANDMARK, GEDUNG, PASANG, BLD, HIDUP, setMin: (v) => { gameMin = v; }, DLG, TOKO_: TOKO, GFX, TEMBUS, CINE, camera, renderer, scene, homePos, MAP, get OCC() { return OCC; }, cellOf, EDGES, PLACES, TRAIN, NAMED, toGame, toOsm, heightAt, freeAt, openMap, cars, areaName, roadNameAt, P, get bike() { return bike; }, bikes, riders, npcs, cam, save, keys, playCutscene, toggleBike, AKUN, MART, MISI, WAHANA, BUSANA, tahan, SPOT, applyLook, player, MP, say, KOTA, TOKO, TEMPAT, heightAt, collide, edgesNear, onRoad,
   step(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) { if (!paused()) update(dt); place(dt); } renderer.render(scene, camera); drawRadar(); } };

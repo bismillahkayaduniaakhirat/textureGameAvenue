@@ -1,7 +1,7 @@
 /* =========================================================
    Shops: marker + storefront in the street, a walkable shop inside, product list, cart, WhatsApp checkout,
    per-shop promos/missions, and the search across every shop. Data: supabase/toko.sql.
-   If the server has no shop tables yet, assets/toko_demo.json is used (marked CONTOH on screen).
+   If the server has no shop tables yet, or misses a shop, assets/toko_demo.json fills in (Indo Perdana is marked CONTOH on screen).
    ========================================================= */
 export function createToko(d) {
   const { THREE, $, scene, renderer, P, cam, keys, stick, player, save, persist, esc, fmt, toast, sfx, lam, canvasTex, merge, G } = d;
@@ -11,7 +11,7 @@ export function createToko(d) {
   const rp = (n) => (n == null ? 'Tanya harga' : 'Rp' + fmt(n));
   const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
   const open = (id) => !$(id).classList.contains('hidden');
-  const UI = ['tkItem', 'tkList', 'tkCart', 'tkPromo', 'tkAsk', 'cari', 'pasang'];
+  const UI = ['tkItem', 'tkList', 'tkCart', 'tkPromo', 'tkAsk', 'tkKopi', 'cari', 'pasang'];
   T.busy = () => !!T.inside || UI.some(open);
   const cart = (s) => (save.cart[s.id] ??= {});
   const lines = (s) => Object.entries(cart(s)).map(([id, q]) => ({ p: s.products.find((x) => String(x.id) === id), q })).filter((l) => l.p && l.q > 0);
@@ -23,7 +23,10 @@ export function createToko(d) {
   T.load = async () => {
     let rows = null;
     try { rows = await d.NET?.shops(); } catch (e) { console.warn('toko: server belum punya tabel toko, pakai data contoh', e?.message || e); }
-    if (!rows) { try { rows = await (await fetch('assets/toko_demo.json')).json(); T.demo = true; } catch (e) { console.warn('toko demo', e); rows = []; } }
+    T.demo = !rows; rows = rows || [];
+    // bundled shops fill in for every shop the server does not have (matched by slug); Indo Perdana stays first: it is the starting point
+    try { const ada = new Set(rows.map((r) => r.slug)); rows = [...rows, ...(await (await fetch('assets/toko_demo.json?v=1.10.0')).json()).filter((r) => !ada.has(r.slug)).map((r) => ({ ...r, lokal: true }))]; } catch (e) { console.warn('toko bawaan', e); }
+    rows.sort((a, b) => (b.slug === 'indo-perdana') - (a.slug === 'indo-perdana'));
     for (const r of rows) {
       const [gx, gz] = d.latLonToGame(r.lat, r.lon), [x, z] = d.kerbFront(gx, gz);
       const m = d.makeMarker('T', '#ffcf3a'); m.grp.position.set(x, 0, z); m.icon.visible = false; scene.add(m.grp);
@@ -109,6 +112,7 @@ export function createToko(d) {
   T.wave = (s) => { if (s?.keeper) d.showEmote(s.keeper, 0); };
   T.idle = (dt) => { for (const s of T.shops) if (s.crew && !T.inside) { const D = Math.hypot(s.x - P.pos.x, s.z - P.pos.z), on = D < 90; for (const c of s.crew) { c.group.visible = on; if (on && D < 40) { d.animChar(c, 0, dt); c.parts.torso.rotation.x = 0.03 + Math.sin(performance.now() / 700 + c.phase) * 0.02; d.emotePose(c, dt); } } if (D < 9 && !s.hello) { s.hello = true; T.wave(s); } if (D > 30) s.hello = false; } };
   let sup = null, busy = false;
+  T.diPintu = () => T.shops.some((s) => s !== sup && Math.hypot(s.x - P.pos.x, s.z - P.pos.z) < 2.6);
   T.update = (dt) => {
     let at = null;
     for (const s of T.shops) {
@@ -148,9 +152,22 @@ export function createToko(d) {
     if (p.image_url) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => paint(im); im.src = p.image_url; }
     return tex;
   }
+  // furniture for a business that has not joined; returns nothing, only fills the merged parts and the solids
+  function perabot(cat, Q, block, D) {
+    const wood = '#b9713f', dark = '#8a5230', cream = '#fff3dc', grey = '#9aa3a8';
+    const meja = (x, z) => { Q.push([G.cyl(0.6, 0.6, 0.07, 20), wood, x, 0.78, z], [G.cyl(0.07, 0.07, 0.76, 10), dark, x, 0.38, z], [G.cyl(0.32, 0.32, 0.04, 16), dark, x, 0.03, z]); for (const a of [-1, 1]) Q.push([G.cyl(0.23, 0.23, 0.07, 14), '#e2583e', x + a * 0.95, 0.46, z], [G.cyl(0.05, 0.05, 0.44, 8), dark, x + a * 0.95, 0.22, z]); block(x, z, 2.2, 1.1); };
+    const rak = (x, z) => { for (const y of [0.15, 0.65, 1.15]) Q.push([G.box(2.1, 0.06, 0.8, 0.02), cream, x, y, z]); for (const a of [-1, 1]) Q.push([G.box(0.06, 1.35, 0.8, 0.02), grey, x + a * 1.05, 0.68, z]); block(x, z, 2.2, 0.85); };
+    const kaca = (x, z) => { Q.push([G.box(2, 0.5, 0.75, 0.04), wood, x, 0.26, z], [G.box(1.94, 0.4, 0.68, 0.03), '#bfe3ea', x, 0.71, z], [G.box(2.04, 0.05, 0.8, 0.02), dark, x, 0.94, z]); block(x, z, 2.05, 0.8); };
+    const gantung = (x, z) => { Q.push([G.cyl(0.03, 0.03, 2, 8), grey, x, 1.5, z, 0, 0, Math.PI / 2]); for (const a of [-1, 1]) Q.push([G.cyl(0.03, 0.03, 1.5, 8), grey, x + a, 0.75, z], [G.box(0.1, 0.05, 0.6, 0.02), grey, x + a, 0.03, z]); for (let i = 0; i < 8; i++) Q.push([G.box(0.06, 0.75, 0.42, 0.03), HUE[i], x - 0.8 + i * 0.23, 1.08, z]); block(x, z, 2.1, 0.6); };
+    const kursi = (x, z) => { Q.push([G.box(0.65, 0.16, 0.6, 0.06), '#3d4658', x, 0.55, z], [G.box(0.65, 0.75, 0.14, 0.06), '#3d4658', x, 0.98, z - 0.28], [G.cyl(0.07, 0.07, 0.5, 10), grey, x, 0.26, z], [G.cyl(0.32, 0.34, 0.05, 16), grey, x, 0.03, z], [G.box(1, 1.3, 0.06, 0.03), '#bfe3ea', x, 1.35, z + 0.75], [G.box(1.1, 0.7, 0.3, 0.03), wood, x, 0.36, z + 0.85]); block(x, z + 0.35, 1.1, 1.5); };
+    const ban = (x, z) => { for (let i = 0; i < 4; i++) Q.push([G.ring(0.32, 0.12), '#26282c', x - 0.5, 0.13 + i * 0.23, z, Math.PI / 2]); Q.push([G.box(0.9, 0.95, 0.5, 0.05), '#c8322c', x + 0.55, 0.5, z]); for (let i = 0; i < 4; i++) Q.push([G.box(0.8, 0.03, 0.02, 0.005), grey, x + 0.55, 0.22 + i * 0.2, z - 0.26]); block(x, z, 2.1, 0.95); };
+    const sofa = (x, z) => { Q.push([G.box(2, 0.42, 0.85, 0.1), '#3f8f83', x, 0.26, z], [G.box(2, 0.65, 0.22, 0.09), '#3f8f83', x, 0.68, z + 0.35]); for (const a of [-1, 1]) Q.push([G.box(0.22, 0.6, 0.85, 0.08), '#33776d', x + a * 0.95, 0.38, z]); block(x, z, 2.2, 0.9); };
+    const isi = { makan: meja, kopi: meja, belanja: rak, swalayan: rak, elektronik: kaca, kesehatan: kaca, busana: gantung, kecantikan: kursi, otomotif: ban }[cat] || sofa;
+    for (let z = 3.4; z < D - 4; z += 2.6) for (const x of cat === 'makan' || cat === 'kopi' || cat === 'swalayan' || cat === 'belanja' || cat === 'busana' ? [-4.4, -1.8, 1.8, 4.4] : [-3.9, 3.9]) isi(x, z);
+  }
   // like a doll's house: seen from above the door, walls between the camera and the shop are not drawn
   function room(s) {
-    const items = s.products.slice(0, 36), W = 12.4, X = [-4.55, -2.1, 2.1, 4.55], n = Math.ceil(items.length / 4), D = Math.max(11, n * 3 + 5.6), H = 3.4, tech = gadget(s);
+    const items = s.products.slice(0, 36), W = 12.4, X = [-4.55, -2.1, 2.1, 4.55], n = Math.ceil(items.length / 4), D = Math.max(11, n * 3 + 5.6, s.belum ? 13 : 0), H = 3.4, tech = gadget(s);
     const sc = new THREE.Scene(); sc.background = new THREE.Color('#cfe6ea'); sc.add(new THREE.HemisphereLight('#fff8ec', '#d8b48a', 2.0));
     const sun = new THREE.DirectionalLight('#ffe6bd', 1.9); sun.position.set(-5, 13, D / 2 - 7); sun.target.position.set(0, 0, D / 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(1024); const q = Math.max(W, D) / 2 + 2; Object.assign(sun.shadow.camera, { left: -q, right: q, top: q, bottom: -q, near: 1, far: 40 }); sun.shadow.normalBias = 0.04; sun.shadow.bias = -0.0006; sc.add(sun, sun.target);
     const solids = [], stands = [], Q = [], wood = '#b9713f', dark = '#8a5230', cream = '#fff3dc';
@@ -165,13 +182,14 @@ export function createToko(d) {
     add(new THREE.PlaneGeometry(2.2, 1), new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(512, 232, (g, a, b) => { g.fillStyle = '#e2583e'; g.beginPath(); g.roundRect(0, 0, a, b, 30); g.fill(); g.strokeStyle = '#fff3dc'; g.lineWidth = 10; g.beginPath(); g.roundRect(16, 16, a - 32, b - 32, 20); g.stroke(); g.fillStyle = '#fff'; g.font = `800 104px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('KELUAR', a / 2, b / 2 + 8); }) }), 0, 0.012, 0.62).rotation.set(-Math.PI / 2, 0, Math.PI);
     // back wall: shelves full of goods, the sign, the counter and the keeper
     add(new THREE.PlaneGeometry(6, 1), new THREE.MeshBasicMaterial({ map: board(s.name, s.color, 6, 1, s.category || ''), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 0, 2.85, D - 0.17, Math.PI); Q.push([G.box(6.16, 1.14, 0.12, 0.05), dark, 0, 2.85, D - 0.04]); // sign plate sits clear in front of the dark frame (no z-fighting flicker)
-    for (const [k, y] of [0.5, 1.05, 1.6].entries()) { Q.push([G.box(W - 0.6, 0.06, 0.42, 0.02), wood, 0, y, D - 0.26]); goods(Q, -W / 2 + 0.4, W / 2 - 0.4, y + 0.03, D - 0.3, k, tech, -1); }
+    for (const [k, y] of [0.5, 1.05, 1.6].entries()) { Q.push([G.box(W - 0.6, 0.06, 0.42, 0.02), wood, 0, y, D - 0.26]); if (!s.belum) goods(Q, -W / 2 + 0.4, W / 2 - 0.4, y + 0.03, D - 0.3, k, tech, -1); }
     for (let x = -W / 2 + 0.3; x <= W / 2; x += (W - 0.6) / 4) Q.push([G.box(0.08, 2.1, 0.44, 0.02), dark, x, 1.05, D - 0.25]); block(0, D - 0.25, W, 0.6);
     const kz = D - 2.3; Q.push([G.box(4.4, 0.95, 0.75, 0.08), wood, 0, 0.5, kz], [G.box(4.6, 0.09, 0.95, 0.04), dark, 0, 1.02, kz], [G.box(0.5, 0.3, 0.34, 0.05), '#3d4658', 1.1, 1.22, kz], [G.box(0.4, 0.2, 0.02, 0.01), '#a9dbe2', 1.1, 1.25, kz + 0.18], [G.cyl(0.13, 0.11, 0.28, 16), '#f2b53c', -1.5, 1.2, kz], [G.box(0.5, 0.06, 0.36, 0.02), '#fff3dc', -0.6, 1.1, kz]);
     for (let i = 0; i < 9; i++) Q.push([G.box(0.4, 0.7, 0.03, 0.01), i % 2 ? '#fff3dc' : '#e2583e', -1.92 + i * 0.48, 0.5, kz - 0.39]); block(0, kz, 4.6, 0.95);
     add(new THREE.PlaneGeometry(1.3, 0.42), new THREE.MeshBasicMaterial({ map: board('Kasir', '#3f8f83', 1.3, 0.42) }), 0, 0.56, kz - 0.42, Math.PI);
     const clerk = d.makeChar({ shirt: s.color, apron: '#f2b53c', hat: 'cap', hatCol: s.color, skin: '#c98b5c', build: { h: 0.96, w: 1.02 } }); clerk.group.position.set(0, 0, D - 1.35); clerk.group.rotation.y = Math.PI; sc.add(clerk.group); d.showEmote(clerk, 0);
     for (const x of [-W / 2 + 0.55, W / 2 - 0.55]) { plant(Q, x, 0.7, 1.35); block(x, 0.7, 0.7, 0.7); }
+    if (s.belum) perabot(s.cat, Q, block, D);
     items.forEach((p, i) => { // tables in rows, facing the door
       const x = X[i % 4], z = 3.4 + Math.floor(i / 4) * 3, c = HUE[(i * 3) % 8];
       Q.push([G.box(1.7, 0.08, 0.85, 0.035), wood, x, 0.8, z], [G.box(1.6, 0.26, 0.78, 0.04), cream, x, 0.63, z]); for (const a of [-1, 1]) for (const b of [-1, 1]) Q.push([G.cyl(0.04, 0.035, 0.6, 8), dark, x + a * 0.74, 0.3, z + b * 0.32]);
@@ -193,8 +211,8 @@ export function createToko(d) {
     if (P.onBike) { P.pos.set(s.x, 0, s.z); } // park at the door
     R = room(s); T.inside = s; sup = s; busy = false; if (T.target === s) guide(null);
     d.releaseInput(); R.old = [cam.pitch, cam.dist]; cam.yaw = 0; cam.pitch = 0.6; cam.dist = 13.5; document.body.classList.add('inShop'); show('tokoHud');
-    $('tkName').textContent = s.name; show('tkDemo', !!s.demo); show('btnPromo', !!s.promos?.length); refresh(); sfx('whoosh', 0.5);
-    if (!s.demo) d.NET?.shopHit(s.id, 'masuk');
+    $('tkName').textContent = s.name; show('tkDemo', !!(s.demo || s.catatan)); $('tkDemo').textContent = s.catatan || 'CONTOH: barang & harga bukan data asli'; show('btnPromo', !!s.promos?.length); for (const id of ['btnList', 'btnCart', 'btnAsk']) show(id, !s.belum); show('tkDaftar', !!s.belum); show('btnKopi', d.kopi().bisa(s)); $('btnList').textContent = /kopi|coffee|makan/i.test(s.category || '') ? 'Daftar menu' : 'Daftar barang'; if (s.belum) { $('tkDemo').textContent = 'Toko ini belum masuk game, jadi barang dan harganya belum ada'; } refresh(); sfx('whoosh', 0.5);
+    if (!s.lokal && !s.belum) d.NET?.shopHit(s.id, 'masuk');
     promo(s, 'datang', 1);
   }
   function leave() {
@@ -229,7 +247,7 @@ export function createToko(d) {
     let near = null, bd = 1.35; for (const s of r.stands) { const D = Math.hypot(s.x - r.x, s.z - r.z); if (D < bd) { bd = D; near = s; } }
     const desk = !near && Math.hypot(r.x, r.z - (r.D - 3.3)) < 1.7;
     if (near !== r.near || desk !== r.desk) { if (r.near) r.near.ring.visible = false; r.near = near; r.desk = desk; if (near) near.ring.visible = true; }
-    show('tkNear', !held && !!(near || desk)); if (near || desk) $('tkNear').firstChild.textContent = near ? `Lihat ${near.p.name} ` : 'Ke kasir ';
+    show('tkNear', !held && !!(near || desk)); if (near || desk) $('tkNear').firstChild.textContent = near ? `Lihat ${near.p.name} ` : T.inside.belum ? 'Tanya kasir ' : 'Ke kasir ';
     // camera above the door side; it may turn a little, and stays outside the walls
     cam.yaw = clamp(cam.yaw, -0.7, 0.7); cam.pitch = clamp(cam.pitch, 0.45, 1.2); cam.dist = clamp(cam.dist, 7, 20);
     const tall = d.camera.aspect < 1, ds = cam.dist * (tall ? 1.25 : 1), cp = Math.cos(cam.pitch), tx = clamp(r.x, -r.W / 2 + 3, r.W / 2 - 3) * (tall ? 1 : 0.75), tz = r.z + (tall ? 1.4 : 2.2); r.tx = lerp(r.tx ?? tx, tx, Math.min(1, 7 * dt)); r.tz = lerp(r.tz ?? tz, tz, Math.min(1, 7 * dt));
@@ -237,7 +255,7 @@ export function createToko(d) {
     r.c.aspect = d.camera.aspect; r.c.updateProjectionMatrix(); renderer.render(r.sc, r.c);
     if (r.z > 2.2) r.left = true; if (r.left && r.z < 0.75 && Math.abs(r.x) < 1.2) leave(); // walk out through the door
   };
-  const act = () => { if (!R || UI.some(open)) return; if (R.near) openItem(R.near.p); else if (R.desk) openCart(); };
+  const act = () => { if (!R || UI.some(open)) return; if (R.near) openItem(R.near.p); else if (R.desk) { if (T.inside.belum) { d.showEmote(R.clerk, 0); toast(`${T.inside.name} belum masuk game. Pemiliknya bisa tekan "Daftarkan toko ini".`, 4000); } else openCart(); } };
   T.key = (e) => { // true = handled here
     if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName)) { if (e.code === 'Escape') closeTop(); for (const k in keys) keys[k] = false; return true; }
     if (e.code === 'Escape' && UI.some(open)) { closeTop(); return true; }
@@ -286,13 +304,13 @@ export function createToko(d) {
       `Ambil/kirim: ${$('tcKirim').value}`, ...(nm ? [`Nama: ${nm}`] : []), ...(nt ? [`Catatan: ${nt}`] : []), ...(codes.length ? [`Kode promo: ${codes.map((c) => c.code).join(', ')}`] : []), '', 'Apakah barangnya tersedia?'].join('\n');
   }
   for (const id of ['tcNama', 'tcNote', 'tcKirim']) $(id).addEventListener('input', () => { save.buyer = $('tcNama').value.trim(); persist(); link('tcGo', T.inside, orderText(T.inside)); });
-  $('tcGo').addEventListener('click', () => { const s = T.inside; if (!s.demo) d.NET?.shopHit(s.id, 'wa_pesan'); setTimeout(() => { show('tcSent'); }, 400); });
+  $('tcGo').addEventListener('click', () => { const s = T.inside; if (!s.lokal && !s.belum) d.NET?.shopHit(s.id, 'wa_pesan'); setTimeout(() => { show('tcSent'); }, 400); });
   $('tcClear').onclick = () => { const s = T.inside; save.cart[s.id] = {}; persist(); refresh(); show('tcSent', false); openCart(); };
   let askItem = null;
   function openAsk(p = null) { const s = T.inside; askItem = p; $('taAbout').textContent = p ? `Tentang: ${p.name}` : `Ke admin ${s.name}`; $('taText').value = p ? 'Apakah barang ini masih ada?' : ''; askLink(); show('tkAsk'); setTimeout(() => $('taText').focus(), 50); }
   function askLink() { const s = T.inside, q = $('taText').value.trim(); link('taGo', s, `Halo ${s.name}, saya mau tanya${askItem ? ` soal ${askItem.name}` : ''}.${q ? '\n' + q : ''}`); }
   $('taText').oninput = askLink;
-  $('taGo').addEventListener('click', () => { const s = T.inside; if (!s.demo) d.NET?.shopHit(s.id, 'wa_tanya'); show('tkAsk', false); });
+  $('taGo').addEventListener('click', () => { const s = T.inside; if (!s.lokal && !s.belum) d.NET?.shopHit(s.id, 'wa_tanya'); show('tkAsk', false); });
 
   /* ---------- promos and missions, set up by each shop ---------- */
   const pkey = (s, q) => `${s.id}:${q.id}`, prog = new Map();
@@ -314,11 +332,11 @@ export function createToko(d) {
   /* ---------- search across all shops ---------- */
   let sT = 0, sN = 0;
   async function find(q) {
-    if (T.demo) {
+    const lokal = () => {
       const w = q.toLowerCase().split(/\s+/).filter(Boolean); if (!w.length) return [];
-      return T.shops.flatMap((s) => (s.products || []).filter((p) => { const t = [p.name, p.category, p.keywords, s.name].join(' ').toLowerCase(); return w.every((x) => t.includes(x)); }).map((p) => ({ ...p, shop_id: s.id, shop: s.name, address: s.address })));
-    }
-    return d.NET.shopSearch(q);
+      return T.shops.filter((s) => s.lokal).flatMap((s) => (s.products || []).filter((p) => { const t = [p.name, p.category, p.keywords, s.name].join(' ').toLowerCase(); return w.every((x) => t.includes(x)); }).map((p) => ({ ...p, shop_id: s.id, shop: s.name, address: s.address })));
+    };
+    return T.demo ? lokal() : [...await d.NET.shopSearch(q), ...lokal()];
   }
   const km = (D) => (D < 1000 ? Math.round(D) + ' m' : (D / 1000).toFixed(1) + ' km');
   const quick = [['kopi', '☕ Kopi'], ['makan', '🍜 Makan'], ['bakso', 'Bakso'], ['swalayan', '🛒 Swalayan'], ['konter', '📱 HP'], ['apotek', 'Apotek'], ['bengkel', '🔧 Bengkel'], ['hotel', '🛏️ Hotel']];
@@ -359,6 +377,14 @@ export function createToko(d) {
   }
   $('btnCari').onclick = () => { if (T.busy()) return; d.releaseInput(); show('cari'); runSearch(); if (!d.isTouch) setTimeout(() => $('cariQ').focus(), 50); };
   $('cariQ').oninput = () => { clearTimeout(sT); sT = setTimeout(runSearch, T.demo ? 0 : 250); };
+  /* ---------- businesses that have not joined: a plain room by category, no goods or prices ---------- */
+  const USAHA = new Set(['makan', 'kopi', 'belanja', 'swalayan', 'elektronik', 'busana', 'kesehatan', 'kecantikan', 'otomotif', 'inap', 'jasa']);
+  const BUKAN = /hospital|rumah sakit|puskesmas|police|polisi|polsek|polres|government|corporate|business office|political|social|community|religious|storage|courthouse|association|kantor|\boffice\b|dinas|mountain|military|town hall|geographic|signal box|terminal|stasiun/i;
+  const HIBUR = /gym|theat|cinema|bioskop|swimming|arcade|badminton|futsal|billiard|karaoke/i;
+  T.bisa = (p) => !!p && !p.mine && (USAHA.has(p.cat) || (p.cat === 'wisata' && HIBUR.test(`${p.detail} ${p.name}`))) && !BUKAN.test(`${p.detail} ${p.name}`);
+  T.masuk = (p) => { if (T.bisa(p) && !T.busy()) return enter({ id: 'belum', belum: p, name: p.name, category: 'Belum terdaftar di game', color: '#6b5a48', x: P.pos.x, z: P.pos.z, h: P.heading, cat: p.cat, demo: true, products: [], promos: [] }); };
+  $('tkDaftar').onclick = () => { const p = T.inside?.belum; if (!p) return; leave(); d.daftar(p); };
+  $('btnKopi').onclick = () => { if (!UI.some(open)) d.kopi().buka(T.inside); };
   T.enter = enter; T.guide = guide; T.room = () => R; T.orderText = orderText;
   return T;
 }
