@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { makePerson, randomPerson, scooterGeo, carGeo, vehicle, crownGeo, merge, G, propMat } from './bentuk.js?v=1.8.2';
-import { createKota } from './kota.js?v=1.8.2';
-import { createGedung } from './gedung.js?v=1.8.2';
-import { createPasang } from './pasang.js?v=1.8.2';
-import { createToko } from './toko.js?v=1.8.2';
-import { createHidup } from './hidup.js?v=1.8.2';
-import { createTempat, CAT } from './tempat.js?v=1.8.2';
+import { makePerson, randomPerson, scooterGeo, carGeo, vehicle, crownGeo, merge, G, propMat } from './bentuk.js?v=1.8.6';
+import { createKota } from './kota.js?v=1.8.6';
+import { createGedung } from './gedung.js?v=1.8.6';
+import { createPasang } from './pasang.js?v=1.8.6';
+import { createToko } from './toko.js?v=1.8.6';
+import { createHidup } from './hidup.js?v=1.8.6';
+import { createTempat, CAT } from './tempat.js?v=1.8.6';
 
 /* =========================================================
    Dolan Kediri - jalan-jalan keliling Kota Kediri (gaya 3D kartun yang hangat, kamera dari atas)
    Edit CONFIG below. Server values (Supabase game_settings) override it.
    ========================================================= */
-export const GAME_VERSION = '1.8.2'; // keep in step with VERSION and CHANGELOG.md
+export const GAME_VERSION = '1.8.6'; // keep in step with VERSION and CHANGELOG.md
 window.__ootVersion = GAME_VERSION;
 const CONFIG = {
   FNB_RATE: 10, MERCH_RATE: 10, COIN_UNIT_RP: 15000, // Tex Coins per Rp15.000 (server: fnb_rate / merch_rate / coin_unit_rp)
@@ -121,6 +121,7 @@ function applyMute() { $('btnMute').textContent = save.muted ? '✕' : '♪'; if
 /* ---------------- map data (real Kota Kediri, © OpenStreetMap contributors) ---------------- */
 await Promise.race([Promise.all(['600', '800'].map((w) => document.fonts?.load(`${w} 24px "Baloo 2"`))), new Promise((ok) => setTimeout(ok, 2500))]).catch(() => {}); // sign lettering
 const MAP = await (await fetch('assets/kediri.json')).json();
+const ONEWAY = await fetch('assets/oneway.json?v=1.8.6').then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const XF = MAP.xf; const [CX0, CX1, CZ0, CZ1] = MAP.crop;
 const GW = Math.round(CX1 - CX0), GH = Math.round(CZ1 - CZ0); // 1 px = 1 m, OSM frame (north up)
 const toOsm = (gx, gz) => [(gx - 20) * XF.nz + gz * XF.nx + XF.fx, -(gx - 20) * XF.nx + gz * XF.nz + XF.fz];
@@ -390,6 +391,63 @@ const riverTex = canvasTex(32, 64, (g, W, H) => { g.fillStyle = '#6db7c6'; g.fil
   const wm = lam({ map: riverTex, emissive: '#10262a' });
   for (const w of MAP.water) { const m = new THREE.Mesh(shapeGeo(w.o, w.h, 0.08), wm); m.position.y = 0.02; scene.add(m); }
 }
+// ---- one-way streets (OSM): directed centrelines matched to graph edges and used to drop the centre dash ----
+const OW_CELL = 24, OW_HASH = new Map(); // segments in the game frame, bucketed by cell
+if (ONEWAY && ONEWAY.dir) for (const line of ONEWAY.dir) {
+  for (let i = 0; i < line.length - 2; i += 2) {
+    const x0 = line[i], z0 = line[i + 1], dx = line[i + 2] - x0, dz = line[i + 3] - z0, L = Math.hypot(dx, dz); if (L < 0.5) continue;
+    const seg = { x0, z0, ux: dx / L, uz: dz / L, L };
+    for (let cx = Math.floor(Math.min(x0, x0 + dx) / OW_CELL); cx <= Math.floor(Math.max(x0, x0 + dx) / OW_CELL); cx++)
+      for (let cz = Math.floor(Math.min(z0, z0 + dz) / OW_CELL); cz <= Math.floor(Math.max(z0, z0 + dz) / OW_CELL); cz++) {
+        const k = cx + ',' + cz; let a = OW_HASH.get(k); if (!a) { a = []; OW_HASH.set(k, a); } a.push(seg);
+      }
+  }
+}
+// Does an edge at (mx,mz) heading (dirx,dirz) lie on a one-way street? +1 = travel agrees with (dirx,dirz), -1 = opposite, 0 = not one-way.
+function onewayHit(mx, mz, dirx, dirz) {
+  if (!OW_HASH.size) return 0;
+  const dl = Math.hypot(dirx, dirz); if (dl < 1e-4) return 0; const ex = dirx / dl, ez = dirz / dl;
+  let best = 5.0, dot = 0; const cx = Math.floor(mx / OW_CELL), cz = Math.floor(mz / OW_CELL);
+  for (let a = cx - 1; a <= cx + 1; a++) for (let b = cz - 1; b <= cz + 1; b++) {
+    const arr = OW_HASH.get(a + ',' + b); if (!arr) continue;
+    for (const s of arr) {
+      const d = Math.abs(ex * s.ux + ez * s.uz); if (d < 0.8) continue; // not aligned (cross street)
+      let t = (mx - s.x0) * s.ux + (mz - s.z0) * s.uz; if (t < 0) t = 0; else if (t > s.L) t = s.L;
+      const px = s.x0 + s.ux * t, pz = s.z0 + s.uz * t, pd = Math.hypot(px - mx, pz - mz);
+      if (pd < best) { best = pd; dot = ex * s.ux + ez * s.uz; }
+    }
+  }
+  return dot > 0 ? 1 : dot < 0 ? -1 : 0;
+}
+
+// ---- bridges: walkers can't step onto a pavement over water, so they hug the deck edge instead of the middle ----
+let BR_BUILT = -1; const BR_CELL = 24, BR_HASH = new Map();
+function buildBridges() { // (re)hash bridge road segments with their half-width; MAP.roads grows once when the streamed city loads
+  BR_HASH.clear();
+  for (const r of MAP.roads) {
+    if (!r.b || r.c > 6) continue; const p = r.p, hw = r.w / 2;
+    for (let i = 0; i < p.length - 2; i += 2) {
+      const x0 = p[i], z0 = p[i + 1], dx = p[i + 2] - x0, dz = p[i + 3] - z0, L = Math.hypot(dx, dz); if (L < 0.5) continue;
+      const seg = { x0, z0, ux: dx / L, uz: dz / L, L, hw };
+      for (let cx = Math.floor(Math.min(x0, x0 + dx) / BR_CELL); cx <= Math.floor(Math.max(x0, x0 + dx) / BR_CELL); cx++)
+        for (let cz = Math.floor(Math.min(z0, z0 + dz) / BR_CELL); cz <= Math.floor(Math.max(z0, z0 + dz) / BR_CELL); cz++) {
+          const k = cx + ',' + cz; let a = BR_HASH.get(k); if (!a) { a = []; BR_HASH.set(k, a); } a.push(seg);
+        }
+    }
+  }
+  BR_BUILT = MAP.roads.length;
+}
+function bridgeHalfWidth(x, z) { // deck half-width if (x,z) sits on a bridge, else 0
+  if (BR_BUILT !== MAP.roads.length) buildBridges();
+  if (!BR_HASH.size) return 0;
+  const cx = Math.floor(x / BR_CELL), cz = Math.floor(z / BR_CELL);
+  for (let a = cx - 1; a <= cx + 1; a++) for (let b = cz - 1; b <= cz + 1; b++) {
+    const arr = BR_HASH.get(a + ',' + b); if (!arr) continue;
+    for (const s of arr) { let t = (x - s.x0) * s.ux + (z - s.z0) * s.uz; if (t < 0) t = 0; else if (t > s.L) t = s.L; if (Math.hypot(s.x0 + s.ux * t - x, s.z0 + s.uz * t - z) <= s.hw + 1.0) return s.hw; }
+  }
+  return 0;
+}
+
 // ---- roads ----
 {
   const bufs = { side: new GeoBuf(), serv: new GeoBuf(), minor: new GeoBuf(), major: new GeoBuf(), dash: new GeoBuf(), rail: new GeoBuf(), ballast: new GeoBuf(), bridge: new GeoBuf() };
@@ -401,7 +459,7 @@ const riverTex = canvasTex(32, 64, (g, W, H) => { g.fillStyle = '#6db7c6'; g.fil
       let carry = 0; const p = r.p;
       for (let i = 0; i < p.length - 2; i += 2) {
         const ax = p[i], az = p[i + 1], dx = p[i + 2] - ax, dz = p[i + 3] - az, L = Math.hypot(dx, dz); if (L < 0.01) continue;
-        for (let s = carry; s < L; s += 6) { const e = Math.min(L, s + 3); addStrip(bufs.dash, [ax + dx * s / L, az + dz * s / L, ax + dx * e / L, az + dz * e / L], 0.22, 0.075, 1, false); }
+        if (!onewayHit(ax + dx / 2, az + dz / 2, dx, dz)) for (let s = carry; s < L; s += 6) { const e = Math.min(L, s + 3); addStrip(bufs.dash, [ax + dx * s / L, az + dz * s / L, ax + dx * e / L, az + dz * e / L], 0.22, 0.075, 1, false); } // no centre line on a one-way street
         carry = ((carry - L) % 6 + 6) % 6;
       }
     }
@@ -549,6 +607,29 @@ const NAMED = [
   }
   if (LM_BLD.stasiun) NAMED.push({ id: 'stasiun', name: 'STASIUN KEDIRI', kind: 'station', accent: '#1a2a6a', fg: '#fff', wall: LM_STYLE.stasiun.wall, b: LM_BLD.stasiun });
 }
+// Mako Polres Kediri Kota: hand-built compound on Jl. Brawijaya (the OSM data here is only plain kampung ruko, no police complex).
+// Gate faces Jl. Brawijaya (-z); behind it a parade ground, then the HQ block with two flagpoles. Clear the generic footprints under it.
+const MAKO = { x0: -164, x1: -128, z0: -610, z1: -576 };
+// Jembatan Brawijaya: a divided bridge over the Brantas (two streamed one-way carriageways). The gap between them is a
+// planted MEDIAN, not road — walkers are pushed to the outer lanes and the median gets a kerb, lamps and golden gateways.
+const BRW = (() => {
+  const W = [-692.25, -606.25], E = [-506.45, -614.75], cx = (W[0] + E[0]) / 2, cz = (W[1] + E[1]) / 2;
+  let dx = E[0] - W[0], dz = E[1] - W[1]; const len = Math.hypot(dx, dz); dx /= len; dz /= len;
+  return { cx, cz, dx, dz, ax: -dz, az: dx, half: len / 2, yaw: Math.atan2(-dz, dx), carr: 3.65, span: 8.15, medHalf: 1.5 };
+})();
+// if (x,z) is on the Brawijaya deck, the outer-lane spot on the same side (keeps walkers off the central median)
+function brwOuter(x, z) {
+  const rx = x - BRW.cx, rz = z - BRW.cz, along = rx * BRW.dx + rz * BRW.dz, across = rx * BRW.ax + rz * BRW.az;
+  if (Math.abs(along) > BRW.half + 1 || Math.abs(across) > BRW.span + 3) return null;
+  const want = (across >= 0 ? 1 : -1) * (BRW.span - 0.7);
+  return [BRW.cx + BRW.dx * along + BRW.ax * want, BRW.cz + BRW.dz * along + BRW.az * want];
+}
+for (const b of BLD) {
+  if (b.nm || b.lmk) continue;
+  let a = 1e9, A = -1e9, c = 1e9, C = -1e9; const p = b.p;
+  for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); A = Math.max(A, p[i]); c = Math.min(c, p[i + 1]); C = Math.max(C, p[i + 1]); }
+  if (A > MAKO.x0 && a < MAKO.x1 && C > MAKO.z0 && c < MAKO.z1) b.cut = true; // footprint overlaps the compound: leave it out
+}
 // road mask (1 m cells, same grid as OCC): R = on the carriageway, G = on the centre line.
 // Used to drop OSM footprints that sit across a street (otherwise gangs look open but are walled off)
 // and to keep scattered trees off the tarmac.
@@ -671,11 +752,121 @@ function buildCafe() {
   // corrugated fence on left
   const fence = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.6, 16), lam({ color: '#6b4a32' })); fence.position.set(6, 1.55, 19); scene.add(fence);
 }
+function buildMako() { // Mako Polres Kediri Kota — gate (toward Jl. Brawijaya, -z) → parade ground → HQ block + flagpoles
+  const { x0, x1, z0, z1 } = MAKO, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, CW = x1 - x0, CD = z1 - z0;
+  const navy = '#1b396b', white = '#eceae1', gold = '#e8b53c', grey = '#c8c2b6', red = '#c8322c', steel = '#9aa3ad';
+  const box = (w, h, d, c, X, Y, Z, solid = false) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), c.isMaterial ? c : lam({ color: c })); m.position.set(X, Y, Z); scene.add(m); if (solid) addSolid(X - w / 2, X + w / 2, Z - d / 2, Z + d / 2); return m; };
+  // ground: apron over the whole compound, brighter paving on the parade ground, with painted lanes
+  box(CW, 0.12, CD, '#d7d1c4', cx, 0.06, cz);
+  box(CW - 9, 0.14, CD * 0.52, '#c6c0b2', cx, 0.08, z0 + CD * 0.31);
+  for (let i = -2; i <= 2; i++) box(0.18, 0.16, CD * 0.48, '#e8e3d6', cx + i * 5.5, 0.09, z0 + CD * 0.31); // apel lane lines
+  // --- HQ block at the back (z1 side), facing -z toward the parade ground / gate ---
+  const bw = CW - 6, bd = 11, bh = 8.6, bz = z1 - bd / 2 - 1;
+  const front = canvasTex(640, Math.round(640 * bh / bw), (g, Wc, Hc) => {
+    const mm = Wc / bw, R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * mm), Math.round(Hc - (y + h) * mm), Math.round(w * mm), Math.round(h * mm)); };
+    g.fillStyle = white; g.fillRect(0, 0, Wc, Hc);
+    R(0, 0, bw, 0.45, '#b7b0a0'); R(0, 4.25, bw, 0.18, '#d7d0c0'); // plinth + floor band
+    R(0, bh - 1.5, bw, 1.5, navy); // fascia
+    g.fillStyle = '#fff'; g.font = `800 ${Math.round(0.7 * mm)}px "Baloo 2", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('POLRES KEDIRI KOTA', Wc / 2, Hc - (bh - 0.75) * mm);
+    // windows, two floors
+    for (const fy of [1.9, 4.9]) for (let wx = 1.4; wx < bw - 2.1; wx += 3.1) { R(wx - 0.18, fy - 0.16, 2.46, 2.02, '#cfc8b8'); R(wx, fy, 2.1, 1.7, '#39506a'); R(wx + 0.14, fy + 1.15, 0.95, 0.12, '#80a1bd'); }
+    // central entrance with a gold Tribrata-style shield above
+    const ex = bw / 2; R(ex - 1.7, 0.3, 3.4, 3.2, '#cfc8b8'); R(ex - 1.4, 0.3, 2.8, 2.9, navy); R(ex - 0.03, 0.3, 0.06, 2.9, '#a7b4c6');
+    g.fillStyle = gold; g.beginPath(); g.moveTo(ex * mm, Hc - 4.0 * mm); g.lineTo((ex - 0.7) * mm, Hc - 3.5 * mm); g.lineTo(ex * mm, Hc - 3.0 * mm); g.lineTo((ex + 0.7) * mm, Hc - 3.5 * mm); g.closePath(); g.fill();
+  });
+  const sideTex = canvasTex(64, 64, (g, W, H) => { g.fillStyle = white; g.fillRect(0, 0, W, H); noise(g, W, H, 22, 3); });
+  const sideM = lam({ map: sideTex }), frontM = lam({ map: front, emissiveMap: front, emissive: new THREE.Color('#444') });
+  const hq = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), [sideM, sideM, roofMat, lam({ color: '#b7b0a0' }), sideM, frontM]);
+  hq.position.set(cx, 0.12 + bh / 2, bz); scene.add(hq); addSolid(cx - bw / 2, cx + bw / 2, bz - bd / 2, bz + bd / 2);
+  box(bw + 0.8, 0.5, bd + 0.8, roofMat, cx, 0.12 + bh + 0.25, bz); // roof parapet cap
+  // entrance canopy
+  const can = box(5.2, 0.25, 3.2, navy, cx, 3.5, bz - bd / 2 - 1.3); can.rotation.x = 0.04;
+  box(0.22, 3.3, 0.22, steel, cx - 2.3, 1.65, bz - bd / 2 - 2.7, true); box(0.22, 3.3, 0.22, steel, cx + 2.3, 1.65, bz - bd / 2 - 2.7, true);
+  // --- two flagpoles on the parade ground, in front of the HQ ---
+  const flagpole = (fx, fz, cloth) => {
+    box(0.16, 7, 0.16, '#e8e8e8', fx, 3.5, fz, true);
+    const fl = new THREE.Group(); const wflag = (c, dy) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.95, 0.04), lam({ color: c })); m.position.set(0.82, 6.0 + dy, 0); fl.add(m); };
+    wflag(red, 0.48); wflag(white, -0.48); fl.position.set(fx, 0, fz); scene.add(fl);
+    box(0.5, 0.2, 0.5, grey, fx, 0.2, fz); // base
+  };
+  flagpole(cx - 5, bz - bd / 2 - 4, red); flagpole(cx + 5, bz - bd / 2 - 4, red);
+  // --- perimeter fence (thin rails on posts) with a gate gap at the front centre ---
+  const gateHalf = 4, fh = 1.3, railC = lam({ color: '#d4cbbf' });
+  const wall = (X, Z, w, d) => { box(w, fh, d, railC, X, 0.12 + fh / 2, Z, true); for (let t = 0; t <= 1; t += 0.12) box(0.18, fh + 0.3, 0.18, '#b4a99a', X + (w > d ? (t - 0.5) * w : 0), 0.12 + (fh + 0.3) / 2, Z + (d >= w ? (t - 0.5) * d : 0)); };
+  wall(cx, z1, CW, 0.2);                       // back
+  wall(x0, cz, 0.2, CD); wall(x1, cz, 0.2, CD); // sides
+  wall((x0 + cx - gateHalf) / 2, z0, cx - gateHalf - x0, 0.2); // front-left of gate
+  wall((x1 + cx + gateHalf) / 2, z0, x1 - cx - gateHalf, 0.2); // front-right of gate
+  // --- gate: two brick pillars + a beam sign over the opening ---
+  const pill = (X) => { box(0.7, 3.0, 0.7, '#8a7a66', X, 0.12 + 1.5, z0, true); box(0.86, 0.2, 0.86, '#6f6151', X, 0.12 + 3.1, z0); };
+  pill(cx - gateHalf); pill(cx + gateHalf);
+  const gsign = new THREE.Mesh(new THREE.BoxGeometry(gateHalf * 2 + 0.9, 0.9, 0.18), new THREE.MeshBasicMaterial({ map: canvasTex(512, 60, (g, W, H) => { g.fillStyle = navy; g.fillRect(0, 0, W, H); g.fillStyle = gold; g.fillRect(0, 0, W, 5); g.fillRect(0, H - 5, W, 5); g.fillStyle = '#fff'; g.font = '800 30px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('MAKO POLRES KEDIRI KOTA', W / 2, H / 2 + 2); }) }));
+  gsign.position.set(cx, 0.12 + 3.4, z0); scene.add(gsign);
+  // guard post (pos jaga) by the gate
+  box(2, 2.4, 2, '#dcd5c8', x1 - 2.2, 0.12 + 1.2, z0 + 2.2, true); box(2.3, 0.3, 2.3, navy, x1 - 2.2, 0.12 + 2.5, z0 + 2.2);
+  label3D('MAKO POLRES KEDIRI KOTA', cx, bh + 4.5, bz, navy, '#fff', 1.3);
+}
 { // the café lot: raised pavement slab + the café itself
   const L = CAFE_LOT, w = L.x1 - L.x0, d = L.z1 - L.z0;
   const sw = new THREE.Mesh(boxUV(new THREE.BoxGeometry(w, 0.25, d), w, 0.25, d, 2, 2), sideMat); sw.position.set((L.x0 + L.x1) / 2, 0.125, (L.z0 + L.z1) / 2); scene.add(sw);
   buildCafe();
 }
+buildMako();
+function buildBrawijaya() { // Jembatan Brawijaya — divided deck with a planted median and the golden "KOTA KEDIRI MAPAN" gateways
+  const B = BRW, gold = '#d9a528', goldL = '#f0c75a', green = '#3fa65a', greenL = '#5bc47a', grey = '#b9b3a6', kerb = '#d7d1c4', lamp = '#2d3440';
+  const grp = new THREE.Group(); grp.position.set(B.cx, 0, B.cz); grp.rotation.y = B.yaw; scene.add(grp);
+  const add = (geo, mat, lx, y, lz, parent = grp) => { const m = new THREE.Mesh(geo, mat.isMaterial ? mat : lam({ color: mat })); m.position.set(lx, y, lz); parent.add(m); return m; };
+  const L = B.half * 2 - 2; // deck length worked on
+  // central median: raised kerb strip, green top, running the length of the deck
+  add(new THREE.BoxGeometry(L, 0.26, B.medHalf * 2 + 0.3), kerb, 0, 0.19, 0);
+  add(new THREE.BoxGeometry(L, 0.12, B.medHalf * 2 - 0.3), green, 0, 0.33, 0);
+  // green edge lanes (bike/pedestrian) painted on the outer strips, both sides
+  for (const sg of [-1, 1]) add(new THREE.BoxGeometry(L, 0.05, 1.7), lam({ color: green }), 0, 0.12, sg * (B.span - 0.85));
+  // median lamp posts + shrubs along the deck
+  for (let t = -B.half + 12; t <= B.half - 12; t += 17) {
+    add(new THREE.BoxGeometry(0.18, 4.2, 0.18), lamp, t, 2.2, 0); // pole
+    add(new THREE.BoxGeometry(2.4, 0.16, 0.16), lamp, t, 4.2, 0); // cross arm
+    for (const sg of [-1, 1]) { const h = add(new THREE.SphereGeometry(0.22, 8, 6), lam({ color: '#fff3c0', emissive: '#6a5a20' }), t + sg * 1.1, 4.1, 0); }
+    add(new THREE.SphereGeometry(0.9, 8, 6), lam({ color: greenL }), t + 8.5, 0.7, 0); // shrub between lamps
+  }
+  // golden gateways at both ends — two leaning pylons + a cross beam carrying the colourful sign
+  const signTex = canvasTex(1024, 96, (g, W, H) => {
+    g.fillStyle = gold; g.fillRect(0, 0, W, H); g.fillStyle = goldL; g.fillRect(0, 0, W, 6); g.fillRect(0, H - 6, W, 6);
+    g.font = '800 54px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const cols = ['#e34b4b', '#e8902e', '#eccb2e', '#49b45a', '#3aa6c4', '#5b6ee0', '#a052c8'], txt = 'KOTA KEDIRI MAPAN';
+    let tw = 0; g.font = '800 54px "Baloo 2", sans-serif'; for (const ch of txt) tw += g.measureText(ch).width; let xx = W / 2 - tw / 2;
+    for (let i = 0; i < txt.length; i++) { const ch = txt[i]; g.fillStyle = ch === ' ' ? '#fff' : cols[i % cols.length]; g.fillText(ch, xx + g.measureText(ch).width / 2, H / 2 + 2); xx += g.measureText(ch).width; }
+  });
+  const gateway = (lx, dir) => { // dir = +1 facing outward
+    const pyH = 11, half = B.span + 0.6;
+    for (const sg of [-1, 1]) { // two pylons, leaning slightly inward
+      const py = new THREE.Mesh(new THREE.BoxGeometry(1.5, pyH, 1.5), lam({ color: gold })); py.position.set(lx, pyH / 2, sg * half); py.rotation.x = -dir * 0.06; grp.add(py);
+      add(new THREE.BoxGeometry(1.9, 0.5, 1.9), goldL, lx, pyH, sg * half); // cap
+      add(new THREE.BoxGeometry(1.7, pyH * 0.7, 0.12), lam({ color: goldL, emissive: '#3a2a08' }), lx + 0.8, pyH * 0.45, sg * half); // lit face strip
+      addSolid(B.cx + B.dx * lx + B.ax * sg * half - 1, B.cx + B.dx * lx + B.ax * sg * half + 1, B.cz + B.dz * lx + B.az * sg * half - 1, B.cz + B.dz * lx + B.az * sg * half + 1);
+    }
+    add(new THREE.BoxGeometry(1.1, 1.1, half * 2), goldL, lx, pyH - 0.2, 0); // top cross beam
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.5, half * 2 - 1), new THREE.MeshBasicMaterial({ map: signTex })); sign.position.set(lx, pyH - 2.2, 0); grp.add(sign); // spans across the deck, text facing the traffic (±x along the bridge)
+  };
+  gateway(-B.half + 2, -1); gateway(B.half - 2, 1);
+  // traffic lights at the junctions at each end of the bridge (not across the deck) — roadside poles facing the approach
+  const traffic = (lx, side) => {
+    const face = lx < 0 ? -1 : 1, lz = side * (B.span + 1.4), arm = 2.4; // on the verge, off the carriageway
+    add(new THREE.BoxGeometry(0.24, 6.2, 0.24), lamp, lx, 3.1, lz); // pole
+    add(new THREE.BoxGeometry(arm, 0.15, 0.15), lamp, lx - face * arm / 2, 5.8, lz); // arm over the stop line
+    const hx = lx - face * arm;
+    add(new THREE.BoxGeometry(0.5, 1.45, 0.5), '#15181d', hx, 5.05, lz); // housing
+    add(new THREE.SphereGeometry(0.14, 8, 6), lam({ color: '#ef3b3b', emissive: '#6a1212' }), hx - face * 0.26, 5.5, lz);
+    add(new THREE.SphereGeometry(0.14, 8, 6), lam({ color: '#efc63b', emissive: '#6a5712' }), hx - face * 0.26, 5.05, lz);
+    add(new THREE.SphereGeometry(0.14, 8, 6), lam({ color: '#44cc77', emissive: '#126a30' }), hx - face * 0.26, 4.6, lz);
+    const wx = B.cx + B.dx * lx + B.ax * lz, wz = B.cz + B.dz * lx + B.az * lz; addSolid(wx - 0.3, wx + 0.3, wz - 0.3, wz + 0.3);
+  };
+  for (const lx of [-(B.half + 5), B.half + 5]) for (const side of [-1, 1]) traffic(lx, side);
+  // median colliders (axis-aligned approximations along the gently angled deck)
+  for (let t = -B.half + 4; t <= B.half - 4; t += 10) { const wx = B.cx + B.dx * t, wz = B.cz + B.dz * t; addSolid(wx - 1.3, wx + 1.3, wz - 1.3, wz + 1.3); }
+  label3D('JEMBATAN BRAWIJAYA', B.cx, 13, B.cz, '#b07f14', '#fff', 1.3);
+}
+buildBrawijaya();
 
 /* ----- landmarks at their real OSM positions ----- */
 const textSign = (txt, bg, fg, w = 256, h = 40, font = 22) => lam({ map: canvasTex(w, h, (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = fg; g.font = `bold ${font}px "Baloo 2", sans-serif`; g.textAlign = 'center'; g.fillText(txt, W / 2, H / 2 + font * 0.36); }) });
@@ -1562,7 +1753,7 @@ function addEdges(list, from = 0) {
   while (ADJ.length < GV.length / 2) ADJ.push([]);
   for (let i = from; i < list.length; i += 3) {
     const a = list[i], b = list[i + 1], c = list[i + 2], L = Math.hypot(vx(b) - vx(a), vz(b) - vz(a)); if (L < 0.05) continue;
-    const e = { a, b, c, L, w: CLS_W[c], mx: (vx(a) + vx(b)) / 2, mz: (vz(a) + vz(b)) / 2 }; EDGES.push(e); ADJ[a].push(e); ADJ[b].push(e);
+    const e = { a, b, c, L, w: CLS_W[c], mx: (vx(a) + vx(b)) / 2, mz: (vz(a) + vz(b)) / 2 }; e.one = onewayHit(e.mx, e.mz, vx(b) - vx(a), vz(b) - vz(a)); EDGES.push(e); ADJ[a].push(e); ADJ[b].push(e);
     const k = `${Math.floor(e.mx / EDGE_CELL)},${Math.floor(e.mz / EDGE_CELL)}`; if (!EDGE_HASH.has(k)) EDGE_HASH.set(k, []); EDGE_HASH.get(k).push(e);
   }
 }
@@ -1573,12 +1764,16 @@ function edgesNear(maxC, rMin, rMax, cx = P.pos.x, cz = P.pos.z) {
     for (const e of EDGE_HASH.get(`${i},${j}`) || []) { if (e.c > maxC) continue; const d = Math.hypot(e.mx - cx, e.mz - cz); if (d >= rMin && d <= rMax) out.push(e); }
   return out;
 }
-function placeOnEdge(ag, e, from) { ag.e = e; ag.from = from ?? (Math.random() < 0.5 ? e.a : e.b); ag.s = Math.random() * e.L; }
-function advance(ag, d, maxC, pickFn) { // move along the graph; no U-turn unless it's a dead end
+const owStart = (e) => (e.one > 0 ? e.a : e.b); // the node a vehicle must enter a one-way edge from
+const owOK = (ag, e, node) => !(ag.ow && e.one) || node === owStart(e); // may this vehicle travel edge e starting at node?
+function placeOnEdge(ag, e, from) { ag.e = e; ag.from = (ag.ow && e.one) ? owStart(e) : (from ?? (Math.random() < 0.5 ? e.a : e.b)); ag.s = Math.random() * e.L; }
+function advance(ag, d, maxC, pickFn) { // move along the graph; no U-turn unless it's a dead end; vehicles obey one-way edges
   ag.s += d; let guard = 0;
   while (ag.s >= ag.e.L && guard++ < 8) {
     ag.s -= ag.e.L; const node = ag.e.a === ag.from ? ag.e.b : ag.e.a;
-    let opts = ADJ[node].filter((e) => e !== ag.e && e.c <= maxC); if (!opts.length) opts = [ag.e];
+    let opts = ADJ[node].filter((e) => e !== ag.e && e.c <= maxC && owOK(ag, e, node));
+    if (!opts.length) opts = ADJ[node].filter((e) => e !== ag.e && e.c <= maxC); // trapped by one-way: allow a turn back rather than freeze
+    if (!opts.length) opts = [ag.e];
     ag.e = pickFn ? pickFn(opts, node) : opts[Math.floor(Math.random() * opts.length)]; ag.from = node;
   }
 }
@@ -1623,7 +1818,7 @@ const CAR = { maxC: 3, far: 170, r0: 60, r1: 150 }, RIDER = { maxC: 5, far: 170,
 for (let i = 0; i < 12; i++) {
   const kind = i % 6 === 3 ? 1 : i % 6 === 5 ? 2 : 0, g = vehicle(carGeo(carCols[i % carCols.length], kind));
   scene.add(g);
-  const car = { g, spd: rr(9, 13) }; respawnAgent(car, CAR.maxC, 0, CAR.r1); cars.push(car);
+  const car = { g, spd: rr(9, 13), pri: i * 2, ow: true }; respawnAgent(car, CAR.maxC, 0, CAR.r1); cars.push(car);
 }
 // NPC motorbike riders
 const riders = [];
@@ -1631,7 +1826,7 @@ for (let i = 0; i < 12; i++) {
   const g = makeBikeMesh(['#3f8f83', '#e2583e', '#5b8fd0', '#f2b53c', '#fff3dc', '#7fb352'][i % 6]); scene.add(g);
   const ojol = i % 4 === 0, c = makeChar({ ...randomPerson(rand), style: 'short', scarf: null, hat: 'helmet', bottom: 'long', shoes: '#3a3f4a', hatCol: ojol ? '#3f9b52' : pick(['#fff3dc', '#e2583e', '#5b8fd0', '#3d4658']), ...(ojol ? { shirt: '#3f9b52', sleeve: 'long' } : {}) });
   scene.add(c.group);
-  const r = { g, c, spd: rr(8, 12) }; respawnAgent(r, RIDER.maxC, 0, RIDER.r1); riders.push(r);
+  const r = { g, c, spd: rr(8, 12), pri: i * 2 + 1, ow: true }; respawnAgent(r, RIDER.maxC, 0, RIDER.r1); riders.push(r);
 }
 
 /* ---------------- places in town ---------------- */
@@ -2899,7 +3094,7 @@ addEventListener('keydown', (e) => { if (e.code === 'KeyQ' && !e.repeat) sapa();
 $('btnSapa').addEventListener('pointerdown', (e) => { e.stopPropagation(); sapa(); });
 
 /* ---------------- the rest of the city + shops ---------------- */
-KOTA = createKota({ THREE, scene, GeoBuf, addStrip, offsetLine, shapeGeo, lam, toOsm, toGame, crop: MAP.crop, IMG_FROM_GAME, CLS_W, trunkGeo, leafGeo, trunkMat, WALLC, TILEC: TILE, FLATC: FLAT, addRoof, gedung: GEDUNG, isShop,
+KOTA = createKota({ THREE, scene, GeoBuf, addStrip, offsetLine, shapeGeo, lam, toOsm, toGame, crop: MAP.crop, IMG_FROM_GAME, CLS_W, trunkGeo, leafGeo, trunkMat, WALLC, TILEC: TILE, FLATC: FLAT, addRoof, gedung: GEDUNG, isShop, cleared: [MAKO], onewayHit,
   mats: { side: sideMat, serv: lam({ map: T.side, color: '#f0e4cc' }), minor: lam({ map: T.asphalt, color: '#fff2e0' }), major: lam({ map: T.asphalt }), dash: lam({ color: '#fff6dc' }), ballast: lam({ color: '#6a625a' }), rail: lam({ color: '#a0a0a0' }),
     bridge: lam({ color: '#d8d2c4', side: THREE.DoubleSide }), wall: wallMatV, roof: roofMatV, flat: flatMatV, grass: grassMat, pitch: lam({ map: T.grass, color: '#c8ffb0' }), field: lam({ map: T.grass, color: '#d6ff9a' }), leaf: leafMats[1], water: lam({ map: riverTex, emissive: '#10262a' }) },
   addRoads: (roads, names) => { MAP.core = MAP.roads.slice(); MAP.edge = MAP.core.filter((r) => { if (r.c >= 8) return false; for (let i = 0; i < r.p.length; i += 2) if (cellOf(r.p[i], r.p[i + 1]) < 0) return true; return false; }); MAP.names = names; for (const r of roads) { MAP.roads.push(r); hashRoad(r); } if (KOTA.base.river.length) MAP.river = KOTA.base.river; },
@@ -2923,7 +3118,7 @@ function wallAt(s) {
     for (let i = 0; i < n; i += 2) {
       const ax = p[i], az = p[i + 1], bx = p[(i + 2) % n], bz = p[(i + 3) % n], L = Math.hypot(bx - ax, bz - az); if (L < 1.5) continue;
       const k = clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (L * L), 0, 1), D = Math.hypot(ax + (bx - ax) * k - x, az + (bz - az) * k - z), e = Math.abs((bz - az) / L * nx - (bx - ax) / L * nz);
-      if (D < bd && e > 0.9) { bd = D; best = [b, ax + (bx - ax) * k + nx * 0.14, az + (bz - az) * k + nz * 0.14, L]; }
+      if (D < bd && e > 0.9) { bd = D; best = [b, ax + (bx - ax) * k + nx * 0.22, az + (bz - az) * k + nz * 0.22, L]; }
     }
   }
   if (!best || best[0].nm || best[0].lmk || w > best[3] + 0.6 || y + 0.7 > (best[0].h || 4) + 0.3) return null;
@@ -3016,7 +3211,19 @@ function update(dt) {
     if (cfg !== PED && ag.x != null) { // brakes for the player
       const s = Math.sin(ag.h), c = Math.cos(ag.h), dx = tgt.x - ag.x, dz = tgt.z - ag.z, ahead = dx * s + dz * c, stop = ahead > 0 && ahead < 10 && Math.abs(dx * c - dz * s) < 1.9;
       ag.v = lerp(ag.v ?? ag.spd, stop ? 0 : ag.spd, Math.min(1, (stop ? 5 : 1.5) * dt)); if (stop && ahead < 4.2) ag.v = 0;
-      for (const arr of [cars, riders]) for (const o of arr) { if (o !== ag && o.x != null) { const fa = (o.x - ag.x) * s + (o.z - ag.z) * c; if (fa > 0 && fa < 8 && Math.abs((o.x - ag.x) * c - (o.z - ag.z) * s) < 2) ag.v = Math.min(ag.v, fa < 4 ? 0 : ag.spd * (fa - 4) / 4); } }
+      for (const arr of [cars, riders]) for (const o of arr) {
+        if (o === ag || o.x == null) continue;
+        const rx = o.x - ag.x, rz = o.z - ag.z, cd = Math.hypot(rx, rz); if (cd > 10) continue;
+        const fa = rx * s + rz * c, la = rx * c - rz * s;
+        if (fa > 0 && fa < 8 && Math.abs(la) < 2) ag.v = Math.min(ag.v, fa < 4 ? 0 : ag.spd * (fa - 4) / 4); // same-lane leader: brake
+        // crossing conflict only (not same-lane followers or oncoming): predict ~0.8 s ahead; the lower-priority vehicle yields and stops WELL BACK of the junction so the higher-priority one has a clear path (no deadlock — pri is a total order)
+        const os = Math.sin(o.h ?? 0), oc = Math.cos(o.h ?? 0), align = s * os + c * oc;
+        if (Math.abs(align) < 0.85 && fa > -0.5) { // paths cross (not a same-lane follower or oncoming) and the other is not behind
+          const T = 0.8, ov = o.v ?? o.spd;
+          const pd = Math.hypot((ag.x + s * ag.v * T) - (o.x + os * ov * T), (ag.z + c * ag.v * T) - (o.z + oc * ov * T));
+          if ((pd < 3.5 || cd < 2.8) && (ag.pri ?? 0) < (o.pri ?? 0)) ag.v = Math.min(ag.v, cd < 4.8 ? 0 : ag.spd * (cd - 4.8) / 3.2);
+        }
+      }
     } else ag.v = ag.spd;
     advance(ag, ag.v * dt, cfg.maxC);
     let [x, z, h] = agentPos(ag, lane(ag));
@@ -3047,11 +3254,21 @@ function update(dt) {
       n.hi -= dt; n.h = angLerp(n.h, Math.atan2(P.pos.x - n.x, P.pos.z - n.z), Math.min(1, 7 * dt)); n.c.group.rotation.y = n.h; animChar(n.c, 0, dt); emotePose(n.c, dt); continue;
     }
     drive(n, PED, (a) => a.side * (a.e.w / 2 + 1.6));
-    { // sidewalk runs into a wall: step in toward the street centre at once, drift back out slowly
-      const off = (f) => n.side * (n.e.w / 2 + 1.6) * f;
-      let want = 0; for (const f of [1, 0.92, 0.84]) { const [px, pz] = agentPos(n, off(f)); if (freeAt(px, pz, 0.35)) { want = f; break; } }
-      n.f = n.f == null || want < n.f ? want : n.f + (want - n.f) * Math.min(1, 2 * dt);
-      if (n.f < 0.999) [n.x, n.z] = agentPos(n, off(n.f));
+    { // keep the walker on the pavement: just off the carriageway and clear of walls. The graph edge width can undershoot
+      // the real road (a minor edge running beside a wider one), so step OUTWARD until off the asphalt, not only inward.
+      const at = (dd) => agentPos(n, n.side * dd), [cx0, cz0] = agentPos(n, 0), bhw = bridgeHalfWidth(cx0, cz0);
+      let want;
+      if (bhw) { // on a bridge: no pavement to step onto (water either side), so hug the deck edge just inside the railing
+        want = Math.max(1.0, bhw - 1.0);
+      } else {
+        const base = n.e.w / 2 + 1.6; want = base; let found = false;
+        for (let dd = base; dd <= base + 9; dd += 0.7) { const [px, pz] = at(dd); if (!onRoad(px, pz) && freeAt(px, pz, 0.35)) { want = dd; found = true; break; } } // clear pavement
+        if (!found) for (let dd = base; dd <= base + 11; dd += 0.6) { const [px, pz] = at(dd); if (!onRoad(px, pz)) { want = dd; found = true; break; } } // else at least step off the asphalt (a cluttered pavement still beats the carriageway)
+        if (!found) for (let dd = base; dd >= 1.2; dd -= 0.6) { const [px, pz] = at(dd); if (freeAt(px, pz, 0.35)) { want = dd; break; } } // truly walled/bridged: nearest clear spot
+      }
+      n.d = n.d == null ? want : n.d + (want - n.d) * Math.min(1, 2 * dt);
+      [n.x, n.z] = at(n.d);
+      const bo = brwOuter(n.x, n.z); if (bo) [n.x, n.z] = bo; // on Jembatan Brawijaya: off the central median, onto the outer lane
     }
     const x = n.x, z = n.z, hh = n.h;
     const far = Math.hypot(x - P.pos.x, z - P.pos.z) > 95;

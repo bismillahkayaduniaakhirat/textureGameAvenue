@@ -18,7 +18,7 @@ export function createTempat(d) {
   const { THREE, scene, P, wallAt, taken } = d, T = { list: [], ready: false, near: null, cells: new Map() }, grid = new Map();
   const ck = (i, j) => i * 4096 + j, at = (x, z) => [Math.floor(x / CELL), Math.floor(z / CELL)];
   T.load = async () => {
-    const r = await fetch('assets/kota/tempat.json?v=1.8.2'); if (!r.ok) throw new Error('tempat ' + r.status); const B = await r.json();
+    const r = await fetch('assets/kota/tempat.json?v=1.8.6'); if (!r.ok) throw new Error('tempat ' + r.status); const B = await r.json();
     for (const [name, c, detail, x, z, street, src, sign, sure = 1, lapak = null] of B.p) {
       const cat = B.cats[c], p = { name, cat, detail, gx: x, gz: z, street, src, sign, sure, x, z };
       if (lapak) { const [a, b, nx, nz] = lapak; p.lapak = lapak; p.sign = [a + nx * 1.36, b + nz * 1.36, nx, nz, 3, 2.02]; } // street food: a tent at the kerb (hidup.js) with its name on the banner
@@ -45,8 +45,8 @@ export function createTempat(d) {
       pos.push(x - rx, y, z - rz, x + rx, y, z + rz, x + rx, y + h, z + rz, x - rx, y + h, z - rz); uv.push(u0, v0, u1, v0, u1, v1, u0, v1); idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
     });
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeBoundingSphere();
-    const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-    const me = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, color: '#ffffff', side: THREE.DoubleSide })); scene.add(me); T.cells.set(k, me);
+    const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.minFilter = THREE.LinearFilter; map.generateMipmaps = false; // no mipmaps: stop the horizontal moiré shimmer on the board text
+    const me = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, color: '#ffffff', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); me.renderOrder = 2; scene.add(me); T.cells.set(k, me); // polygon offset: board always wins the depth test against the wall behind it (no z-fighting flicker)
   }
   const drop = (k, me) => { if (me) { scene.remove(me); me.geometry.dispose(); me.material.map.dispose(); me.material.dispose(); } T.cells.delete(k); };
   T.refresh = () => { for (const [k, me] of [...T.cells]) drop(k, me); };

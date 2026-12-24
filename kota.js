@@ -8,7 +8,9 @@ export const TILE = 256;
 const VIEW = 175, DROP = 420;       // build tiles closer than VIEW (fog ends at 135 m), drop them beyond DROP
 
 export function createKota(d) {
-  const { THREE, scene, GeoBuf, addStrip, offsetLine, shapeGeo, lam, mats, toOsm, toGame, crop, MAP, addRoads, addGraph, trunkGeo, leafGeo, trunkMat, WALLC, TILEC, FLATC } = d;
+  const { THREE, scene, GeoBuf, addStrip, offsetLine, shapeGeo, lam, mats, toOsm, toGame, crop, MAP, addRoads, addGraph, trunkGeo, leafGeo, trunkMat, WALLC, TILEC, FLATC, cleared, onewayHit } = d;
+  const oneway = onewayHit || (() => 0);
+  const inCleared = (p) => { if (!cleared) return false; let a = 1e9, A = -1e9, c = 1e9, C = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); A = Math.max(A, p[i]); c = Math.min(c, p[i + 1]); C = Math.max(C, p[i + 1]); } for (const R of cleared) if (A > R.x0 && a < R.x1 && C > R.z0 && c < R.z1) return true; return false; };
   const [CX0, CX1, CZ0, CZ1] = crop;
   const K = { ready: false, tiles: new Map(), base: null, box: null, img: null, imgScale: 5 };
   const lists = new Map(), packs = new Map();          // tile key -> what lies in it; pack key -> state
@@ -75,6 +77,7 @@ export function createKota(d) {
       for (let o = 0; o < v.byteLength;) {
         const n = v.getUint8(o), h = v.getUint8(o + 1) / 4, k = v.getUint8(o + 2); o += 3; const p = new Array(n * 2); let cx = 0, cz = 0;
         for (let i = 0; i < n; i++, o += 4) { cx += p[i * 2] = v.getInt16(o, true) / 10 + ox; cz += p[i * 2 + 1] = v.getInt16(o + 2, true) / 10 + oz; }
+        if (inCleared(p)) continue; // footprint inside a hand-built landmark compound (e.g. Mako Polres): leave it out
         const b = { p, h, k, cx: cx / n, cz: cz / n }, [i, j] = tileOf(b.cx, b.cz); b.t = tkey(i, j); all.push(b);
         for (const [a, c] of tilesOf(p)) listAt(a, c).bld.push(b);
       }
@@ -93,7 +96,7 @@ export function createKota(d) {
     for (const { rd, p } of L.runs) {
       if (rd.c <= 3) { addStrip(bf.side, p, rd.w + 3.2, 0.03); addStrip(bf.major, p, rd.w, 0.06 + (3 - rd.c) * 0.004); }
       else if (rd.c <= 6) addStrip(bf.minor, p, rd.w, 0.05); else addStrip(bf.serv, p, rd.w, 0.04);
-      if (rd.c <= 2) for (let q = 0; q + 3 < p.length; q += 2) { const dx = p[q + 2] - p[q], dz = p[q + 3] - p[q + 1], D = Math.hypot(dx, dz); for (let s = 0; s < D; s += 6) { const e = Math.min(D, s + 3); addStrip(bf.dash, [p[q] + dx * s / D, p[q + 1] + dz * s / D, p[q] + dx * e / D, p[q + 1] + dz * e / D], 0.22, 0.075, 1, false); } }
+      if (rd.c <= 2) for (let q = 0; q + 3 < p.length; q += 2) { const dx = p[q + 2] - p[q], dz = p[q + 3] - p[q + 1], D = Math.hypot(dx, dz); if (oneway(p[q] + dx / 2, p[q + 1] + dz / 2, dx, dz)) continue; for (let s = 0; s < D; s += 6) { const e = Math.min(D, s + 3); addStrip(bf.dash, [p[q] + dx * s / D, p[q + 1] + dz * s / D, p[q] + dx * e / D, p[q + 1] + dz * e / D], 0.22, 0.075, 1, false); } }
       if (rd.b && rd.c <= 6) for (const sg of [-1, 1]) { const q = offsetLine(p, sg * (rd.w / 2 + 0.15)), B = bf.bridge; for (let s = 0; s < q.length - 2; s += 2) { const a0 = B.v(q[s], 0, q[s + 1]), b0 = B.v(q[s + 2], 0, q[s + 3]), a1 = B.v(q[s], 1.1, q[s + 1]), b1 = B.v(q[s + 2], 1.1, q[s + 3]); B.idx.push(a0, b1, b0, a0, a1, b1); } }
     }
     for (const s of L.rails) { addStrip(bf.ballast, s, 3.2, 0.035, 0.3); for (const o of [-0.72, 0.72]) addStrip(bf.rail, offsetLine(s, o), 0.12, 0.11, 1, false); }

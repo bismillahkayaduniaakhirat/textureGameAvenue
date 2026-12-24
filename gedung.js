@@ -68,7 +68,7 @@ export function createGedung(d) {
     masjid: [6, ['#fffaf0', '#eef6ec', '#fff3d6'], '', ['#e6e0d0']], gereja: [6, ['#fffaf2', '#f3e6d2'], 'pelana', ['#8a4a38', '#a5442e']], klenteng: [6, ['#e2583e', '#d94a34'], 'limas', ['#e8a22a']], pura: [6, ['#f0b98a'], 'limas', ['#6a4a3a']],
     rs: [2, ['#ffffff', '#eaf6f2', '#eef4fa'], '', ['#d9dfdc']], mall: [3, ['#f7f2ea'], '', ['#cfc8bd']], pasar: [5, ['#ffe2a8', '#d6ecd0', '#ffd0b0'], 'pelana', ['#4f8fb0', '#3f8f6a', '#c8603c']], hotel: [7, ['#fff0d6', '#f2dcc0', '#e6e9ea'], '', ['#c9b699']], bank: [2, ['#eaf2fb', '#fff6e2', '#eef4ea'], '', ['#c4c8c8']],
     minimarket: [3, ['#ffffff'], '', ['#d8d2c8']], spbu: [2, ['#ffffff'], '', ['#dfe3e3']], pabrik: [4, ['#e6ebe8', '#dfe6ee', '#efe6d4'], 'pelana', ['#8fa3a8', '#7f97a5', '#a8b0a8']], ruko: [5, ['#fff0cf', '#ffdca0', '#f7c0a0', '#bfe2d2', '#f7efe2', '#c4dfe8', '#f5cfc2'], '', null], warung: [5, ['#ffe6b8', '#f7c9a0', '#d8ecc8', '#ffd9a0'], 'limas', TILES], stasiun: [1, ['#fffaf0'], 'limas', ['#8a4a38']] };
-  D.load = async () => { const r = await fetch('assets/kota/gedung.json?v=1.8.2'); if (!r.ok) throw new Error('gedung ' + r.status); const j = await r.json(); D.kinds = j.kinds; D.b = j.b; D.ready = true; };
+  D.load = async () => { const r = await fetch('assets/kota/gedung.json?v=1.8.6'); if (!r.ok) throw new Error('gedung ' + r.status); const j = await r.json(); D.kinds = j.kinds; D.b = j.b; D.ready = true; };
   // hand the kinds of one pack to its buildings; key = 'i,j' or 'c' for the centre
   D.tag = (key, list) => { for (const [i, k, h, fx, fz, nx, nz, L] of D.b[key] || []) { const b = list[i]; if (!b || b.nm || b.lmk || b.cut) continue; b.gd = D.kinds[k]; b.h = b.hh = h; b.fr = L ? [fx, fz, nx, nz, L] : null; } };
 

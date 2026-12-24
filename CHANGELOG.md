@@ -3,6 +3,38 @@
 Dolan Kediri (formerly Grand Tex Avenue – Kediri Stories). Versions follow `MAJOR.MINOR.PATCH`.
 The version lives in `VERSION`, `GAME_VERSION` in `main.js` and the `main.js?v=` tag in `index.html`.
 
+## [1.8.6] - 2026-12-24
+
+### Fixed
+- Interlock at junctions, again — motorbikes (and cars) could still overlap where two paths crossed. The lower-priority vehicle now yields **earlier and stops further back** (from ~4.8 m, before it enters the junction) instead of halting inside the conflict zone where the higher-priority vehicle would drive into it, and the crossing-angle window is wider (catches shallower crossings and vehicles coming from the side). Same-direction and oncoming traffic are untouched, so one-way lanes still flow. Verified at four busy intersections (spawn, Jl. Ronggowarsito, Jl. Dhoho, Jl. Diponegoro): **0 overlapping vehicle pairs** across 18 samples each, 92–100% still moving (no gridlock).
+- Gapura sign direction. The "KOTA KEDIRI MAPAN" sign on the Jembatan Brawijaya gateways now spans across the deck and reads facing the oncoming traffic (it had been rotated to run lengthwise along the bridge).
+
+## [1.8.5] - 2026-12-24
+
+### Added
+- Jembatan Brawijaya landmark. The iconic divided Brantas bridge on Jl. Brawijaya: a planted central **median** (raised green kerb, lamp posts, shrubs) between the two carriageways — the centre is no longer open road — green outer bike/pedestrian lanes, the golden **"KOTA KEDIRI MAPAN" gateways** at both ends, and **traffic lights at each junction**. NPC walkers on the deck are pushed off the median onto the outer lanes (verified: 161 deck samples all at ±7–8 m off-centre, none in the median).
+- One-way streets. Real one-way directions are fetched from OpenStreetMap (`tools/build_oneway.py` → `assets/oneway.json`, 503 directed centrelines in the game frame) and matched to the road graph at load: an edge lying along a one-way centreline, within 5 m and aligned, is driven one way only (NPC cars and riders, not pedestrians) and loses its centre dash. 733 edges flag across the metro (Diponegoro, Brawijaya, and the rest of the streamed city); the hand-made core is matched where geometry agrees. Verified: 0 wrong-direction out of 266 observations on one-way edges, traffic still flowing (24/24 moving).
+
+### Fixed
+- Pedestrians no longer spill onto the carriageway on cluttered streets. When no clear pavement spot is found, the walker now steps to the first point simply off the asphalt (even if the pavement is crowded with stalls or props) before ever falling back inward. On-carriageway walkers in the core dropped from ~7–10% to 0% (spawn, Jl. Dhoho, Jl. Ronggowarsito).
+- Pedestrians no longer walk down the middle of a bridge. Over water there is no pavement to step onto, so the earlier outward/inward sidewalk search fell back to the deck centre. A bridge now registers its deck (hash of `r.b` road segments with half-width) and walkers hug a lane just inside the railing on their side instead. Verified on Jembatan Lama Kediri: off-centre ratio 0.66–0.79 of the half-deck, none left near the middle.
+- Dense one-way lanes no longer gridlock. The cross-traffic yield (1.8.4) was over-triggering on packed single-file traffic — it now fires only for genuinely crossing paths (heading not aligned) that are ahead, so same-lane followers and oncoming traffic are left to the normal rear-end braking.
+
+## [1.8.4] - 2026-12-24
+
+### Added
+- Mako Polres Kediri Kota on Jl. Brawijaya — a hand-built landmark compound (the OSM data there was only plain kampung ruko): gate with a "MAKO POLRES KEDIRI KOTA" beam facing the road, parade ground with lane lines, HQ block ("POLRES KEDIRI KOTA", navy + white), two Merah Putih flagpoles, perimeter fence, guard post, and a floating name label. Generic footprints under the compound are cleared (core via `b.cut`, streamed via a new `cleared` rect list passed to `createKota`).
+
+### Fixed
+- Shop name board no longer flickers (z-fighting): the interior sign plate sits clear in front of its dark frame, and city name boards get polygon offset + more wall clearance (0.14 → 0.22 m) with mipmaps off to stop the moiré shimmer.
+- Vehicles no longer interlock (clip through each other) at junctions. Cross-traffic braking now predicts each pair's position ~0.6 s ahead and the lower-priority vehicle yields; priority is a fixed total order per vehicle, so conflicts always resolve without a deadlock. Measured: 0 overlapping vehicle pairs at a busy junction (24 active), 22/24 still moving. The forward-corridor rear-end braking is kept.
+- Pedestrians no longer walk in the middle of the carriageway. They now step OUTWARD off the asphalt (using the road mask) when their graph edge runs beside a wider road, instead of only ever stepping in toward the centre. Deep-on-road NPCs dropped from ~30% to ~3% (remaining cases are at intersections).
+
+### Notes
+- On top of `bdf1960` (vehicle braking, cat collision, NPC sidewalk, institutional fences).
+- Cars verified to keep their left lane correctly (1.88 m off centre on a 7.5 m road; graph and rendered centrelines coincide). The "car on the centre line" look comes from bends (straight graph edge vs curved dash) or roads that are one-way in reality — the latter needs direction data (not in Overture; available from OSM).
+- Institutional fences already respect the road mask (never drawn on the carriageway).
+
 ## [1.8.2] - 2026-12-23
 
 ### Added
