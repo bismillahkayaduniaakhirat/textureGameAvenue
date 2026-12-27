@@ -1,14 +1,13 @@
 /* =========================================================
    "Pasang toko": for owners whose shop is missing, misplaced or closed on the map. The owner stands in front of the real
    building (or lets the phone's GPS jump there), fills in a name, sees the board on that building at once, and sends the
-   request to the game's admin through WhatsApp. Nothing is stored on a server: the preview lives in this browser only.
-   The message ends with a line for tools/tempat_koreksi.json, so the admin can add the shop for everyone.
+   request to the game's admin (dolan_aju_kirim in supabase/mall.sql). Until it is approved the preview lives in this
+   browser only. Corrections (wrong place, closed) reach the admin as a report for tools/tempat_koreksi.json.
    ========================================================= */
-export const ADMIN_WA = ''; // WhatsApp number of the game's admin, e.g. '6281234567890'. Empty = WhatsApp asks which contact
 
 export function createPasang(d) {
-  const { $, P, save, persist, toast, CAT, tempat } = d, KIND = { baru: 'Toko belum ada di peta', klaim: 'Ini toko saya, mau bisa dimasuki', pindah: 'Letaknya salah', tutup: 'Sudah tutup / tidak ada' };
-  let spot = null, about = null; save.usul ??= [];
+  const { $, P, save, persist, toast, CAT, tempat, AKUN, NET } = d, KIND = { baru: 'Toko belum ada di peta', klaim: 'Ini toko saya, mau bisa dimasuki', pindah: 'Letaknya salah', tutup: 'Sudah tutup / tidak ada' };
+  let spot = null, about = null, sending = false; save.usul ??= [];
   const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
   $('psKat').innerHTML = Object.entries(CAT).map(([k, v]) => `<option value="${k}">${v[3]} ${v[0]}</option>`).join('');
   $('psJenis').innerHTML = Object.entries(KIND).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
@@ -28,16 +27,25 @@ export function createPasang(d) {
   }
   const ll = (x, z) => d.gameToLatLon(x, z).map((v) => +v.toFixed(6));
   const place = () => { const x = spot ? spot.sign[0] : P.pos.x, z = spot ? spot.sign[1] : P.pos.z; return { x, z, ll: ll(x, z), street: d.roadNameAt(x, z) }; };
-  function text() {
-    const L = place(), k = $('psJenis').value, n = $('psNama').value.trim(), kat = $('psKat').value, wa = $('psWa').value.trim(), nt = $('psNote').value.trim();
-    const data = k === 'tutup' ? { nama: n, hapus: true } : { nama: n, lat: L.ll[0], lon: L.ll[1], kategori: kat };
-    return ['Halo admin Dolan Kediri, saya mau daftar toko di peta.', '', `Keperluan: ${KIND[k]}`, `Nama toko: ${n}`, `Jenis: ${CAT[kat][0]}`, `Lokasi: ${L.street}`, `Cek titiknya: https://www.google.com/maps/search/?api=1&query=${L.ll.join(',')}`, ...(wa ? [`WA toko: ${wa}`] : []), ...(nt ? [`Catatan: ${nt}`] : []), '', `Data: ${JSON.stringify(data)}`].join('\n');
+  async function send() {
+    const L = place(), k = $('psJenis').value, n = $('psNama').value.trim(), kat = $('psKat').value, wa = $('psWa').value.trim(), nt = $('psNote').value.trim(), shop = k === 'baru' || k === 'klaim';
+    if (sending) return;
+    if (shop && wa.replace(/\D/g, '').length < 9) { toast('Isi nomor WhatsApp toko, supaya pembeli bisa menghubungi.', 3500); $('psWa').focus(); return; }
+    if (!NET) { toast('Butuh koneksi internet.', 3000); return; }
+    if (!AKUN.me) { toast('Masuk atau daftar akun dulu, ya. Gratis.', 3000); AKUN.buka('daftar', send); return; }
+    sending = true; refresh();
+    try {
+      await NET.ajuKirim({ jenis: shop ? 'jalan' : 'lapor', nama: n, kategori: CAT[kat][0], wa, alamat: L.street, lat: L.ll[0], lon: L.ll[1], catatan: [KIND[k], nt].filter(Boolean).join('. ') });
+      if (spot && k !== 'tutup' && !(about && k === 'klaim')) preview();
+      show('pasang', false); toast('Pengajuan terkirim. Lihat kabarnya di Dompet, Tokoku.', 5000); d.onKirim?.();
+    } catch (e) { toast(NET.errText(e), 4000); }
+    sending = false; refresh();
   }
   function refresh() {
     const L = place(), n = $('psNama').value.trim(), ok = n.length > 2 && (spot || $('psJenis').value === 'tutup');
     $('psLok').textContent = spot ? `Bangunan di depanmu, ${L.street} (${Math.round(spot.D)} m)` : 'Belum ada bangunan di dekatmu. Jalan dulu ke depan tokonya, lalu buka lagi.';
-    $('psGo').classList.toggle('off', !ok); $('psGo').setAttribute('aria-disabled', String(!ok)); $('psGo').href = ok ? `https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(text())}` : '#';
-    $('psLihat').disabled = !(n.length > 2 && spot); show('psNoWa', !ADMIN_WA);
+    $('psKirim').disabled = !ok || sending;
+    $('psLihat').disabled = !(n.length > 2 && spot);
   }
   const add = (u) => tempat.add({ name: u.n, cat: u.k, detail: 'usulan', x: u.s[0], z: u.s[1], street: u.st, src: 'Usulanmu', sign: u.s, sure: 0, mine: true });
   function preview() {
@@ -51,12 +59,12 @@ export function createPasang(d) {
       d.releaseInput(); about = p; spot = wall(P.pos.x, P.pos.z); $('psJenis').value = jenis; if (p) { $('psNama').value = p.name; $('psKat').value = p.cat; } else if (!$('psNama').value) $('psKat').value = 'belanja';
       if (p?.sign) { const w = wall(p.x, p.z); if (w) spot = w; } refresh(); show('pasang');
     },
-    restore() { for (const u of save.usul) add(u); }, wall, text, get spot() { return spot; }
+    restore() { for (const u of save.usul) add(u); }, wall, get spot() { return spot; }
   };
   for (const id of ['psJenis', 'psNama', 'psKat', 'psWa', 'psNote']) $(id).addEventListener('input', refresh);
   $('psJenis').addEventListener('change', () => { if ($('psJenis').value === 'pindah') { spot = wall(P.pos.x, P.pos.z); refresh(); } });
   $('psLihat').onclick = () => { preview(); show('pasang', false); toast('Papannya sudah terpasang di bangunan ini. Baru kelihatan di HP/laptop kamu sampai admin menyetujui.', 5200); };
-  $('psGo').addEventListener('click', (e) => { if ($('psGo').classList.contains('off')) { e.preventDefault(); toast('Isi nama tokonya dulu.', 2500); return; } if (spot && $('psJenis').value !== 'tutup' && !(about && $('psJenis').value === 'klaim')) preview(); });
+  $('psKirim').onclick = send;
   $('psGps').onclick = () => {
     if (!navigator.geolocation) { toast('HP ini tidak bisa memberi lokasi.', 3000); return; }
     $('psGps').disabled = true; $('psGps').textContent = 'Mencari lokasi…'; const done = () => { $('psGps').disabled = false; $('psGps').textContent = 'Pakai lokasi HP saya (GPS)'; };

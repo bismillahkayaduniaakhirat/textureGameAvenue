@@ -37,7 +37,7 @@ export function createKota(d) {
       const p = rd.p; let run = null, rk = null;
       for (let i = 0; i + 3 < p.length; i += 2) {
         const s = [p[i], p[i + 1], p[i + 2], p[i + 3]];
-        for (const [a, b] of tilesOf(s, rd.w / 2 + 1)) listAt(a, b).roads.push([s, rd]);            // collision + map
+        for (const [a, b] of tilesOf(s, rd.w / 2 + 3)) listAt(a, b).roads.push([s, rd]);            // collision + map
         const [ti, tj] = tileOf((s[0] + s[2]) / 2, (s[1] + s[3]) / 2), k = tkey(ti, tj);              // drawn once, by its middle
         if (k !== rk) { run = { rd, p: [s[0], s[1]] }; rk = k; listAt(ti, tj).runs.push(run); }
         run.p.push(s[2], s[3]);
@@ -45,7 +45,8 @@ export function createKota(d) {
     }
     for (const w of B.water) { const o = m(w.o), h = w.h.map(m), it = { o, h }; K.water.push(it); for (const [a, b] of tilesOf(o)) listAt(a, b).water.push(it); }
     for (const [k, q] of B.green) { const p = m(q); for (const [a, b] of tilesOf(p)) listAt(a, b).green.push({ k, p }); }
-    for (const q of B.rails) { const p = m(q); for (let i = 0; i + 3 < p.length; i += 2) { const s = p.slice(i, i + 4), [a, b] = tileOf((s[0] + s[2]) / 2, (s[1] + s[3]) / 2); listAt(a, b).rails.push(s); } }
+    const rel = B.rails.map(m); d.addRails(rel); // drawn by kereta.js; the tiles only need them for the map picture
+    for (const p of rel) { for (let i = 0; i + 3 < p.length; i += 2) { const s = p.slice(i, i + 4), [a, b] = tileOf((s[0] + s[2]) / 2, (s[1] + s[3]) / 2); listAt(a, b).rails.push(s); } }
     for (const s of d.landmark?.solid || []) for (const [a, b] of tilesOf(s.p)) listAt(a, b).solid.push(s); // hand-built landmarks (landmark.js)
     for (const k of B.packs) packs.set(k.join(), { k, st: 0 });
     addRoads(roads, B.names); addGraph(m(B.graph.v), B.graph.e);
@@ -79,7 +80,9 @@ export function createKota(d) {
         const n = v.getUint8(o), h = v.getUint8(o + 1) / 4, k = v.getUint8(o + 2); o += 3; const p = new Array(n * 2); let cx = 0, cz = 0;
         for (let i = 0; i < n; i++, o += 4) { cx += p[i * 2] = v.getInt16(o, true) / 10 + ox; cz += p[i * 2 + 1] = v.getInt16(o + 2, true) / 10 + oz; }
         if (inCleared(p) || d.landmark?.potong(p)) { all.push(null); continue; } // (null keeps the numbering that gedung.json refers to) footprint inside a hand-built landmark compound (e.g. Mako Polres): leave it out
-        const b = { p, h, k, cx: cx / n, cz: cz / n }, [i, j] = tileOf(b.cx, b.cz); b.t = tkey(i, j); all.push(b);
+        const ruas = new Set(); for (const [a, c] of tilesOf(p)) for (const q of lists.get(tkey(a, c))?.roads || []) ruas.add(q);
+        const q = d.pangkas(p, function* () { for (const [s, rd] of ruas) { const H = d.koridor(rd.c, rd.w); if (H) yield [...s, H]; } }()); if (!q) { all.push(null); continue; } // cut back to the building line (jalan.js)
+        const b = { p: q, h, k, cx: cx / n, cz: cz / n }, [i, j] = tileOf(b.cx, b.cz); b.t = tkey(i, j); all.push(b);
         for (const [a, c] of tilesOf(p)) listAt(a, c).bld.push(b);
       }
       d.gedung?.tag(pk.k.join(), all);
@@ -93,25 +96,24 @@ export function createKota(d) {
     const L = lists.get(tkey(i, j)), t = { i, j, grp: new THREE.Group(), occ: null, hgt: null, img: null }, key = tkey(i, j);
     K.tiles.set(key, t); if (!L) return t;
     const add = (buf, mat) => { if (!buf.n) return; const me = new THREE.Mesh(buf.geo(), mat); t.grp.add(me); };
-    const bf = {}; for (const k of ['side', 'major', 'minor', 'serv', 'dash', 'ballast', 'rail', 'wall', 'roof', 'flat', 'bridge', 'gwall', 'gpart']) bf[k] = new GeoBuf();
+    const bf = {}; for (const k of ['side', 'major', 'minor', 'serv', 'dash', 'wall', 'roof', 'flat', 'bridge', 'gwall', 'gpart']) bf[k] = new GeoBuf();
     for (const { rd, p } of L.runs) {
-      if (rd.c <= 3) { addStrip(bf.side, p, rd.w + 3.2, 0.03); addStrip(bf.major, p, rd.w, 0.06 + (3 - rd.c) * 0.004); }
+      if (d.pavR(rd)) addStrip(bf.side, p, rd.w + 2 * d.pavR(rd), rd.c <= 3 ? 0.032 : 0.026);
+      if (rd.c <= 3) { addStrip(bf.major, p, rd.w, 0.06 + (3 - rd.c) * 0.004); }
       else if (rd.c <= 6) addStrip(bf.minor, p, rd.w, 0.05); else addStrip(bf.serv, p, rd.w, 0.04);
       if (rd.c <= 2) for (let q = 0; q + 3 < p.length; q += 2) { const dx = p[q + 2] - p[q], dz = p[q + 3] - p[q + 1], D = Math.hypot(dx, dz); if (oneway(p[q] + dx / 2, p[q + 1] + dz / 2, dx, dz)) continue; for (let s = 0; s < D; s += 6) { const e = Math.min(D, s + 3); addStrip(bf.dash, [p[q] + dx * s / D, p[q + 1] + dz * s / D, p[q] + dx * e / D, p[q + 1] + dz * e / D], 0.22, 0.075, 1, false); } }
       if (rd.b && rd.c <= 6) for (const sg of [-1, 1]) { const q = offsetLine(p, sg * (rd.w / 2 + 0.15)), B = bf.bridge; for (let s = 0; s < q.length - 2; s += 2) { if (d.noRail?.((q[s] + q[s + 2]) / 2, (q[s + 1] + q[s + 3]) / 2)) continue; const a0 = B.v(q[s], 0, q[s + 1]), b0 = B.v(q[s + 2], 0, q[s + 3]), a1 = B.v(q[s], 1.1, q[s + 1]), b1 = B.v(q[s + 2], 1.1, q[s + 3]); B.idx.push(a0, b1, b0, a0, a1, b1); } }
     }
-    for (const s of L.rails) { addStrip(bf.ballast, s, 3.2, 0.035, 0.3); for (const o of [-0.72, 0.72]) addStrip(bf.rail, offsetLine(s, o), 0.12, 0.11, 1, false); }
     for (const b of L.bld) {
-      if (b.t !== key) continue; if (b.gd) { d.gedung.draw(bf, b, (x, z, m) => !onRoadIn(L, x, z, m), d.isShop(b)); continue; } const p = b.p, n = p.length / 2, r = Math.abs(Math.sin(b.cx * 12.9898 + b.cz * 78.233) * 43758.5453) % 1, wc = WALLC[Math.floor(r * WALLC.length)]; let acc = 0;
+      if (b.t !== key) continue; if (b.gd) { d.gedung.draw(bf, b, (x, z) => !onRoadIn(L, x, z, 0.2, true), d.isShop(b)); continue; } const p = b.p, n = p.length / 2, r = Math.abs(Math.sin(b.cx * 12.9898 + b.cz * 78.233) * 43758.5453) % 1, wc = WALLC[Math.floor(r * WALLC.length)]; let acc = 0;
       for (let q = 0; q < n; q++) {
         const e = (q + 1) % n, ax = p[q * 2], az = p[q * 2 + 1], bx = p[e * 2], bz = p[e * 2 + 1], D = Math.hypot(bx - ax, bz - az), u0 = acc / 8, u1 = (acc += D) / 8, W = bf.wall;
         const a0 = W.v(ax, 0, az, u0, 0, wc), b0 = W.v(bx, 0, bz, u1, 0, wc), a1 = W.v(ax, b.h, az, u0, b.h / 7, wc), b1 = W.v(bx, b.h, bz, u1, b.h / 7, wc); W.idx.push(a0, b1, b0, a0, a1, b1);
       }
       d.addRoof(bf.roof, bf.flat, b, b.k === 0, b.k === 0 ? TILEC[Math.floor(r * 97) % TILEC.length] : FLATC[Math.floor(r * 53) % FLATC.length]);
     }
-    add(bf.side, mats.side); add(bf.major, mats.major); add(bf.minor, mats.minor); add(bf.serv, mats.serv); add(bf.dash, mats.dash); add(bf.ballast, mats.ballast); add(bf.rail, mats.rail); add(bf.wall, mats.wall); add(bf.roof, mats.roof); add(bf.flat, mats.flat); add(bf.bridge, mats.bridge); if (d.gedung) { add(bf.gwall, d.gedung.wallMat); add(bf.gpart, d.gedung.partMat); }
-    // water + fields are drawn whole by the first tile that needs them (shared, reference counted)
-    for (const w of L.water) hold(w, t, () => { const me = new THREE.Mesh(shapeGeo(w.o, w.h, 0.08), mats.water); me.position.y = 0.02; return me; });
+    add(bf.side, mats.side); add(bf.major, mats.major); add(bf.minor, mats.minor); add(bf.serv, mats.serv); add(bf.dash, mats.dash); add(bf.wall, mats.wall); add(bf.roof, mats.roof); add(bf.flat, mats.flat); add(bf.bridge, mats.bridge); if (d.gedung) { add(bf.gwall, d.gedung.wallMat); add(bf.gpart, d.gedung.partMat); }
+    // fields are drawn whole (the water: sungai.js) by the first tile that needs them (shared, reference counted)
     for (const f of L.green) hold(f, t, () => { const me = new THREE.Mesh(shapeGeo(f.p, [], 0.2), f.k === 2 ? mats.field : f.k ? mats.pitch : mats.grass); me.position.y = 0.012; return me; });
     // grid
     const img = (paint) => { const c = document.createElement('canvas'); c.width = c.height = TILE; const g = c.getContext('2d', { willReadFrequently: !paint }); g.setTransform(new DOMMatrix([1, 0, 0, 1, -i * TILE, -j * TILE]).multiply(d.IMG_FROM_GAME)); g.lineCap = g.lineJoin = 'round'; return [c, g]; };
@@ -130,10 +132,10 @@ export function createKota(d) {
       const dx = p[q + 2] - p[q], dz = p[q + 3] - p[q + 1], D = Math.hypot(dx, dz); if (D < 6) continue;
       for (let s = 5; s < D && spots.length < 120; s += 19) {
         const r = Math.abs(Math.sin((p[q] + s) * 3.17 + p[q + 1] * 7.7) * 9973) % 1; if (r > (rd.c <= 3 ? 0.55 : 0.28)) continue;
-        const sg = r * 100 % 1 < 0.5 ? 1 : -1, off = rd.w / 2 + 1.7, x = p[q] + dx * s / D - dz / D * off * sg, z = p[q + 1] + dz * s / D + dx / D * off * sg, [ox, oz] = toOsm(x, z), u = Math.floor(ox - CX0 - i * TILE), v = Math.floor(oz - CZ0 - j * TILE);
+        const sg = r * 100 % 1 < 0.5 ? 1 : -1, off = rd.w / 2 + d.PAV(rd.c) + 1.2, x = p[q] + dx * s / D - dz / D * off * sg, z = p[q + 1] + dz * s / D + dx / D * off * sg, [ox, oz] = toOsm(x, z), u = Math.floor(ox - CX0 - i * TILE), v = Math.floor(oz - CZ0 - j * TILE);
         if (u < 2 || v < 2 || u > TILE - 3 || v > TILE - 3 || inCore(ox, oz) || d.landmark?.di(x, z, 2)) continue;
         let ok = true; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (t.occ[(v + b) * TILE + u + a]) ok = false;
-        if (ok && !onRoadIn(L, x, z)) { spots.push([x, z, 0.8 + r * 0.5]); t.occ[v * TILE + u] = 1; }
+        if (ok && !onRoadIn(L, x, z, 0.8, true) && !d.diRel(x, z, 4)) { spots.push([x, z, 0.8 + r * 0.5]); t.occ[v * TILE + u] = 1; }
       }
     }
     if (spots.length) {
@@ -152,7 +154,7 @@ export function createKota(d) {
     }
     scene.add(t.grp); return t;
   }
-  function onRoadIn(L, x, z, m = 1) { for (const [s, rd] of L.roads) { const dx = s[2] - s[0], dz = s[3] - s[1], q = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - s[0] - dx * q, z - s[1] - dz * q) < rd.w / 2 + m) return true; } return false; }
+  function onRoadIn(L, x, z, m = 1, trotoar = false) { for (const [s, rd] of L.roads) { const dx = s[2] - s[0], dz = s[3] - s[1], q = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - s[0] - dx * q, z - s[1] - dz * q) < rd.w / 2 + m + (trotoar ? d.pavR(rd) : 0)) return true; } return false; }
   function hold(o, t, make) { if (!o.ref) { o.ref = 0; o.mesh = make(); scene.add(o.mesh); } o.ref++; (t.held ??= []).push(o); }
   function drop(k, t) {
     scene.remove(t.grp); t.grp.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) o.geometry.dispose(); });

@@ -16,7 +16,7 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
     + 'iframe{position:fixed;left:0;top:0;border:0;width:100vw;height:100vh;width:100dvw;height:100dvh}'
     + '@media (orientation:portrait) and (max-width:600px){iframe{width:100vh;height:100vw;width:100dvh;height:100dvw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}}'
     + '</style></head><body></body>';
-  var f = document.createElement('iframe'); f.title = 'Dolan Kediri'; f.allow = 'autoplay; fullscreen; geolocation; clipboard-write'; f.src = u.href; document.body.appendChild(f);
+  var f = document.createElement('iframe'); f.title = 'Dolan Kediri'; f.allow = 'autoplay; fullscreen; geolocation; clipboard-write; web-share'; f.src = u.href; document.body.appendChild(f);
 }
 </script>
 <title>Dolan Kediri: keliling kota, mampir tokonya</title>
@@ -24,7 +24,7 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1.10.0">
+<link rel="stylesheet" href="style.css?v=1.11.0">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
@@ -59,6 +59,14 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
   <button id="btnCari" class="topBtn">🔍 Cari barang atau tempat</button>
   <div id="navBar" class="hidden"><span id="navTxt"></span><button id="navStop" title="Berhenti">✕</button></div>
   <div id="misiHud" class="hidden"><div><b id="msJudul"></b><span id="msTeks"></span></div><b id="msWaktu"></b><button id="msBatal" title="Batalkan misi">✕</button></div>
+  <div id="pentol" class="hidden" role="group" aria-label="Jualan pentol">
+    <div class="ptAtas"><b id="ptNama"></b><span id="ptStok"></span><button id="ptTutup" title="Berhenti jualan">✕</button></div>
+    <p id="ptKata"></p>
+    <div class="ptBar"><i id="ptSabar"></i></div>
+    <div class="ptDua"><div><small>Pesanan</small><div id="ptPesan" role="img"></div></div><div><small>Bungkusan</small><div id="ptPlastik" role="img"></div></div></div>
+    <div id="ptBahan"></div>
+    <div class="ptKaki"><button id="ptUlang" class="ghost">Ulang</button><button id="ptKasih">Kasih</button></div>
+  </div>
   <button id="btnAksi" class="hidden"><span></span><small>[E]</small></button>
   <div id="heliInfo" class="hidden"></div>
   <div id="mpInfo"></div>
@@ -97,9 +105,53 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
   <input id="psWa" type="tel" maxlength="20" placeholder="Nomor WhatsApp toko" autocomplete="tel" aria-label="Nomor WhatsApp toko">
   <input id="psNote" maxlength="160" placeholder="Catatan (alamat, patokan)" autocomplete="off" aria-label="Catatan">
   <button id="psLihat" class="ghost full">Lihat papannya di bangunan ini</button>
-  <a id="psGo" class="btnLink wa" target="_blank" rel="noopener">Kirim pendaftaran lewat WhatsApp</a>
-  <p id="psNoWa" class="muted hidden">Nomor admin belum diisi, jadi WhatsApp akan memintamu memilih kontak sendiri.</p>
+  <p class="muted">Admin memeriksa dulu. Kalau disetujui, nama toko dan nomor WhatsApp ini terlihat oleh semua pemain.</p>
+  <button id="psKirim" class="full">Kirim pengajuan</button>
   <button class="ghost full" data-tkclose="pasang">Batal</button>
+</div></div>
+
+<!-- Di dalam mall (mall.js) -->
+<div id="mallHud" class="hidden">
+  <div class="tkTop"><b id="mlJudul"></b></div>
+  <button id="mlKeluar">Keluar mall</button>
+  <button id="mlDekat" class="hidden"><span></span><small>[E]</small></button>
+  <div class="tkBar"><button id="mlCari">Daftar toko</button><button id="mlToko">Tokoku</button></div>
+</div>
+<div id="mlLift" class="modal hidden"><div class="card">
+  <div class="tag">LIFT</div><h2>Mau ke lantai berapa?</h2>
+  <div id="mlLiftRows"></div>
+  <button class="ghost full" data-tkclose="mlLift">Tutup</button>
+</div></div>
+<div id="mlDaftar" class="modal hidden"><div class="card wide">
+  <div class="tag">MALL ALUN-ALUN KEDIRI</div><h2>Mau ke toko mana?</h2>
+  <div id="mdRows"></div>
+  <button class="ghost full" data-tkclose="mlDaftar">Tutup</button>
+</div></div>
+
+<!-- Pengajuan unit mall, toko milik pemain, panel admin (lapak.js) -->
+<div id="aju" class="modal hidden"><div class="card">
+  <div class="tag">AJUKAN UNIT MALL</div><h2>Buka tokomu di mall</h2>
+  <label class="isian"><span>Lantai (sesuai jenis barang)</span><select id="ajLantai"></select></label>
+  <label class="isian"><span>Unit kosong</span><select id="ajUnit"></select></label>
+  <label class="isian"><span>Nama toko</span><input id="ajNama" maxlength="60" autocomplete="organization"></label>
+  <label class="isian"><span>Jualan apa?</span><textarea id="ajDes" rows="2" maxlength="400" placeholder="Contoh: hijab dan gamis, kirim dari Mojoroto"></textarea></label>
+  <label class="isian"><span>Nomor WhatsApp untuk pesanan</span><input id="ajWa" type="tel" maxlength="20" autocomplete="tel" placeholder="081234567890"></label>
+  <label class="isian"><span>Instagram (boleh kosong)</span><input id="ajIg" maxlength="60" autocomplete="off" placeholder="@namatoko"></label>
+  <label class="isian"><span>Jam balas pesan (boleh kosong)</span><input id="ajJam" maxlength="60" autocomplete="off" placeholder="08.00-21.00"></label>
+  <p class="muted">Admin memeriksa dulu. Kalau disetujui, nama toko dan nomor WhatsApp ini terlihat oleh semua pemain.</p>
+  <button id="ajKirim" class="full">Kirim pengajuan</button>
+  <button class="ghost full" data-tkclose="aju">Batal</button>
+</div></div>
+<div id="lapak" class="modal hidden"><div class="card wide">
+  <div class="tag">BELANJA</div><h2 id="lpJudul">Tokoku</h2>
+  <div id="lpIsi"></div>
+  <button class="ghost full" data-tkclose="lapak">Tutup</button>
+</div></div>
+<div id="admin" class="modal hidden"><div class="card wide">
+  <div class="tag">ADMIN</div><h2>Pengajuan dan toko</h2>
+  <div id="adTabs" class="tabs"><button data-t="antre">Menunggu</button><button data-t="toko">Semua toko</button><button data-t="riwayat">Riwayat</button><button data-t="belanja">Koin belanja</button></div>
+  <div id="adIsi"></div>
+  <button class="ghost full" data-tkclose="admin">Tutup</button>
 </div></div>
 
 <!-- Inside a shop -->
@@ -126,8 +178,10 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
     <input id="tcNama" maxlength="40" placeholder="Nama kamu" autocomplete="name" aria-label="Nama kamu">
     <select id="tcKirim" aria-label="Ambil atau kirim"><option>Ambil di toko</option><option>Minta dikirim</option></select>
     <input id="tcNote" maxlength="200" placeholder="Catatan (tipe HP, alamat kirim, dll.)" autocomplete="off" aria-label="Catatan">
+ <p id="tcKoin" class="muted hidden"></p>
     <a id="tcGo" class="btnLink wa" target="_blank" rel="noopener">Pesan lewat WhatsApp</a>
     <p id="tcNoWa" class="muted hidden">Nomor WhatsApp toko belum diisi, jadi WhatsApp akan memintamu memilih kontak sendiri.</p>
+    <p id="tcKode" class="hidden"></p>
     <p id="tcSent" class="hidden">Sudah terkirim di WhatsApp? <button id="tcClear" class="sm">Kosongkan keranjang</button></p>
   </div>
   <button class="ghost full" data-tkclose="tkCart">Lanjut lihat-lihat</button>
@@ -167,8 +221,12 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
   <div class="tag">MISI</div><h2>Siapa yang butuh bantuan?</h2>
   <p id="mlInfo" class="muted"></p>
   <div id="mlEvent"></div>
-  <button id="mlOjek" class="full"></button>
+  <div id="mlTab" class="chips"><button data-t="hari" class="hidden">Hari ini</button><button data-t="misi">Misi warga</button><button data-t="kerja">Kerja</button><button data-t="buku">Buku Dolan</button><button data-t="motor">Garasi</button></div>
+  <div id="mlHari" class="hidden"></div>
+  <div id="mlKerja" class="hidden"></div>
   <div id="mlRows"></div>
+  <div id="mlBuku" class="hidden"></div>
+  <div id="mlMotor" class="hidden"></div>
   <button id="mlTutup" class="ghost full">Tutup</button>
 </div></div>
 
@@ -176,16 +234,69 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
 <div id="dompet" class="modal hidden"><div class="card">
   <div class="tag">DOMPET</div>
   <p class="dpBesar"><span class="coinIcon">◉</span><span id="dpKoin">0</span></p>
+  <p id="dpGelar"></p>
   <p id="dpInfo"></p>
   <button id="dpMart" class="full">Tunjukkan jalan ke Dolan Mart</button>
+  <button id="dpPulang" class="full">Pulang ke Griya Panji Asri</button>
+  <button id="dpRupa" class="ghost full">Ganti penampilan</button>
+  <button id="dpAjak" class="ghost full hidden">Ajak teman, dapat koin</button>
+  <button id="dpPesan" class="ghost full hidden">Pesananku</button>
+  <button id="dpToko" class="ghost full">Tokoku dan pengajuan</button>
+  <button id="dpAdmin" class="ghost full hidden">Panel admin</button>
   <button id="dpPapan" class="ghost full">Papan juara</button>
   <button id="dpMasuk" class="ghost full"></button>
   <button id="dpTutup" class="ghost full">Tutup</button>
 </div></div>
 <div id="papan" class="modal hidden"><div class="card">
   <div class="tag">PAPAN JUARA</div><h2>Paling rajin di Kediri</h2>
+  <div id="ppTab" class="hidden"><button data-k="minggu">Minggu ini</button><button data-k="semua">Sepanjang masa</button></div>
+  <p id="ppInfo" class="hidden"></p>
   <ol id="ppList" class="board"></ol>
   <button id="ppTutup" class="ghost full">Tutup</button>
+</div></div>
+
+<!-- Ajak teman (akun.js) -->
+<div id="ajak" class="modal hidden"><div class="card">
+  <div class="tag">AJAK TEMAN</div><h2>Teman main, kamu digaji koin</h2>
+  <p>Teman yang serius main memberimu 100 koin, dan dia dapat 50. Kalau dia betah, kamu dapat 100 lagi.</p>
+  <div id="ajIsi" class="hidden">
+    <div id="ajKode" aria-label="Kode ajakanmu"></div>
+    <a id="ajWa" class="btnLink" target="_blank" rel="noopener">KIRIM LEWAT WHATSAPP</a>
+    <div class="row"><button id="ajSalin" class="ghost">Salin link</button><button id="ajBagi" class="ghost">Bagikan</button></div>
+  </div>
+  <p id="ajMsg" class="muted" role="status" aria-live="polite"></p>
+  <div id="ajTeman"></div>
+  <p id="ajDari"></p>
+  <div id="ajForm" class="hidden"><label for="ajInput">Kamu diajak teman? Isi kodenya, paling lambat 24 jam sejak akunmu dibuat.</label><div class="row"><input id="ajInput" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Kode teman"><button id="ajPasang">Pasang</button></div></div>
+  <details><summary>Aturannya</summary><p>Tahap 1: temanmu menyelesaikan 5 misi berbeda di 2 hari berbeda, total 20 menit di dalam misi. Tahap 2: 15 misi di 5 hari berbeda. Tiap tahap dibayar paling banyak 3 teman per hari dan 20 per bulan. Sisanya antre, tidak hangus. Koin hanya berlaku di dalam game.</p></details>
+  <button id="ajTutup" class="ghost full">Tutup</button>
+</div></div>
+
+<!-- Rumah di Griya Panji Asri (rumah.js) -->
+<button id="rmDekat" class="hidden"><span></span><small>[E]</small></button>
+<div id="rumahHud" class="hidden">
+  <div id="rmLayar" class="hidden"></div>
+  <div class="tkTop"><b id="rmJudul"></b></div>
+  <button id="rmKeluar">Keluar</button>
+  <div id="rmBar" class="tkBar"><button id="rmTata">Tata rumah</button><button id="rmCat">Ganti cat</button></div>
+  <div id="rmPanel" class="hidden">
+    <div id="rmPilih"><b id="rmNama"></b><button id="rmPutar">Putar</button><button id="rmSimpanGudang">Ke gudang</button></div>
+    <div class="rmAtas"><span id="rmIsi"></span><button id="rmBatal">Batal</button><button id="rmSelesai">Simpan</button></div>
+    <div id="rmGudang"></div>
+  </div>
+</div>
+<div id="griya" class="modal hidden"><div class="card wide">
+  <div class="tag">GRIYA PANJI ASRI</div><h2>Pos satpam</h2>
+  <div id="gyIsi"></div>
+  <p class="muted">Perumahan ini karangan game. Tidak ada di Kediri yang asli.</p>
+  <button id="gyTutup" class="ghost full">Tutup</button>
+</div></div>
+<div id="pbToko" class="modal hidden"><div class="card wide">
+  <div class="tag">DOLAN PERABOT</div><h2>Isi rumahmu</h2>
+  <p id="pbKoin" class="muted"></p>
+  <div id="pbRows" class="tkGrid"></div>
+  <p class="muted">Semua barang di sini barang game. Bukan barang sungguhan, tidak dikirim ke rumah.</p>
+  <button id="pbTutup" class="ghost full">Tutup</button>
 </div></div>
 
 <!-- Dolan Mart (mart.js) -->
@@ -196,8 +307,18 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
     <div id="mtList"></div>
     <div id="mtTamu"><span>Boleh lihat dan coba. Buat beli, masuk dulu.</span><button id="mtMasuk">Bikin akun / masuk</button></div>
   </div>
-  <div class="mtStage"><canvas id="mtView"></canvas><div id="mtNow"></div></div>
+  <div class="mtStage"><canvas id="mtView"></canvas><div id="mtNow"></div><button id="mtRupa">Ganti penampilan</button></div>
   <button id="mtTutup">Keluar mart</button>
+</div>
+
+<!-- Penampilan pemain (rupa.js) -->
+<div id="rupa" class="hidden" role="dialog" aria-modal="true" aria-labelledby="rpJudul">
+  <div class="rpPanel">
+    <div class="rpHead"><div><h2 id="rpJudul"></h2><p id="rpInfo"></p></div><button id="rpTutup" type="button">Tutup</button></div>
+    <div id="rpAwal"><div id="rpKartu"></div><div class="rpAksi"><button id="rpLagi" type="button" class="ghost">Ubah lagi</button><button id="rpJalan" type="button">Langsung jalan</button></div></div>
+    <div id="rpUbah" class="hidden"><div id="rpTab" class="tabs"></div><div id="rpIsi"></div><div class="rpAksi"><button id="rpAcak" type="button" class="ghost">Acak</button><button id="rpBatal" type="button" class="ghost">Batal</button><button id="rpSimpan" type="button">Simpan</button></div></div>
+  </div>
+  <div class="rpStage"><canvas id="rpView"></canvas></div>
 </div>
 
 <!-- opening cutscene (logo, city, first shop) -->
@@ -259,6 +380,6 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
 </div>
 
 
-<script type="module" src="main.js?v=1.10.0"></script>
+<script type="module" src="main.js?v=1.11.0"></script>
 </body>
 </html>

@@ -4,20 +4,25 @@
    assets/misi.json hanya cadangan saat database tidak terjangkau. File ini mesinnya: tiap
    langkah cerita dijalankan LANGKAH, dan `konteks` menunggu pemain sampai, menangkap, melompat.
    ========================================================= */
-import { GUA } from './wahana.js?v=1.10.0';
-import { barang } from './busana.js?v=1.10.0';
+import { GUA } from './wahana.js?v=1.11.0';
+import { MUKA } from './sungai.js?v=1.11.0';
+import { barang } from './busana.js?v=1.11.0';
+import { MIRING } from './gerak.js?v=1.11.0';
+import { KERJA, BATAS, pangkat, labelPangkat, bintang, BUKU, GELAR_TAMAT, LANGGANAN } from './kerja.js?v=1.11.0';
+import { createPentol, MP, MANGKAL } from './pentol.js?v=1.11.0';
 
 const { PI, sin, cos, abs, min, max, hypot, random } = Math;
 const pick = (a) => a[(random() * a.length) | 0], acak = (a, b) => a + random() * (b - a);
 const kocok = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
+import { buatKucing, CORAK } from './kucing.js?v=1.11.0';
 export function createMisi(d) {
   const { THREE, scene, P, $, AKUN, TOKO, NET, BUSANA, makePerson, animChar, randomPerson, emotePose, showEmote, makeMarker, player, say, ask, toast, big, sfx, fmt, esc, kerbFront, freeAt, onRoad, edgesNear, agentPos, advance, roadNameAt, merge, G, propMat, BANDARA, JENIS, save, releaseInput } = d;
   const M = { open: false, get aktif() { return A; }, get sumber() { return sumber; } };
   let A = null, bicaraDgn = null; // misi yang sedang berjalan, tokoh yang sedang diajak bicara
-  const padat = propMat(), mesh = (parts) => { const m = new THREE.Mesh(merge(parts), padat); m.castShadow = true; return m; };
+  const padat = propMat(), mesh = (parts) => { const m = new THREE.Mesh(merge(parts), padat); m.castShadow = true; return m; }; padat.userData.solid = true;
   const bike = () => (P.onBike ? d.bike() : null), laju = () => (P.onBike ? abs(d.bike().speed) : P.speed), jarak = (o) => hypot(o.x - P.pos.x, o.z - P.pos.z);
-  const lapang = (x, z, r = 0.45, R = 16) => { for (let k = 0; k <= R; k += 1) for (let i = 0; i < (k ? 8 : 1); i++) { const a = i * PI / 4 + k * 0.4, u = x + sin(a) * k, v = z + cos(a) * k; if (freeAt(u, v, r) && !onRoad(u, v)) return [u, v]; } return null; };
+  const lapang = (x, z, r = 0.45, R = 16, tolak = null) => { for (let k = 0; k <= R; k += 1) for (let i = 0; i < (k ? 8 : 1); i++) { const a = i * PI / 4 + k * 0.4, u = x + sin(a) * k, v = z + cos(a) * k; if (freeAt(u, v, r) && !onRoad(u, v, r + 0.15) && !d.diRel(u, v, r + 0.6) && !d.bridgeHalfWidth(u, v) && !tolak?.(u, v)) return [u, v]; } return null; };
 
   /* ---------- bentuk khusus ---------- */
   const KHUSUS = {
@@ -30,25 +35,23 @@ export function createMisi(d) {
       let f = 0; return { group: g, tinggi: 0.5, gerak(dt, v) { f += dt * (2 + v * 3); const a = min(0.6, v * 0.3); kaki.forEach((q, i) => { q.rotation.x = sin(f + (i % 3 ? PI : 0)) * a; }); b.rotation.x = sin(f * 0.6) * 0.03; } }; },
     galon() { const g = new THREE.Group(); g.add(mesh([[G.cyl(0.24, 0.24, 0.5, 20), '#7fc4e6', 0, 0.28, 0], [G.ring(0.24, 0.02), '#a9dcf2', 0, 0.18, 0, PI / 2], [G.ring(0.24, 0.02), '#a9dcf2', 0, 0.36, 0, PI / 2], [G.cyl(0.08, 0.23, 0.14, 20), '#7fc4e6', 0, 0.6, 0], [G.cyl(0.075, 0.075, 0.1, 14), '#2f6fae', 0, 0.71, 0],
       [G.ball(0.03), '#1a2a3a', 0.08, 0.34, 0.225], [G.ball(0.03), '#1a2a3a', -0.08, 0.34, 0.225], [G.ball(0.03), '#e98a9c', 0, 0.26, 0.24, 0, 0, 0, 1.6, 0.6, 0.5]])); let f = 0; return { group: g, tinggi: 0.62, gerak(dt, v) { f += dt * (3 + v); g.children[0].rotation.z = sin(f) * min(0.12, 0.03 + v * 0.01); } }; },
-    kucing(col = '#f08a2a') { const w = '#fff3dc', g = new THREE.Group(), kaki = [], b = mesh([[G.caps(0.13, 0.28), col, 0, 0.3, 0, PI / 2], [G.ball(0.15), col, 0, 0.47, 0.28], [G.ball(0.075), w, 0, 0.43, 0.38, 0, 0, 0, 1.2, 0.8, 0.8], [G.cyl(0.002, 0.055, 0.11, 6), col, 0.08, 0.61, 0.27], [G.cyl(0.002, 0.055, 0.11, 6), col, -0.08, 0.61, 0.27], [G.ball(0.026), '#1a1412', 0.06, 0.5, 0.415], [G.ball(0.026), '#1a1412', -0.06, 0.5, 0.415],
-      [G.ball(0.016), '#e98a9c', 0, 0.455, 0.45], [G.caps(0.03, 0.34), col, 0, 0.48, -0.32, -0.55], [G.box(0.27, 0.03, 0.05, 0.01), '#c8641a', 0, 0.42, 0.02], [G.box(0.27, 0.03, 0.05, 0.01), '#c8641a', 0, 0.42, -0.1], [G.box(0.27, 0.03, 0.05, 0.01), '#c8641a', 0, 0.42, 0.13]]); g.add(b);
-      for (const [x, z] of [[0.07, 0.15], [-0.07, 0.15], [0.07, -0.15], [-0.07, -0.15]]) { const q = new THREE.Group(); q.position.set(x, 0.24, z); q.add(mesh([[G.caps(0.035, 0.15), col, 0, -0.1, 0], [G.ball(0.04), w, 0, -0.2, 0.01]])); g.add(q); kaki.push(q); }
-      g.scale.setScalar(1.35); let f = 0; return { group: g, tinggi: 0.55, gerak(dt, v) { f += dt * (2 + v * 3.2); kaki.forEach((q, i) => { q.rotation.x = sin(f + (i % 3 ? PI : 0)) * min(0.8, v * 0.25); }); b.position.y = abs(sin(f)) * min(0.06, v * 0.012); } }; },
+    pesanan() { const m = '#1f8f86', t = '#ffd15c', g = new THREE.Group(); g.add(mesh([[G.box(0.4, 0.38, 0.38, 0.03), m, 0, 0.21, 0], [G.box(0.42, 0.05, 0.4, 0.02), '#166d66', 0, 0.42, 0], [G.box(0.41, 0.05, 0.39, 0.01), t, 0, 0.24, 0], [G.ring(0.07, 0.012), '#1d1f22', 0, 0.46, 0]])); return { group: g, tinggi: 0.4, gerak() {} }; }, // tas antar untuk pesanan kafe
+    kucing(col) { const k = buatKucing(col ? { ...CORAK.oranye, dasar: col, gelap: '#' + new THREE.Color(col).multiplyScalar(0.55).getHexString() } : CORAK.oranye, 1.45), g = k.group; return { group: g, tinggi: 0.55, gerak(dt, v) { k.gerak(dt, v, v > 0.1 ? 0 : 1, sin(performance.now() * 0.0007) * 0.5); } }; },
     ayam(col = '#c8502c') { const g = new THREE.Group(), b = mesh([[G.ball(0.17), col, 0, 0.32, 0, 0, 0, 0, 0.85, 0.9, 1.15], [G.caps(0.07, 0.14), '#f2b53c', 0, 0.52, 0.13, 0.25], [G.ball(0.085), '#f2b53c', 0, 0.65, 0.17], [G.cyl(0.0, 0.03, 0.09, 6), '#e0982a', 0, 0.645, 0.28, PI / 2], [G.box(0.025, 0.09, 0.13, 0.012), '#d6281e', 0, 0.74, 0.16], [G.ball(0.03), '#d6281e', 0, 0.58, 0.25],
       [G.ball(0.016), '#1a1412', 0.06, 0.67, 0.225], [G.ball(0.016), '#1a1412', -0.06, 0.67, 0.225], ...[-0.5, -0.1, 0.3].map((a, i) => [G.caps(0.035, 0.26), ['#1f5f4a', '#24406b', '#2a2027'][i], 0, 0.5 + a * 0.1, -0.24 - a * 0.05, -0.5 - a]), [G.ball(0.1), '#8f2f1c', 0.12, 0.34, -0.02, 0, 0, 0, 0.4, 0.8, 1.2], [G.ball(0.1), '#8f2f1c', -0.12, 0.34, -0.02, 0, 0, 0, 0.4, 0.8, 1.2], [G.cyl(0.014, 0.014, 0.2, 6), '#e0982a', 0.05, 0.1, 0], [G.cyl(0.014, 0.014, 0.2, 6), '#e0982a', -0.05, 0.1, 0]]); g.add(b);
       g.scale.setScalar(1.3); let f = random() * 6; return { group: g, tinggi: 0.6, gerak(dt, v) { f += dt * (2 + v * 4); b.position.y = abs(sin(f)) * min(0.12, v * 0.03); b.rotation.x = v < 0.2 ? max(0, sin(f * 0.7)) * 0.7 : 0.1; b.rotation.z = sin(f) * min(0.15, v * 0.05); } }; },
   };
   const TAMBAHAN = { // benda yang menempel di badan orang
-    astronot: (p) => { p.head.add(mesh([[G.ball(0.25), '#f7f7f5', 0, 0.11, -0.02], [G.ball(0.2), '#2f4f7a', 0, 0.11, 0.085, 0, 0, 0, 1, 0.8, 0.9], [G.box(0.1, 0.02, 0.02, 0.01), '#bfe0f5', -0.06, 0.17, 0.26, 0, 0, 0.3]])); p.torso.add(mesh([[G.box(0.4, 0.5, 0.2, 0.07), '#e6e6e6', 0, 0.3, -0.22], [G.box(0.2, 0.13, 0.05, 0.02), '#8f98a8', 0, 0.28, 0.15], [G.ball(0.02), '#e2392e', 0.05, 0.3, 0.18], [G.ball(0.02), '#3f9b52', -0.05, 0.3, 0.18]])); },
-    kardus: (p) => { const c = '#c79a5e', k = '#8a6430'; p.head.add(mesh([[G.box(0.46, 0.42, 0.42, 0.02), c, 0, 0.13, 0], [G.box(0.12, 0.12, 0.02, 0.01), '#fff8ea', 0.1, 0.16, 0.21], [G.box(0.12, 0.12, 0.02, 0.01), '#fff8ea', -0.1, 0.16, 0.21], [G.ball(0.03), '#1a1412', 0.1, 0.15, 0.225], [G.ball(0.03), '#1a1412', -0.08, 0.18, 0.225], [G.box(0.2, 0.04, 0.02, 0.01), k, 0, 0.0, 0.21], [G.cyl(0.01, 0.01, 0.2, 6), k, 0, 0.42, 0], [G.ball(0.04), '#e2583e', 0, 0.53, 0]]));
-      p.torso.add(mesh([[G.box(0.54, 0.56, 0.4, 0.02), c, 0, 0.27, 0], [G.box(0.3, 0.2, 0.02, 0.01), '#fff8ea', 0, 0.32, 0.2], [G.ball(0.03), '#e2583e', -0.08, 0.34, 0.21], [G.ball(0.03), '#f2b53c', 0, 0.34, 0.21], [G.ball(0.03), '#3f9b52', 0.08, 0.34, 0.21]])); },
-    badut: (p) => p.head.add(mesh([[G.ball(0.045), '#e2392e', 0, 0.09, 0.165], [G.ball(0.1), '#e2583e', 0.17, 0.16, -0.02], [G.ball(0.1), '#e2583e', -0.17, 0.16, -0.02], [G.cyl(0.01, 0.09, 0.2, 14), '#5b8fd0', 0, 0.36, 0], [G.ball(0.035), '#fff', 0, 0.47, 0]])),
-    karung: (p) => p.torso.add(mesh([[G.ball(0.22), '#b58548', 0, 0.26, -0.24, 0, 0, 0, 1, 1.1, 0.8], [G.cyl(0.09, 0.05, 0.1, 10), '#9a6c34', 0, 0.52, -0.22], [G.cyl(0.07, 0.07, 0.02, 14), '#f6c453', 0, 0.28, -0.42, PI / 2]])),
+    astronot: (p) => { (p.topi || p.head).add(mesh([[G.ball(0.25), '#f7f7f5', 0, 0.11, -0.02], [G.ball(0.2), '#2f4f7a', 0, 0.11, 0.085, 0, 0, 0, 1, 0.8, 0.9], [G.box(0.1, 0.02, 0.02, 0.01), '#bfe0f5', -0.06, 0.17, 0.26, 0, 0, 0.3]])); (p.dada || p.torso).add(mesh([[G.box(0.4, 0.5, 0.2, 0.07), '#e6e6e6', 0, 0.3, -0.22], [G.box(0.2, 0.13, 0.05, 0.02), '#8f98a8', 0, 0.28, 0.15], [G.ball(0.02), '#e2392e', 0.05, 0.3, 0.18], [G.ball(0.02), '#3f9b52', -0.05, 0.3, 0.18]])); },
+    kardus: (p) => { const c = '#c79a5e', k = '#8a6430'; (p.topi || p.head).add(mesh([[G.box(0.46, 0.42, 0.42, 0.02), c, 0, 0.13, 0], [G.box(0.12, 0.12, 0.02, 0.01), '#fff8ea', 0.1, 0.16, 0.21], [G.box(0.12, 0.12, 0.02, 0.01), '#fff8ea', -0.1, 0.16, 0.21], [G.ball(0.03), '#1a1412', 0.1, 0.15, 0.225], [G.ball(0.03), '#1a1412', -0.08, 0.18, 0.225], [G.box(0.2, 0.04, 0.02, 0.01), k, 0, 0.0, 0.21], [G.cyl(0.01, 0.01, 0.2, 6), k, 0, 0.42, 0], [G.ball(0.04), '#e2583e', 0, 0.53, 0]]));
+      (p.dada || p.torso).add(mesh([[G.box(0.54, 0.56, 0.4, 0.02), c, 0, 0.27, 0], [G.box(0.3, 0.2, 0.02, 0.01), '#fff8ea', 0, 0.32, 0.2], [G.ball(0.03), '#e2583e', -0.08, 0.34, 0.21], [G.ball(0.03), '#f2b53c', 0, 0.34, 0.21], [G.ball(0.03), '#3f9b52', 0.08, 0.34, 0.21]])); },
+    badut: (p) => (p.topi || p.head).add(mesh([[G.ball(0.045), '#e2392e', 0, 0.09, 0.165], [G.ball(0.1), '#e2583e', 0.17, 0.16, -0.02], [G.ball(0.1), '#e2583e', -0.17, 0.16, -0.02], [G.cyl(0.01, 0.09, 0.2, 14), '#5b8fd0', 0, 0.36, 0], [G.ball(0.035), '#fff', 0, 0.47, 0]])),
+    karung: (p) => (p.dada || p.torso).add(mesh([[G.ball(0.22), '#b58548', 0, 0.26, -0.24, 0, 0, 0, 1, 1.1, 0.8], [G.cyl(0.09, 0.05, 0.1, 10), '#9a6c34', 0, 0.52, -0.22], [G.cyl(0.07, 0.07, 0.02, 14), '#f6c453', 0, 0.28, -0.42, PI / 2]])),
   };
   function buat(r) { // r = { rupa, barang, khusus }
     if (Object.hasOwn(KHUSUS, r.khusus || '')) return KHUSUS[r.khusus](r.warna);
     const c = makePerson(r.rupa || randomPerson()); for (const id of r.barang || []) if (barang(id) && barang(id).slot !== 'kaos') BUSANA.tempel(c, id); if (Object.hasOwn(TAMBAHAN, r.khusus || '')) TAMBAHAN[r.khusus](c.parts); if (r.skala) c.group.scale.setScalar(r.skala);
-    c.gerak = (dt, v, mode) => { animChar(c, v, dt, mode); emotePose(c, dt); }; return c;
+    c.gerak = (dt, v, mode, duduk) => { animChar(c, v, dt, mode, duduk); emotePose(c, dt); }; return c;
   }
   const buang = (c) => { scene.remove(c.group); if (c.parts) BUSANA.lepas(c); };
   const salam = (c, k = 0) => { if (c.parts) showEmote(c, k); };
@@ -60,7 +63,7 @@ export function createMisi(d) {
     if (o.c) o.c.group.visible = lihat; if (o.tanda) o.tanda.grp.visible = lihat && !A && !CINE();
     if (!lihat) return D;
     if (!o.c) { o.c = buat(o.r); scene.add(o.c.group); o.tanda = makeMarker(o.ojek ? '🛵' : o.m.event ? '🎉' : '!', o.ojek ? '#7fd0a8' : o.m.event ? '#ffb1c8' : '#ffd24a'); scene.add(o.tanda.grp); o.h = o.h ?? 0; }
-    if (!o.siap && D < 90) { const q = lapang(o.x, o.z); if (q || (o.coba = (o.coba || 0) + dt) > 4) { if (q) [o.x, o.z] = q; o.siap = true; } }
+    if (!o.siap && D < 90) { const q = lapang(o.x, o.z, 0.45, 20, (u, v) => TOKOH.some((p) => p !== o && p.siap && !p.pergi && hypot(p.x - u, p.z - v) < 3.5)); if (q || (o.coba = (o.coba || 0) + dt) > 4) { if (q) [o.x, o.z] = q; o.siap = true; } }
     if (D < 16) { muka(o, dt); if ((o.sapa = (o.sapa ?? 0.5) - dt) < 0) { o.sapa = 5 + random() * 4; if (!A) salam(o.c, 0); } }
     o.c.group.position.set(o.x, d.groundY(o.x, o.z), o.z); o.c.group.rotation.set(0, o.h, 0); o.c.gerak(dt, 0);
     o.tanda.grp.position.set(o.x, d.groundY(o.x, o.z), o.z); o.tanda.icon.position.y = 2.75 + sin(T * 3) * 0.12;
@@ -75,7 +78,7 @@ export function createMisi(d) {
     const cekHidup = () => { if (A !== a || a.mati) throw BATAL; };
     const tunggu = (cek) => { cekHidup(); return new Promise((ok, no) => { a.cek = cek; a.ok = ok; a.no = no; }); };
     const c = {
-      a, v: {}, teks: (t) => { a.teks = t; }, tunggu,
+      a, v: a.v = {}, teks: (t) => { a.teks = t; }, tunggu,
       tidur: (s) => tunggu((dt) => (s -= dt) <= 0),
       bicara: (lines, who = a.m.nama) => { cekHidup(); return new Promise((ok, no) => say(lines.map((t) => isi(t, c.v)), who, () => { a.v0 = 0; if (A === a && !a.mati) ok(); else no(BATAL); })); },
       waktu: (s, gagal) => { a.sisa = s; a.gagalWaktu = gagal || 'Waktunya habis.'; }, stopWaktu: () => { a.sisa = null; },
@@ -104,7 +107,7 @@ export function createMisi(d) {
   const SISA = []; // orang yang sudah selesai urusannya, melambai sebentar lalu pergi
   const jalanDekat = (rMin, rMax, x = P.pos.x, z = P.pos.z) => { // titik trotoar acak
     const es = edgesNear(6, rMin, rMax, x, z); if (!es.length) return kerbFront(x + rMin, z);
-    const e = pick(es), ag = { e, from: random() < 0.5 ? e.a : e.b, s: e.L * acak(0.25, 0.75) }; return agentPos(ag, e.w / 2 + 2).slice(0, 2);
+    const e = pick(es), ag = { e, from: random() < 0.5 ? e.a : e.b, s: e.L * acak(0.25, 0.75) }; const [u, v] = agentPos(ag, e.w / 2 + (e.c <= 3 ? 1.35 : 0.9)); return lapang(u, v, 0.45, 24) || kerbFront(u, v);
   };
   const WARGA_LUCU = [{ rupa: { shirt: '#f2b53c', bottom: 'sarong', pants: '#3f6b5a', hat: 'peci', shoes: 'sandal' } }, { rupa: { shirt: '#e98a9c', style: 'hijab', scarf: '#5b7fb8', bottom: 'skirt', sleeve: 'long', apron: '#fff3dc' } }, { rupa: { shirt: '#7fb352', bottom: 'short', style: 'side', shoes: 'sandal' }, barang: ['es_teh'] }, { rupa: { shirt: '#5b8fd0', style: 'bun', bottom: 'skirt', pants: '#c86aa0', glasses: true } }, { rupa: { shirt: '#e2583e', bottom: 'short', build: { h: 0.7, w: 0.95 } }, barang: ['bando_tahu'] }, { rupa: { shirt: '#f4e3c3', bottom: 'sarong', moustache: true, hair: '#cfcfcf' }, barang: ['blangkon'] }];
 
@@ -119,7 +122,7 @@ export function createMisi(d) {
     } else if (o.t <= 0) { o.t = 1 + random() * 2; o.v = random() < 0.6 ? 0.8 : 0; o.arah = random() * 2 * PI; }
     const h = o.arah ?? o.h; let a = (h - o.h) % (2 * PI); if (a > PI) a -= 2 * PI; if (a < -PI) a += 2 * PI; o.h += a * min(1, 12 * dt);
     const x = o.x + sin(h) * (o.v || 0) * dt, z = o.z + cos(h) * (o.v || 0) * dt; if (freeAt(x, z, 0.42)) { o.x = x; o.z = z; } else o.t = 0;
-    o.c.group.position.set(o.x, 0, o.z); o.c.group.rotation.y = o.h; o.c.gerak(dt, o.v || 0); return D;
+    o.c.group.position.set(o.x, d.groundY(o.x, o.z), o.z); o.c.group.rotation.y = o.h; o.c.gerak(dt, o.v || 0); return D;
   }
   // titik yang bisa dicapai pemain dengan jalan kaki (petak 1 m), supaya tidak ada yang muncul di celah tertutup
   const capai = (R) => { const x0 = P.pos.x, z0 = P.pos.z, N = 2 * R + 1, ada = new Uint8Array(N * N), out = [[x0, z0]], q = [[0, 0]]; ada[R * N + R] = 1;
@@ -136,7 +139,7 @@ export function createMisi(d) {
   const isi = (t, v) => String(t ?? '').replace(/\{(\w+)\}/g, (s, k) => v[k] ?? s); // "{i} dari {n}" diisi angka
   const daftar = (t) => (Array.isArray(t) ? t : t ? [t] : []);
   const bolehNaik = (mau, k) => (mau === 'darat' ? !JENIS[k].terbang && !JENIS[k].air : k === mau);
-  const letak = (t) => (typeof t === 'string' ? TEMPAT.find((q) => q.nama === t) : Array.isArray(t) && t.length === 2 && t.every(Number.isFinite) ? { x: t[0], z: t[1] } : null);
+  const letak = (t) => { const q = typeof t === 'string' ? TEMPAT.find((k) => k.nama === t) : Array.isArray(t) && t.length === 2 && t.every(Number.isFinite) ? { x: t[0], z: t[1] } : null; if (!q) return q; const [x, z] = d.depan(q.x, q.z); return { ...q, x, z }; };
   const titik = (c, s) => { if (s.tempat === 'pemberi') return { x: c.a.o.x, z: c.a.o.z, nama: c.a.m.nama, pas: true }; const t = letak(s.tempat), [x, z] = s.pas ? [t.x, t.z] : kerbFront(t.x, t.z); return { x, z, nama: s.nama || t.nama || 'Tujuan', pas: s.pas }; };
   const pusat = (c) => (jarak(c.a.o) < 30 ? c.a.o : { x: P.pos.x, z: P.pos.z }); // misi bisa saja sudah berpindah tempat
   const bendaCari = (j, w) => j === 'sandal' ? mesh([[G.box(0.3, 0.08, 0.7, 0.04), w, 0, 0.08, 0], [G.ring(0.13, 0.03), '#fff8ea', 0, 0.13, 0.08, 0.3, 0, 0], [G.cyl(0.02, 0.02, 0.1, 6), '#fff8ea', 0, 0.15, 0.2]])
@@ -161,7 +164,12 @@ export function createMisi(d) {
     },
     bonceng(c, s) { const r = s.tokoh || c.a.o.r; if (!s.tokoh) c.a.o.pergi = true; if (c.a.ikut) c.turun(); c.ikut({ ...r, nama: s.nama || c.a.m.nama, oceh: daftar(s.oceh) }); },
     turun: (c) => c.turun(),
-    naik: (c, s) => c.naik((b) => bolehNaik(s.kendaraan, b.k), s.teks || `Naik ${JENIS[s.kendaraan]?.nama || 'kendaraan darat'} dulu`),
+    async naik(c, s) { // kendaraan tertentu disiapkan di tepi jalan dekat pemain kalau tidak ada di sekitar
+      const b = !P.onBike || !bolehNaik(s.kendaraan, d.bike().k) ? s.kendaraan !== 'darat' && !JENIS[s.kendaraan].terbang && !JENIS[s.kendaraan].air && d.siapkan(s.kendaraan, P.pos.x, P.pos.z) : null;
+      if (b) { c.a.sasaran = { x: b.pos.x, z: b.pos.z, name: JENIS[b.k].nama, m: true }; TOKO.guide(c.a.sasaran); }
+      await c.naik((q) => bolehNaik(s.kendaraan, q.k), s.teks || `Naik ${JENIS[s.kendaraan]?.nama || 'kendaraan darat'} dulu`);
+      if (b) { if (TOKO.target === c.a.sasaran) TOKO.guide(null); c.a.sasaran = null; }
+    },
     async kejar(c, s) { // satu atau beberapa buronan yang lari kalau didekati dan makin lama makin capek
       const D0 = s.daftar || [s.tokoh], n = D0.length, nama = s.nama || 'Buronan', takut = s.takut ?? 8, cepat = s.cepat ?? 7, lambat = min(cepat, s.lambat ?? 4.8), o0 = pusat(c); let dapat = 0, ejek = 4, akhir = null;
       const sisa = new Set(D0.map((r, i) => Object.assign(lepasLiar(c, r, o0.x + sin(i * 2 * PI / n + 1) * 14, o0.z + cos(i * 2 * PI / n + 1) * 14), { name: nama, m: true, capek: 0 })));
@@ -206,7 +214,7 @@ export function createMisi(d) {
     },
     async cincin(c, s) { // helikopter (atau kendaraan lain, misalnya jetski) lewat cincin [x, tinggi, z]
       const n = s.titik.length, k = s.kendaraan || 'heli', terbang = JENIS[k].terbang; let [px, , pz] = [P.pos.x, 0, P.pos.z];
-      for (let i = 0; i < n; i++) { const [x, y, z] = s.titik[i], m = c.benda(mesh([[G.ring(5, 0.4), '#ffd24a']]), x, y, z); m.rotation.y = Math.atan2(x - px, z - pz); [px, pz] = [x, z]; await c.ke(x, z, `${s.nama || 'Cincin'} ${i + 1} dari ${n}`, { r: 6.5, bablas: true, pas: true, y, teks: `${s.nama || 'Cincin'} ${i + 1} dari ${n}${terbang ? `, tinggi ${y} m` : ''}`, syarat: () => bike()?.k === k && abs(P.pos.y + 1.5 - y) < 6 }); c.buangBenda(m); sfx('whoosh', 0.8); }
+      for (let i = 0; i < n; i++) { const [x, y0, z] = s.titik[i], y = y0 + (JENIS[k].air ? MUKA : 0), m = c.benda(mesh([[G.ring(5, 0.4), '#ffd24a']]), x, y, z); m.rotation.y = Math.atan2(x - px, z - pz); [px, pz] = [x, z]; await c.ke(x, z, `${s.nama || 'Cincin'} ${i + 1} dari ${n}`, { r: 6.5, bablas: true, pas: true, y, teks: `${s.nama || 'Cincin'} ${i + 1} dari ${n}${terbang ? `, tinggi ${y} m` : ''}`, syarat: () => bike()?.k === k && abs(P.pos.y + 1.5 - y) < 6 }); c.buangBenda(m); sfx('whoosh', 0.8); }
     },
     jaga(c, s) { // bawaan yang rusak kalau ngebut, nabrak atau lompat; berlaku sampai misi selesai
       let sisa = 100, y0 = 0; const batas = s.batas ?? 13; c.a.v0 = 0;
@@ -215,13 +223,51 @@ export function createMisi(d) {
     waktu: (c, s) => { if (s.detik > 0) c.waktu(s.detik, s.gagal); else c.stopWaktu(); },
     tunggu: (c, s) => c.tidur(s.detik),
     pesan: (c, s) => toast(isi(s.teks, c.v), 3000),
+    // masuk ke sebuah toko, lihat beberapa barang, lalu keluar. Toko yang gagal dibuka atau kosong dilewati
+    async mampir(c, s) {
+      for (const t of pilihToko(s.jenis)) {
+        const q = c.a.mampir = { toko: t, mau: s.lihat || 3, butuh: s.lihat || 3, ada: new Set(), selesai: false, lewat: false };
+        const mall = !!t.lantai, o = mall ? d.pintuMall() : t; Object.assign(c.v, { toko: t.name, butuh: q.butuh });
+        c.a.sasaran = { x: o.x, z: o.z, name: t.name, m: true }; TOKO.guide(c.a.sasaran);
+        const teks = isi(s.teks || 'Mampir ke {toko}, lihat {butuh} barang', c.v) + (mall ? `. Mall Alun-Alun, lantai ${t.lantai} unit ${t.unit}` : '');
+        await c.tunggu(() => { c.teks(q.ada.size ? `${teks} (${q.ada.size} dari ${q.butuh})` : teks); return q.selesai || q.lewat; });
+        if (TOKO.target === c.a.sasaran) TOKO.guide(null); c.a.sasaran = null; c.a.mampir = null;
+        if (q.selesai) return; toast(`${t.name} sedang tidak bisa dikunjungi. Pindah ke toko lain.`, 3000);
+      }
+      c.gagal('Semua tokonya sedang tutup. Coba lagi nanti, ya.');
+    },
+  };
+  /* toko untuk langkah mampir: semua toko terdaftar yang buka punya giliran sama (diacak menurut tanggal dan nama pemain).
+     Kalau belum ada yang terdaftar, dipakai kafe asli di dalam game. Toko contoh dan toko tanpa daftar barang tidak pernah dipilih. */
+  const KULINER = /kopi|coffee|kafe|cafe|eatery|makan|minum|kuliner|warung|resto|bakso|jajan|kue|roti/i;
+  const acakNama = (t) => { let h = 2166136261; for (const k of t) h = Math.imul(h ^ k.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ h >>> 13) >>> 0; };
+  function pilihToko(jenis) {
+    const buka = [...TOKO.shops.filter((t) => !t.lokal), ...(d.tenant?.() || [])].filter((t) => !t.demo && !t.belum), cocok = (t) => jenis !== 'kuliner' || t.lantai === 5 || KULINER.test(`${t.category} ${t.name}`);
+    let L = buka.filter(cocok); if (!L.length) L = TOKO.shops.filter((t) => KAFE.includes(t.slug) && !t.belum);
+    const kunci = `${new Date().toLocaleDateString('en-CA')}|${AKUN.me?.nama || 'tamu'}|`; return L.map((t) => [acakNama(kunci + t.id), t]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
+  }
+  // kabar dari toko.js. Misi hanya tahu barang yang dibuka; isi keranjang dan tombol pesan tidak pernah dibaca
+  TOKO.kabar = (apa, s, p) => {
+    const a = A, q = a?.mampir; if (!q || a.mati || String(q.toko.id) !== String(s.id)) return;
+    if (apa === 'gagal') { q.lewat = true; return; }
+    if (apa === 'masuk') { const n = s.products?.length || 0; if (!n) { q.lewat = true; return; } q.butuh = min(q.mau, n); if (!s.lokal && !q.tercatat) { q.tercatat = true; NET?.shopHit(s.id, 'misi'); } toast(`Lihat ${q.butuh} barang di rak atau di daftar, lalu keluar.`, 3500); return; }
+    if (apa === 'lihat') { if (q.ada.has(p.id)) return; q.ada.add(p.id); a.v.barang = p.name; const n = q.ada.size; if (n <= q.butuh) toast(n < q.butuh ? `${n} dari ${q.butuh} sudah dilihat.` : 'Cukup. Kamu boleh keluar dari toko.', 2200); return; }
+    if (apa === 'keluar') { if (q.ada.size >= q.butuh) q.selesai = true; else if (!q.lewat) toast(`Tinggal ${q.butuh - q.ada.size} barang lagi di ${s.name}.`, 3000); }
+  };
+  // petunjuk hari ini: daftar ke-n, n = berapa kali misinya sudah selesai
+  LANGKAH.bergilir = async (c, s) => { for (const q of s.daftar[AKUN.hitung(c.a.m.id) % s.daftar.length]) await LANGKAH[q.do](c, q); };
+  // Pak Pol mengejar dari belakang (polisi.js). Lolos atau berhenti sama saja: akhirnya beliau sampai juga
+  LANGKAH.dikejar = async (c, s) => {
+    const p = d.polisi(); let hasil = null; c.a.usai = () => p.bubar(); c.teks('Jalan dulu, ada yang aneh di belakang');
+    await c.tunggu(() => p.siapKejar()); p.kejar({ misi: true, selesai: (h) => { hasil = h; } }); c.teks(s.teks || 'Kabur dari Pak Pol, atau berhenti baik-baik'); await c.tunggu(() => hasil);
+    if (hasil !== 'tangkap') { toast('Pak Pol kehabisan bensin. Beliau menyusul jalan kaki.', 3600); c.teks('Berhenti dulu. Pak Pol lari menyusul'); await c.tunggu(() => p.laju() < 1.5); p.susul(); await c.tunggu(() => p.sampai()); }
   };
   const jalankan = async (c, m) => { for (const s of m.langkah) await LANGKAH[s.do](c, s); };
   // alasan sebuah misi tidak bisa dipakai versi game ini, atau null kalau aman
   const cacat = (m) => {
     if (!m?.id || !m.judul || !m.nama || !Array.isArray(m.buka) || !m.buka.length || !Array.isArray(m.langkah) || !m.langkah.length) return 'judul, nama, buka atau langkah kosong';
     if (!letak(m.pos)) return 'pos tidak dikenal';
-    for (const s of m.langkah) { if (!Object.hasOwn(LANGKAH, s?.do)) return `langkah "${s?.do}" belum ada di versi game ini`; if (s.kendaraan && s.kendaraan !== 'darat' && !Object.hasOwn(JENIS, s.kendaraan)) return `kendaraan "${s.kendaraan}" belum ada di versi game ini`; if (s.do === 'ke' && s.tempat !== 'pemberi' && !letak(s.tempat)) return `tempat "${s.tempat}" tidak dikenal`; }
+    for (const s of m.langkah.flatMap((s) => [s, ...(s?.do === 'bergilir' ? (Array.isArray(s.daftar) && s.daftar.length ? s.daftar.flat() : [null]) : [])])) { if (!Object.hasOwn(LANGKAH, s?.do)) return `langkah "${s?.do}" belum ada di versi game ini`; if (s.kendaraan && s.kendaraan !== 'darat' && !Object.hasOwn(JENIS, s.kendaraan)) return `kendaraan "${s.kendaraan}" belum ada di versi game ini`; if (s.do === 'ke' && s.tempat !== 'pemberi' && !letak(s.tempat)) return `tempat "${s.tempat}" tidak dikenal`; }
     return null;
   };
 
@@ -250,21 +296,69 @@ export function createMisi(d) {
       console.warn('misi dari database belum bisa dibaca:', e?.message || e);
       if (e?.kode !== 'server_belum' && ulang < 4) setTimeout(muat, 4000 * 3 ** ulang++); // koneksi putus sebentar: coba lagi setelah 4, 12, 36, 108 detik
     }
-    if (!j && !TOKOH.length) { try { j = await (await fetch('assets/misi.json?v=1.10.0')).json(); sumber = 'cadangan'; } catch (e) { console.warn('misi cadangan', e); } }
+    if (!j && !TOKOH.length) { try { j = await (await fetch('assets/misi.json?v=1.11.0')).json(); sumber = 'cadangan'; } catch (e) { console.warn('misi cadangan', e); } }
     if (j) { pasang(j); if (M.open) M.buka(); }
   }
   M.muat = muat; muat(); setInterval(() => { if (!document.hidden) muat(); }, 300000); // event baru muncul tanpa muat ulang halaman
-  const boleh = (o) => !o.m.rahasia || save.kuda || P.pos.x < -2500, bonus = (h) => Math.floor(h * AKUN.kali);
+  const mampirKe = (m) => m.langkah.find((s) => s.do === 'mampir'), adaToko = (m) => { const s = mampirKe(m); return !s || pilihToko(s.jenis).length > 0; };
+  const boleh = (o) => (!o.m.rahasia || save.kuda || P.pos.x < -2500) && (o.toko ||= adaToko(o.m)), bonus = (h) => Math.floor(h * AKUN.kali);
   const lama = (s) => (s < 5400 ? `${Math.ceil(s / 60)} menit` : s < 172800 ? `${Math.round(s / 3600)} jam` : `${Math.round(s / 86400)} hari`);
 
+  /* ---------- pangkat dan Buku Dolan ---------- */
+  const pk = (id) => pangkat(AKUN.hitung(id));
+  const bab = (b) => { const L = b.misi.filter((id) => TOKOH.some((o) => o.m.id === id) || AKUN.hitung(id)), cap = L.filter((id) => AKUN.hitung(id)).length; return { L, cap, tamat: L.length > 0 && cap === L.length }; }; // misi yang ditutup keluar dari hitungan, cap lama tetap
+  AKUN.gelar = () => { if (!TOKOH.length) return ''; const T5 = BUKU.filter((b) => bab(b).tamat); return T5.length === BUKU.length ? GELAR_TAMAT : T5.at(-1)?.gelar || ''; };
+  function catat(m) { // sesudah satu misi beres: naik pangkat, atau cap baru di Buku Dolan. Hasilnya true kalau ada yang ditampilkan
+    const n = AKUN.hitung(m.id), K = KERJA[m.id]; if (K) { if (BATAS.includes(n)) setTimeout(() => { big('Naik pangkat!', esc(`${K.pangkat[pangkat(n)]}${n === BATAS[0] ? '. Seragam terbuka.' : ''}`), false, 3200); sfx('buy', 0.8); }, 3500); return BATAS.includes(n); }
+    const b = n === 1 && BUKU.find((q) => q.misi.includes(m.id)); if (!b) return false; const s = bab(b);
+    setTimeout(() => (s.tamat ? big('Satu bab tamat!', `Gelar baru: ${esc(b.gelar)}`, false, 3600) : toast(`Cap baru di Buku Dolan: ${b.bab}, ${s.cap} dari ${s.L.length}.`, 3200)), 3500); return true;
+  }
+
+  /* ---------- titipan hari ini (dolan_harian di supabase/dolan.sql) ---------- */
+  let HARI = null, hariAmbil = 0, hariTutup = false; // hariTutup = server belum punya fungsinya
+  const hariBeres = (h) => h.tugas.filter((t) => t.sudah >= t.butuh).length;
+  async function muatHari() {
+    if (!NET || hariTutup) return; hariAmbil = Date.now();
+    try { const h = await NET.harian(); if (!h.tugas.length) return; HARI = h; AKUN.adaAjak = true; if (M.open) M.buka(); }
+    catch (e) { if (e?.kode === 'server_belum') hariTutup = true; else console.warn('titipan hari ini', e?.message || e); }
+  }
+  const SEBAB = { harian: ['Titipan hari ini beres!', 'Tiga-tiganya tuntas'], mingguan: ['Rajin tenan!', 'Empat hari beres minggu ini'], ajak: ['Bonus teman baru!', 'Tahap 1 ajakan beres'] };
+  async function catatHari(mulaiMs) { // kabar bonus satu per satu, sesudah kabar hadiah dan cap
+    if (!AKUN.me || hariTutup) return; let ms = mulaiMs;
+    for (const b of AKUN.bonus || []) { const [a, c] = SEBAB[b.sebab] || ['Bonus!', '']; setTimeout(() => { big(`+${fmt(b.koin)} koin`, `${a}<br>${c}`, false, 3200); sfx('buy', 0.8); }, ms); ms += 3500; }
+    const lama = HARI ? hariBeres(HARI) : 0; await muatHari(); const kini = HARI ? hariBeres(HARI) : 0;
+    if (kini > lama && !HARI.beres) setTimeout(() => toast(`Titipan hari ini: ${kini} dari ${HARI.tugas.length} beres.`, 3000), ms);
+  }
+  function lukisHari() {
+    const box = $('mlHari'); box.innerHTML = ''; if (!HARI) return; const h = HARI, w = h.minggu;
+    box.innerHTML = `<div class="hrInfo"><b>${h.beres ? 'Titipan hari ini beres. Besok ada lagi.' : `Beres tiga-tiganya: +${h.bonus} koin`}</b><span>Minggu ini ${w.hari} hari beres. ${w.hari >= w.butuh ? 'Bonus minggu ini sudah masuk.' : `Sampai ${w.butuh} hari, bonus ${w.bonus} koin. Tidak harus berurutan.`}</span>${AKUN.me ? '' : '<button type="button">Bikin akun supaya dihitung</button>'}</div>`;
+    if (!AKUN.me) box.querySelector('button').onclick = () => { M.tutup(); AKUN.buka('daftar'); };
+    for (const t of h.tugas) {
+      const o = t.jenis === 'misi' && TOKOH.find((q) => q.m.id === t.id), ok = t.sudah >= t.butuh, s = o ? AKUN.sisaJeda(t.id) : 0, el = document.createElement('div'); el.className = 'mlRow' + (ok ? ' beres' : '');
+      const [judul, ket, tombol] = t.jenis === 'ojek' ? ['Antar dua penumpang', 'Ojek ke mana saja, orang atau titipan.', 'Cari penumpang'] : t.jenis === 'kerja' ? ['Kerja satu shift', 'Pilih sendiri: pentol atau barista.', 'Pilih kerja'] : [o?.m.judul || t.judul, o?.m.info || '', s > 0 ? `Lagi istirahat ${lama(s)}` : 'Tunjukkan jalan'];
+      el.innerHTML = `<b>${esc(judul)}</b><span class="sp">${esc(ket)}</span><div class="hd"><span>${o ? esc(o.m.nama) : ''}</span><i>${ok ? '✓ Beres' : `${t.sudah}/${t.butuh}`}</i></div>${ok || A ? '' : `<button>${tombol}</button>`}`;
+      const b = el.querySelector('button'); if (b) { b.disabled = s > 0 || (t.jenis === 'misi' && !o); b.onclick = () => { if (t.jenis === 'kerja') { M.tab = 'kerja'; M.buka(); } else if (t.jenis === 'ojek') { M.tutup(); tunjuk(); } else antarKe(o); }; }
+      box.appendChild(el);
+    }
+  }
+
   /* ---------- ojek ---------- */
-  const TUNGGU = []; let cari = 2, terakhir = [];
+  const TUNGGU = [], KAFE = ['texture', 'tropis', 'lastay'], PEMESAN = ['Mas Bagas', 'Mbak Rini', 'Pak Lurah', 'Bu Dokter', 'Dik Naufal', 'Mbak Kasir', 'Pak Satpam', 'Anak Kos']; let cari = 2, terakhir = [], shift = null;
+  const kafe = () => TOKO.shops.filter((s) => KAFE.includes(s.slug)).sort((a, b) => jarak(a) - jarak(b));
+  function pesananKafe() { // pesanan minuman dari kafe sungguhan yang dekat, memakai menunya
+    const s = kafe().find((q) => jarak(q) < 350 && !TUNGGU.some((t) => t.toko === q)), L = (s?.products || []).filter((p) => p.icon === '☕' && p.ready !== false); if (!L.length) return null;
+    const p = pick(L), untuk = pick(PEMESAN), [a, b] = jalanDekat(300, 750, s.x, s.z), o = { ojek: true, toko: s, x: s.x, z: s.z, h: random() * 6, ke: [`${untuk}, ${roadNameAt(a, b)}`, a, b], jauh: hypot(a - s.x, b - s.z), untuk, pesan: p.name,
+      r: { nama: `Pesanan ${s.name}`, gaya: 'hangat', titipan: true, ucap: `${p.name} buat ${untuk}. Jangan diguncang, dan jangan dicicipi.`, tamat: pick(['Masih enak! Kubilang ke kafenya.', 'Cepat banget. Aku belum sempat ganti baju.', 'Terima kasih. Sedotannya mana? Oh, ini.']), oceh: [], rupa: { shirt: '#fff6e4', apron: s.color || '#3a2a22', bottom: 'long', pants: '#2c2f36' } } };
+    TUNGGU.push(o); return o;
+  }
   function penumpangBaru(r0 = 30, r1 = 130) {
-    const es = edgesNear(6, r0, r1); if (!es.length || !ojekBuka) return null;
+    if (!ojekBuka) return null; if (random() < 0.4) { const o = pesananKafe(); if (o) return o; }
+    const es = edgesNear(6, r0, r1), p = pk('ojek'); if (!es.length) return null;
     for (let t = 0; t < 14; t++) {
-      const e = pick(es), ag = { e, from: random() < 0.5 ? e.a : e.b, s: e.L * acak(0.2, 0.8) }, [x, z] = agentPos(ag, e.w / 2 + 1.9); if (!freeAt(x, z, 0.5) || onRoad(x, z) || TUNGGU.some((q) => hypot(q.x - x, q.z - z) < 25)) continue;
-      const pakai = new Set([...TUNGGU.map((q) => q.r.nama), ...terakhir]), r = pick(OJEK.filter((q) => !pakai.has(q.nama))); if (!r) return null;
-      const o = { ojek: true, r, x, z, siap: true, h: random() * 6 }, dekat = TEMPAT.filter((t) => { const D = hypot(t.x - x, t.z - z); return t.ojek !== false && D > 260 && D < 1500; });
+      const e = pick(es), ag = { e, from: random() < 0.5 ? e.a : e.b, s: e.L * acak(0.2, 0.8) }, [x, z] = agentPos(ag, e.w / 2 + (e.c <= 3 ? 1.6 : 1)); if (!freeAt(x, z, 0.3) || onRoad(x, z, 0.5) || d.bridgeHalfWidth(x, z) || TUNGGU.some((q) => hypot(q.x - x, q.z - z) < 25)) continue;
+      const pakai = new Set([...TUNGGU.map((q) => q.r.nama), ...terakhir]), istimewa = LANGGANAN.filter((q) => q.pangkat <= p && !pakai.has(q.nama)), r = istimewa.length && random() < 0.35 ? pick(istimewa) : pick(OJEK.filter((q) => !pakai.has(q.nama))); if (!r) return null;
+      const o = { ojek: true, r, x, z, // rawat() memeriksa ulang tempatnya setelah bangunan di situ termuat
+        h: random() * 6 }, dekat = TEMPAT.filter((t) => { const D = hypot(t.x - x, t.z - z); return t.ojek !== false && D > 260 && D < 1500; });
       if (dekat.length && random() < 0.75) { const t = pick(dekat); o.ke = [t.nama, t.x, t.z]; } else { const [a, b] = jalanDekat(260, 700, x, z); o.ke = [roadNameAt(a, b), a, b]; }
       o.jauh = hypot(o.ke[1] - x, o.ke[2] - z); TUNGGU.push(o); return o;
     }
@@ -272,23 +366,37 @@ export function createMisi(d) {
   }
   const ongkos = (j) => bonus(10 + Math.floor(min(j, 4000) / 40));
   const jalanOjek = (o) => async (c) => {
-    const { r } = o, [n, a, b] = o.ke; terakhir = [r.nama, ...terakhir].slice(0, max(0, min(9, OJEK.length - 4))); const q = kerbFront(a, b), J = hypot(q[0] - o.x, q[1] - o.z); let sabar = 100;
-    TUNGGU.splice(TUNGGU.indexOf(o), 1); o.pergi = true; buang(o.c); scene.remove(o.tanda.grp); c.ikut(r);
+    const { r } = o, [n, a, b] = o.ke; terakhir = [r.nama, ...terakhir].slice(0, max(0, min(9, OJEK.length - 4))); const q = kerbFront(a, b), J = hypot(q[0] - o.x, q[1] - o.z), pesan = r.gaya === 'hangat'; let sabar = 100, tabrak = 0, ngebut = 0, segar = 100, kaget = 0;
+    TUNGGU.splice(TUNGGU.indexOf(o), 1); o.pergi = true; scene.remove(o.tanda.grp); if (pesan) { o.umur = 12; SISA.push(o); c.ikut({ khusus: 'pesanan', nama: r.nama }); } else { buang(o.c); c.ikut(r); }
+    c.a.v0 = 0; const w = pesan && c.orang(pick(WARGA_LUCU), q[0], q[1]);
+    const nilai = () => max(1, Math.round(5 - tabrak - min(1.5, ngebut * 0.1) - (pesan ? (100 - segar) / 40 : r.gaya === 'pelan' ? (100 - sabar) / 50 : 0) - (r.gaya === 'telat' && c.a.sisa < 8 ? 1 : 0)));
+    const guncang = (dt) => { // tabrakan dan ngebut mengurangi bintang; yang buru-buru tidak keberatan ngebut
+      const v = P.onBike ? abs(d.bike().speed) : 0; kaget -= dt; if (P.onBike && c.a.v0 - v > 5 && kaget <= 0) { kaget = 1.5; tabrak++; segar -= 10; toast(pesan ? 'Isinya terguncang!' : `${r.nama}: "${pick(['Aduh! Itu tembok, bukan polisi tidur!', 'Jantungku ketinggalan di belakang.', 'Remnya buat pajangan, ya?'])}"`, 1700); }
+      c.a.v0 = v; if (v > 19 && r.gaya !== 'telat') ngebut += dt; if (pesan) segar = max(0, segar - dt * 70 / (J / 8 + 30));
+    };
     if (r.gaya === 'telat') c.waktu(J / 7.5 + 40, `${r.nama} terlambat dan turun di jalan.`);
-    c.a.tiap = (dt) => { if (r.gaya === 'pelan') { const v = laju(); if (v > 14) { sabar -= (v - 14) * 2 * dt; if (random() < dt * 0.5) toast(`${r.nama}: "Pelan-pelan!"`, 1300); } else sabar = min(100, sabar + 2 * dt); if (sabar <= 0) throw { gagal: `${r.nama} turun di jalan. Katanya kamu ngebut.` }; c.teks(`Pelan-pelan ke ${n}. Kesabaran ${max(0, Math.round(sabar))}%`); } };
-    c.teks(`Antar ${r.nama} ke ${n}`); await c.ke(q[0], q[1], n); c.stopWaktu(); c.a.tiap = null; c.turun(); toast(`${r.nama}: "${r.tamat}"`, 4200); c.a.akhir = `${r.gaya === 'pelan' && sabar < 60 ? '★★★★' : '★★★★★'} dari ${esc(r.nama)}`; return J;
+    c.a.tiap = (dt) => { guncang(dt); if (pesan) c.teks(`${o.pesan} ke ${n}. Segar ${Math.round(segar)}%`); if (r.gaya === 'pelan') { const v = laju(); if (v > 14) { sabar -= (v - 14) * 2 * dt; if (random() < dt * 0.5) toast(`${r.nama}: "Pelan-pelan!"`, 1300); } else sabar = min(100, sabar + 2 * dt); if (sabar <= 0) throw { gagal: `${r.nama} turun di jalan. Katanya kamu ngebut.` }; c.teks(`Pelan-pelan ke ${n}. Kesabaran ${max(0, Math.round(sabar))}%`); } };
+    c.teks(`Antar ${r.nama} ke ${n}`); const t = await c.ke(q[0], q[1], n), B = nilai(), siapa = pesan ? o.untuk : r.nama; c.stopWaktu(); c.a.tiap = null;
+    if (pesan) { const k = c.a.ikut; c.a.ikut = null; buang(k.c); w.x = t.x; w.z = t.z; c.lepasOrang(w); salam(w.c, 1); } else c.turun();
+    toast(`${siapa}: "${B > 3 ? r.tamat : B === 3 ? 'Sampai, sih. Tapi rambutku pindah.' : 'Besok aku jalan kaki saja.'}"`, 4200); c.a.akhir = `${bintang(B)} dari ${esc(siapa)}`;
+    c.a.beres = (h) => { shift ||= { n: 0, B: 0, koin: 0 }; shift.n++; shift.B += B; shift.koin += h; if (shift.n < 3) { c.a.akhir += `<br>Tarikan ${shift.n} dari 3`; setTimeout(() => { if (!A && !d.paused() && shift) tunjuk(); }, 4200); } else { c.a.akhir += `<br>Satu shift selesai: rata-rata ${(shift.B / 3).toFixed(1).replace('.', ',')} bintang, ${fmt(shift.koin)} koin`; shift = null; } };
+    return J;
   };
+
+  /* ---------- tukang pentol ---------- */
+  const PENTOL = createPentol({ $, esc, THREE, P, G, mesh, canvasTex: d.canvasTex, sfx, toast, freeAt, onRoad, groundY: d.groundY, collide: d.collide, cam: d.cam, paused: d.paused, bike: d.bike, siapkan: d.siapkan, turunKendaraan: d.toggleBike, naik: (c, s) => LANGKAH.naik(c, s), batal: () => M.batal(), salam, rupa: () => (random() < 0.3 ? pick(WARGA_LUCU) : { rupa: randomPerson() }) });
+  const mulaiPentol = (t) => mulai(MP, { x: P.pos.x, z: P.pos.z, r: { nama: MP.nama } }, PENTOL.cerita(t, pk('pentol')));
 
   /* ---------- jalannya misi ---------- */
   async function mulai(m, o, cerita) {
     if (A) return; const a = { m, o, orang: [], benda: [], teks: '', mulai: Date.now() }; A = a;
     try { a.tiket = await AKUN.mulai(m); } catch (e) { A = null; toast(NET ? NET.errText(e) : 'Misi belum bisa dimulai.', 3500); if (e?.kode === 'misi_tutup' || e?.kode === 'misi_tak_ada') muat(); return; }
     try {
-      a.siap = true; $('msJudul').textContent = m.id === 'ojek' ? o.r.nama : m.judul; const J = (await cerita(konteks(a))) || 0;
+      a.siap = true; $('msJudul').textContent = m.id === 'ojek' ? `${o.r.nama} · tarikan ${(shift?.n || 0) + 1} dari 3` : m.judul; if (KERJA[m.id] && pk(m.id)) d.seragam([m.id, pk(m.id)]); const J = (await cerita(konteks(a))) || 0;
       a.selesai = true; a.sasaran = null; a.teks = 'Menghitung hadiah…';
       const kurang = m.detik + 1 - (Date.now() - a.tiket.t) / 1000; if (kurang > 0) await new Promise((ok) => setTimeout(ok, kurang * 1000));
       for (;;) {
-        try { const h = await AKUN.selesai(a.tiket, J); sfx('buy', 0.9); big(`+${fmt(h)} koin`, a.akhir || `${esc(m.judul)} beres!`, false, 3400); break; }
+        try { const h = await AKUN.selesai(a.tiket, J); a.dibayar = true; a.beres?.(h); catatHari(catat(m) ? 7200 : 3600); sfx('buy', 0.9); big(`+${fmt(h)} koin`, a.akhir || `${esc(m.judul)} beres!`, false, 3400); break; }
         catch (e) { if (!(await ask('Hadiah belum terkirim', NET ? NET.errText(e) : 'Koneksi terputus.', 'Coba lagi', 'Lepas hadiahnya'))) break; }
       }
     } catch (e) {
@@ -299,6 +407,7 @@ export function createMisi(d) {
   function bersihkan(a) {
     if (a.sasaran && TOKO.target === a.sasaran) TOKO.guide(null); else if (TOKO.target?.m && !TOKO.target.slug) TOKO.guide(null);
     for (const o of a.orang) buang(o.c); for (const b of a.benda) scene.remove(b); if (a.ikut) { a.ikut.umur = 8; SISA.push(a.ikut); }
+    a.usai?.(); d.seragam(null); if (a.m.id === 'ojek' && !a.dibayar) shift = null; // gagal atau batal: shift mulai dari awal
     if (A === a) A = null; penanda.grp.visible = false; $('misiHud').classList.add('hidden');
   }
   const putus = (e) => { const a = A; if (!a || a.selesai) return; a.mati = true; if (a.cek) { a.cek = null; a.no(e); } };
@@ -308,7 +417,7 @@ export function createMisi(d) {
   async function sapa(o) {
     if (A || bicaraDgn) return; bicaraDgn = o; releaseInput(); const tutup = () => { bicaraDgn = null; };
     if (o.ojek) return say([o.r.ucap, `Tujuannya ${o.ke[0]}.`], o.r.titipan ? 'Titipan' : o.r.nama, async () => {
-      const ya = await ask(`${o.r.titipan ? 'Antar' : 'Bonceng'} ${o.r.nama}?`, `Ke ${o.ke[0]}, ${fmt(Math.round(o.jauh))} meter. Ongkos sekitar ${ongkos(o.jauh)} koin.${o.r.gaya === 'telat' ? ' Buru-buru, ada batas waktu.' : o.r.gaya === 'pelan' ? ' Jangan ngebut.' : ''}`, 'Gas!', 'Lain kali'); tutup(); if (ya) mulai(MO, o, jalanOjek(o)); });
+      const ya = await ask(`${o.r.titipan ? 'Antar' : 'Bonceng'} ${o.r.nama}?`, `Ke ${o.ke[0]}, ${fmt(Math.round(o.jauh))} meter. Ongkos sekitar ${ongkos(o.jauh)} koin.${o.r.gaya === 'telat' ? ' Buru-buru, ada batas waktu.' : o.r.gaya === 'pelan' ? ' Jangan ngebut.' : o.r.gaya === 'hangat' ? ' Makin cepat dan makin halus, makin segar.' : ''}`, 'Gas!', 'Lain kali'); tutup(); if (ya) mulai(MO, o, jalanOjek(o)); });
     const s = AKUN.sisaJeda(o.m.id);
     if (s > 0) return say(pick([['Matur nuwun yang tadi! Aku istirahat dulu.'], ['Belum ada masalah baru. Tenang, sebentar lagi pasti ada.'], ['Kamu lagi? Aku sampai hafal suara langkahmu.']]).concat(`Balik lagi sekitar ${lama(s)} lagi, ya.`), o.m.nama, tutup);
     say(o.m.buka, o.m.nama, async () => { const ya = await ask(o.m.judul, `${o.m.info} Hadiahnya ${bonus(o.m.hadiah)} koin.`, 'Siap, bantu!', 'Nanti dulu'); tutup(); if (ya) mulai(o.m, o, (c) => jalankan(c, o.m)); });
@@ -321,26 +430,65 @@ export function createMisi(d) {
   function kilat() { const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:60;pointer-events:none;transition:opacity .5s'; document.body.appendChild(f); requestAnimationFrame(() => requestAnimationFrame(() => { f.style.opacity = 0; })); setTimeout(() => f.remove(), 650); }
 
   /* ---------- daftar misi (tombol Misi) ---------- */
+  const antarKe = (o) => { M.tutup(); TOKO.guide(o.tuju = { get x() { return o.x; }, get z() { return o.z; }, name: `${o.m.nama}: ${o.m.judul}` }); toast('Ikuti panahnya, lalu ajak ngobrol.', 2800); };
   M.buka = () => {
+    if (!M.open && Date.now() - hariAmbil > 20000) muatHari(); // hitungan dan tanggalnya selalu dari server
+    if (!M.tab || (M.tab === 'hari' && !HARI)) M.tab = HARI && !HARI.beres ? 'hari' : 'misi';
     M.open = true; releaseInput(); $('misiList').classList.remove('hidden');
     $('mlInfo').textContent = A ? `Sedang jalan: ${A.m.id === 'ojek' ? `antar ${A.o.r.nama}` : A.m.judul}. Selesaikan dulu sebelum ambil yang lain.` : `${fmt(AKUN.beres())} misi beres. Koinnya bisa dibelanjakan di Dolan Mart.`;
-    $('mlOjek').textContent = 'Jadi ojek: cari penumpang terdekat'; $('mlOjek').disabled = !!A; $('mlOjek').classList.toggle('hidden', !ojekBuka);
+    for (const b of $('mlTab').children) b.classList.toggle('on', b.dataset.t === M.tab), b.setAttribute('aria-pressed', b.dataset.t === M.tab);
+    $('mlKerja').classList.toggle('hidden', M.tab !== 'kerja'); $('mlRows').classList.toggle('hidden', M.tab !== 'misi'); $('mlBuku').classList.toggle('hidden', M.tab !== 'buku'); $('mlHari').classList.toggle('hidden', M.tab !== 'hari'); $('mlMotor').classList.toggle('hidden', M.tab !== 'motor'); if (M.tab === 'motor') lukisMotor(); $('mlTab').querySelector('[data-t=hari]').classList.toggle('hidden', !HARI); lukisHari(); kartuKerja(); lukisBuku();
     $('mlEvent').innerHTML = EVENT.map((e) => `<div><b>${esc(e.judul)}</b>${e.info ? `<span>${esc(e.info)}</span>` : ''}<small>${[e.pengali > 1 ? `Semua hadiah ×${String(Number(e.pengali)).replace('.', ',')}` : '', e.sampai ? `Sampai ${new Date(e.sampai).toLocaleString('id-ID', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : ''].filter(Boolean).join(' · ')}</small></div>`).join('');
     const box = $('mlRows'); box.innerHTML = TOKOH.length ? '' : '<p class="muted">Belum ada misi. Coba lagi sebentar.</p>';
     for (const o of TOKOH.slice().sort((a, b) => !!b.m.event - !!a.m.event || jarak(a) - jarak(b))) {
       const m = o.m, el = document.createElement('div'), s = AKUN.sisaJeda(m.id), kunci = m.rahasia && !save.kuda; el.className = 'mlRow' + (s > 0 || kunci ? ' jeda' : ''); const D = jarak(o);
       el.innerHTML = kunci ? `<b>Misi rahasia</b><span class="sp">Kata orang, ada suara ringkik kuda di hutan dekat Goa Selomangleng.</span><div class="hd"><span>???</span><i>◉ ${bonus(m.hadiah)}</i></div>`
         : `${m.event ? `<em>${esc(EVENT.find((e) => e.id === m.event)?.judul || 'Event')}</em>` : ''}<b>${esc(m.judul)}</b><span class="sp">${esc(m.info)}</span><div class="hd"><span>${esc(m.nama)} · ${D < 1000 ? Math.round(D / 10) * 10 + ' m' : (D / 1000).toFixed(1).replace('.', ',') + ' km'}</span><i>◉ ${bonus(m.hadiah)}</i></div>${A ? '' : `<button>${s > 0 ? `Lagi istirahat ${lama(s)}` : 'Tunjukkan jalan'}</button>`}`;
-      const b = el.querySelector('button'); if (b) { b.disabled = s > 0; b.onclick = () => { M.tutup(); TOKO.guide(o.tuju = { get x() { return o.x; }, get z() { return o.z; }, name: `${m.nama}: ${m.judul}` }); toast('Ikuti panahnya, lalu ajak ngobrol.', 2800); }; }
+      const b = el.querySelector('button'); if (b) { b.disabled = s > 0; b.onclick = () => antarKe(o); }
       box.appendChild(el);
     }
   };
-  M.tutup = () => { M.open = false; $('misiList').classList.add('hidden'); };
+  M.tab = ''; muatHari(); for (const b of $('mlTab').children) b.onclick = () => { M.tab = b.dataset.t; M.buka(); };
+  function kartuKerja() {
+    const T9 = (id, jeda) => { const s = jeda ? AKUN.sisaJeda(id) : 0; return s > 0 ? `Lagi istirahat ${lama(s)}` : ''; }, box = $('mlKerja'); box.innerHTML = '';
+    for (const [id, K] of Object.entries(KERJA)) {
+      if (id === 'ojek' && !ojekBuka) continue; const el = document.createElement('div'), rehat = T9(id, id !== 'ojek'); el.className = 'mlRow'; const h = { pentol: MP.hadiah, barista: 45 }[id];
+      el.innerHTML = `<b>${K.ikon} ${esc(K.judul)}</b><span class="sp">${esc(K.info)}</span>${id === 'pentol' ? `<select aria-label="Tempat mangkal">${MANGKAL.map((t, i) => `<option value="${i}">${esc(t.nama)}: ${esc(t.ket)}</option>`).join('')}</select>` : ''}<small class="pk">${esc(labelPangkat(id, AKUN.hitung(id)))}</small><div class="hd"><span>${h ? 'Sekali shift' : 'Menurut jarak'}</span><i>◉ ${h ? bonus(h) : `${ongkos(300)}+`}</i></div><button>${rehat || { ojek: 'Cari penumpang', pentol: 'Ambil gerobak', barista: 'Tunjukkan kafe' }[id]}</button>`;
+      const b = el.querySelector('button'); b.disabled = !!A || !!rehat; b.onclick = () => { M.tutup(); if (id === 'ojek') tunjuk(); else if (id === 'pentol') mulaiPentol(MANGKAL[+el.querySelector('select').value]); else { const s = kafe()[0]; if (!s) return toast('Kafenya belum kebaca. Coba sebentar lagi.', 2600); TOKO.guide(s); toast(`Masuk ke ${s.name}, lalu tekan Bikin kopi.`, 3400); } };
+      box.appendChild(el);
+    }
+  }
+  /* ---------- Garasi: motor langka. Syarat dan hitungannya dari server ---------- */
+  const MOTOR = { jago: 'Peninggalan Cak Kempling. Cepat, dan suaranya sampai duluan.', pakdhe: 'Paling nyaman sekota. Pelan, tapi sampainya bahagia.', kumpeni: 'Kendaraan paling pelan di Kediri. Gengsinya paling tinggi.' };
+  let gambarKe = 0;
+  async function lukisMotor() {
+    const box = $('mlMotor'), n = ++gambarKe; if (!box.children.length) box.innerHTML = '<p class="muted">Membuka pintu garasi…</p>';
+    let r; try { if (!NET) throw new Error('Garasi butuh internet. Coba lagi sebentar.'); r = await NET.motor(); } catch (e) { if (n === gambarKe) box.innerHTML = `<p class="muted">${esc(e.kode ? e.message : 'Garasi belum bisa dibuka. Coba lagi sebentar.')}</p>`; return; }
+    if (n !== gambarKe) return; const punya = r.motor.some((m) => m.punya);
+    box.innerHTML = `<p class="muted">${punya ? `Motormu bisa dipanggil dari mana saja di jalan${d.isTouch ? ' lewat tombol Panggil' : ': tekan F saat tidak ada kendaraan di dekatmu'}.` : 'Motor langka. Tidak dijual, harus dicari ceritanya.'}${AKUN.me ? '' : ' Buat akun dulu supaya hitungannya tersimpan.'}${AKUN.garasi().includes('teladan') ? ' Stempelmu: <b>Warga Teladan</b> ✔' : ''}</p>`;
+    for (const m of r.motor) {
+      const J = JENIS[m.id]; if (!J) continue; const el = document.createElement('div'), siap = m.syarat.every((s) => s.sudah >= s.butuh); el.className = 'mlRow';
+      el.innerHTML = `<b>${esc(J.nama)}</b><span class="sp">${esc(MOTOR[m.id] || '')}</span>${m.punya ? '' : `<ul>${m.syarat.map((s) => `<li class="${s.sudah >= s.butuh ? 'beres' : ''}"><span>${esc(s.teks)}</span><b>${s.sudah >= s.butuh ? '✔' : `${s.sudah}/${s.butuh}`}</b></li>`).join('')}</ul>`}<button>${m.punya ? 'Panggil' : `Balik nama ◉ ${fmt(r.biaya)}`}</button>`;
+      const b = el.querySelector('button'); b.disabled = !m.punya && !siap;
+      b.onclick = m.punya ? () => { M.tutup(); d.panggil(m.id); } : async () => {
+        if (!await ask(`Balik nama ${J.nama}?`, `Biayanya ${fmt(r.biaya)} koin. Sesudah itu motornya milikmu dan bisa dipanggil kapan saja.`, 'Balik nama', 'Nanti dulu')) return;
+        b.disabled = true; try { AKUN.perbarui(await NET.motorAmbil(m.id)); M.tutup(); sfx('buy', 0.9); big(J.nama, 'Resmi jadi milikmu. Surat-suratnya wangi kapur barus.', false, 4600); d.panggil(m.id); } catch (e) { toast(e.message, 3200); lukisMotor(); }
+      };
+      box.appendChild(el);
+    }
+  }
+  function lukisBuku() {
+    const nama = (id) => TOKOH.find((o) => o.m.id === id)?.m.judul || id, semua = BUKU.map(bab);
+    $('mlBuku').innerHTML = `<p class="muted">${semua.reduce((a, s) => a + s.cap, 0)} dari ${semua.reduce((a, s) => a + s.L.length, 0)} cap. Tiap bab yang penuh memberi gelar.${AKUN.me ? '' : ' Buat akun supaya capnya tersimpan.'}</p>` + BUKU.map((b, i) => { const s = semua[i]; return `<section class="${s.tamat ? 'tamat' : ''}"><h3>${i + 1}. ${esc(b.bab)} <small>${s.cap}/${s.L.length}</small></h3><div class="caps">${s.L.map((id) => { const o = TOKOH.find((q) => q.m.id === id), ada = AKUN.hitung(id), tutup = o?.m.rahasia && !save.kuda && !ada; return `<span class="cap${ada ? ' ada' : ''}">${ada ? '★ ' : ''}${esc(tutup ? '???' : nama(id))}</span>`; }).join('')}</div><p>${s.tamat ? 'Gelar didapat' : 'Gelar'}: <b>${esc(b.gelar)}</b></p></section>`; }).join('');
+  }
+  M.tutup = () => { M.open = false; if (M.tab === 'hari' && HARI?.beres) M.tab = ''; $('misiList').classList.add('hidden'); };
   $('mlTutup').onclick = M.tutup; $('btnMisi').onclick = () => { if (M.open) M.tutup(); else if (!d.paused()) { M.buka(); if (Date.now() - dimuat > 60000) muat(); } };
-  $('mlOjek').onclick = () => { M.tutup(); const o = TUNGGU.slice().sort((a, b) => jarak(a) - jarak(b))[0] || penumpangBaru(20, 200); if (!o) return toast('Belum ada penumpang di sekitar sini. Coba pindah jalan.', 2800); TOKO.guide({ x: o.x, z: o.z, name: `${o.r.nama} minta diantar` }); toast(`${o.r.nama} melambai di dekat sini. Ikuti panahnya.`, 2800); };
+  const tunjuk = () => { const o = TUNGGU.slice().sort((a, b) => jarak(a) - jarak(b))[0] || penumpangBaru(20, 200); if (!o) return toast('Belum ada penumpang di sekitar sini. Coba pindah jalan.', 2800); TOKO.guide({ x: o.x, z: o.z, name: `${o.r.nama} minta diantar` }); toast(`${o.r.nama} melambai di dekat sini. Ikuti panahnya.`, 2800); };
 
   /* ---------- tiap frame ---------- */
   M.titik = () => { const out = []; if (A) { if (A.sasaran) out.push([A.sasaran.x, A.sasaran.z, '#ffb454', '★', A.sasaran.name]); return out; } for (const o of TOKOH) if (boleh(o) && !(o.m.rahasia && !save.kuda) && AKUN.sisaJeda(o.m.id) <= 0) out.push([o.x, o.z, '#ffd24a', '!', o.m.judul]); for (const o of TUNGGU) out.push([o.x, o.z, '#7fd0a8', 'O', '']); return out; };
+  // everyone of the missions who is standing in the street now
+  M.orang = () => { const L = []; for (const o of new Set([...TOKOH, ...TUNGGU, ...SISA, ...(A?.orang || []), ...(A?.ikut && !P.onBike ? [A.ikut] : [])])) if (o.c?.group.visible) L.push({ x: o.c.group.position.x, z: o.c.group.position.z, ikut: o === A?.ikut }); return L; };
   M.update = (dt) => {
     T += dt; if (kabar && T > 6) { toast(`Event: ${kabar.judul}. Tekan Misi untuk ikut.`, 4500); kabar = null; }
     for (const o of TOKOH) {
@@ -349,7 +497,7 @@ export function createMisi(d) {
       if (boleh(o)) rawat(o, dt); else if (o.c) { o.c.group.visible = o.tanda.grp.visible = false; }
     }
     if (!A && (cari -= dt) < 0) { cari = 3; if (TUNGGU.length < 3 && P.pos.y < 3) penumpangBaru(); }
-    for (let i = TUNGGU.length - 1; i >= 0; i--) { const o = TUNGGU[i]; if (rawat(o, dt) > 240 && bicaraDgn !== o) { if (o.c) { buang(o.c); scene.remove(o.tanda.grp); } TUNGGU.splice(i, 1); } }
+    for (let i = TUNGGU.length - 1; i >= 0; i--) { const o = TUNGGU[i]; if (rawat(o, dt) > (o.toko ? 420 : 240) && bicaraDgn !== o) { if (o.c) { buang(o.c); scene.remove(o.tanda.grp); } TUNGGU.splice(i, 1); } }
     for (let i = SISA.length - 1; i >= 0; i--) { const o = SISA[i]; o.umur -= dt; muka(o, dt); o.c.group.visible = true; o.c.group.position.set(o.x, d.groundY(o.x, o.z), o.z); o.c.group.rotation.set(0, o.h, 0); o.c.gerak(dt, 0); if (o.umur < 0 && jarak(o) > 18 || o.umur < -40) { buang(o.c); SISA.splice(i, 1); } }
 
     // siapa yang bisa diajak ngobrol
@@ -361,7 +509,7 @@ export function createMisi(d) {
     if (a.ikut) penumpang(a.ikut, dt);
     try { a.tiap?.(dt); } catch (e) { putus(e); return; }
     if (a.sisa != null) { a.sisa -= dt; if (a.sisa <= 0) { putus({ gagal: a.gagalWaktu }); return; } }
-    if (a.cek && a.cek(dt)) { a.cek = null; a.ok(); }
+    try { if (a.cek && a.cek(dt)) { a.cek = null; a.ok(); } } catch (e) { putus(e); return; } // langkah yang gagal di tengah menunggu, misalnya gerobak ditinggal
     const s = a.sasaran; penanda.grp.visible = !!s && !s.c && s.y == null; if (s && !s.c) { penanda.grp.position.set(s.x, d.groundY(s.x, s.z), s.z); penanda.icon.position.y = 2.4 + sin(T * 3) * 0.12; }
     $('misiHud').classList.remove('hidden'); const tk = a.teks + (a.ekor && a.teks ? a.ekor : ''); if (tk !== a.tampil) $('msTeks').textContent = a.tampil = tk;
     const w = a.sisa == null ? '' : `${Math.floor(a.sisa / 60)}:${String(Math.floor(a.sisa % 60)).padStart(2, '0')}`; if (w !== a.w) { $('msWaktu').textContent = a.w = w; $('msWaktu').classList.toggle('mepet', a.sisa != null && a.sisa < 15); }
@@ -369,13 +517,13 @@ export function createMisi(d) {
   function penumpang(o, dt) { // duduk di boncengan, atau membuntuti pemain yang jalan kaki
     const g = o.c.group, b = bike();
     if (b) {
-      const J = JENIS[b.k]; g.visible = !J.tutup; o.x = b.pos.x; o.z = b.pos.z; if (J.bonceng) { const [y, f] = J.bonceng, h = b.heading; g.position.set(b.pos.x + sin(h) * f, b.pos.y + y + (o.c.tinggi || 0), b.pos.z + cos(h) * f); g.rotation.set(0, h, 0); g.rotateZ(b.lean || 0); if (o.c.parts) o.c.gerak(dt, 0, 'ride'); else o.c.gerak(dt, 0); }
+      const J = JENIS[b.k]; g.visible = !J.tutup; o.x = b.pos.x; o.z = b.pos.z; if (J.bonceng) { const [y, f] = J.bonceng, h = b.heading; g.position.set(b.pos.x + sin(h) * f, b.pos.y + y + (o.c.parts ? 0 : 0.85), b.pos.z + cos(h) * f); g.rotation.set(0, h, 0); g.rotateZ((b.lean || 0) - MIRING * (b.group.userData.tumpu || 0)); if (o.c.parts) o.c.gerak(dt, 0, 'ride', J.naik?.bonceng); else o.c.gerak(dt, 0); }
     } else {
       g.visible = true; let dx = P.pos.x - o.x, dz = P.pos.z - o.z, D = hypot(dx, dz); if (D > 25) { o.x = P.pos.x - sin(P.heading) * 1.6; o.z = P.pos.z - cos(P.heading) * 1.6; D = 1.6; }
       const v = D > 1.7 ? min(9, (D - 1.5) * 4) : 0; o.v = (o.v || 0) + (v - (o.v || 0)) * min(1, 8 * dt); if (D > 0.1) { const s = min(max(0, D - 1.5), o.v * dt); o.x += dx / D * s; o.z += dz / D * s; } muka(o, dt); g.position.set(o.x, d.groundY(o.x, o.z), o.z); g.rotation.set(0, o.h, 0); o.c.gerak(dt, o.v);
     }
     if ((o.t -= dt) < 0 && o.oceh.length) { o.t = 11 + random() * 6; const t = o.oceh.shift(); o.oceh.push(t); toast(t.startsWith('Mbe') || t.startsWith('Blub') || t.startsWith('Meong') || t.startsWith('Prrr') ? t : `${o.nama}: "${t}"`, 3200); }
   }
-  Object.assign(M, { TOKOH, TUNGGU, OJEK, EVENT, TEMPAT, LANGKAH, pasang, sapa, mulai, jalanOjek, penumpangBaru, putus, SISA });
+  Object.assign(M, { PENTOL, mulaiPentol, MANGKAL, tunjuk, pesananKafe, get shift() { return shift; }, TOKOH, TUNGGU, OJEK, EVENT, TEMPAT, LANGKAH, pasang, sapa, mulai, jalanOjek, penumpangBaru, putus, SISA });
   return M;
 }

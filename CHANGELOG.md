@@ -3,6 +3,111 @@
 Dolan Kediri (formerly Grand Tex Avenue – Kediri Stories). Versions follow `MAJOR.MINOR.PATCH`.
 The version lives in `VERSION`, `GAME_VERSION` in `main.js` and the `main.js?v=` tag in `index.html`.
 
+## [1.11.0] - 2026-12-27
+
+### Added
+- New people (`orang.js`): one continuous skinned body with a sculpted face, photographed skin, hair and fabric textures. Six bodies (young, middle-aged and old men and women) wear T-shirts, shirts, batik, jackets, hijab, sarongs and skirts. Mission characters, riders, shop staff, Dolan Mart and the player all use them. If the files cannot be loaded the game falls back to the old model.
+- Three levels of detail for people, chosen by camera distance, and half-size textures on phones.
+- `tools/orang/` builds `assets/orang/` from MakeHuman's CC0 assets.
+- Cats (`kucing.js`) with a smooth body, jointed legs, whiskers, coat patterns, a four-beat walk and a sitting pose. Street cats and the mission cat share the model.
+- Train (`kereta.js`): shaped locomotive and carriages with bogies and couplings, on continuous rails with sleepers and ballast.
+- The river lies below the streets (`sungai.js`), with decks, piers and railings on every bridge. Jet skis pass under them.
+- McDonald's has its own building.
+- Pavements along the main and residential streets (`jalan.js`).
+- Underbone motorbike (`bebek`) with spoked wheels, a finned engine, leg shields, twin shocks and a stitched seat. It is parked around town and ridden in traffic.
+- Sedan, family car and truck.
+- City bus, coach and fire engine (`bus.js`), an old roadster bicycle with turning pedals, a new underbone, a two-stroke, a manual motorbike and a three-wheeled cargo motorbike (`motor2.js`). All can be ridden or driven; most also appear in traffic.
+- Horse carriage with a jointed walking horse, a tourist road train whose trailers follow through turns, and a pedal car with light tubes (`wisata.js`).
+- Electric commuter train (`krl.js`) that takes turns with the diesel train. The real line through Kediri is not electrified.
+- Alun-Alun Kediri is a five-storey mall (`mall.js`) with escalators and 60 units for players who sell online. Each floor holds one category: fashion, beauty, electronics, home and hobby, food.
+- Two lifts in the mall serve all five floors and a rooftop with a deck, a garden and a view of the city.
+- Players apply for a mall unit in the mall, or for a street shop with "Pasang toko". Once approved they manage their profile and up to 60 products under "Tokoku" (`lapak.js`).
+- Admin panel in the wallet for accounts listed in `dolan_admin`: approve or reject applications, choose the unit, close and reopen shops.
+- Product search also finds shops in the mall.
+- `supabase/mall.sql`: applications, shop owners, admins and their functions. Run on the Dolan Kediri project on 2026-12-26, after the updated `toko.sql`.
+- Level crossings (`rambu.js`) at 14 roads that cross the railway: barriers with striped arms, flashing red lamps and a bell. They close about 16 seconds before the train arrives. Vehicles and pedestrians wait, and a lowered arm also stops the player.
+- Traffic lights that change and are obeyed, at both ends of Jembatan Brawijaya and at the SMAN 1 junction, with stop lines on the road.
+- Character screen (`rupa.js`): on the first visit the player chooses a young or old man or woman, then may change skin, hair, hijab or peci, shirt, trousers, shorts, skirt or sarong, shoes, moustache and glasses. All of it is free and can be changed later from the wallet or Dolan Mart.
+- The look is saved to the account, returns on another device and is visible to other players. Guests keep it until the page is closed, and it moves into the account when they sign up.
+- Eight missions: spilled gethuk at the station, a food carrier for Lirboyo, the echo of Goa Selomangleng, a lost football supporter, a runaway study group, a blind date, a retired becak driver as passenger, and the last angkot.
+- After a guest's first mission the game offers to create an account so the coins are kept.
+- A mission that needs a becak or an angkot parks one beside the road near its character.
+- `supabase/dolan.sql` has a new column `rupa`, the function `dolan_rupa` and the eight missions. Run on the Dolan Kediri project on 2026-12-26.
+- Headlights and tail lights come on at dusk, with pools of light on the road (`sorot.js`). Tail lights brighten when the vehicle brakes.
+- Jobs (`kerja.js`), in a new "Kerja" tab of the mission list. Each has five ranks and a uniform that is worn while working. A rank changes the title, not the pay.
+  - Ojek: three rides make a shift with a summary. Passengers, parcels and café orders; crashes cost stars.
+  - Meatball seller (`pentol.js`): drive the cart to one of four spots and serve six customers the order they ask for before their patience runs out.
+  - Barista shift: four orders in a row at a real café in the game, with a faster needle each time.
+- "Buku Dolan", a stamp book with five chapters. A finished mission gives a stamp and a full chapter gives a title shown in the wallet.
+- Three missions: stand-in bus driver, a kindergarten outing on the tourist road train without spilling the ice cream, and a fire engine call-out.
+- Three helmets in Dolan Mart. Any helmet raises the top speed of motorbikes by 5 percent.
+- `supabase/dolan.sql` has the jobs, helmets, three missions and the number of times each job was finished. Run on the Dolan Kediri project on 2026-12-26.
+- "Hari ini", a new tab in the mission list with three tasks a day: a mission in the city centre, one in another area and a light one (two ojek rides or one work shift). All three give 40 coins, and four finished days in a week give 100 more. The days need not be consecutive.
+- "Ajak teman" in the wallet: every account has an invite code and a link to share. A friend who really plays earns the inviter 100 coins, then 100 more, and gets 50 coins. The friends and their progress are listed.
+- `supabase/dolan.sql` has the daily tasks and invitations. Run on the Dolan Kediri project on 2026-12-27.
+- Shopping earns game coins: 1 coin for every Rp1,000 at a shop whose owner has an account, up to 100 per order and 500 per month. The WhatsApp order carries a code such as DK-7KQ2M; the coins arrive 24 hours after the shop marks it as paid.
+- "Pesananku" in the wallet lists a player's orders. "Pesanan" in Tokoku lists the orders of a shop, with buttons for paid and cancelled, and its visits in the last 30 days.
+- Admins see which buyers and shops repeat, and can stop the coins of one shop.
+- Two missions that visit a real shop: Pak Lidah, a food judge with mouth ulcers, and Pak Lupa, who forgot a present. The shop is drawn at random; the mission is hidden when no shop fits.
+- `supabase/dolan.sql`, `supabase/toko.sql` and `supabase/mall.sql` have the shopping coins, orders and shop visits. Run on the Dolan Kediri project on 27 December 2026.
+- Fourteen outfits in a new "Baju" tab of Dolan Mart (`busana.js`): rock, cosplay, campus and village styles. They replace the free clothes while worn and are visible to other players. Players in hijab always get long sleeves and long trousers. The band name and all patterns are invented.
+- Garage (`motor.js`, `wahana.js`), a new "Garasi" tab in the mission list with three rare vehicles: Jago 150, Vespa Pakdhe and Onthel Kumpeni. Each has its own list of tasks and costs 400 coins to register. The game has no luck draws.
+- Owned vehicles can be called from any street with F or the "Panggil" button. A parking attendant leaves it at the roadside, at most once every 20 seconds.
+- Helmet checks (`polisi.js`) at one of three streets, changing every hour. Riding past quickly without a helmet starts a chase. Being stopped costs nothing: the officer gives advice and lends a yellow helmet for five minutes. Entering a shop or the mall ends the chase.
+- Four missions: Cak Kempling's motorbike, a ride down memory lane with Pakdhe, nine parts of an old bicycle with one clue a day, and an officer who chases the player for a reason.
+- `supabase/dolan.sql` has the outfits, the garage and the four missions. Run on the Dolan Kediri project on 27 December 2026.
+- Houses (`rumah.js`) in a small estate with a guard post: a boarding room (250 coins), Tipe 36 (1,500) and Tipe 45 (3,000). One house per account; moving up to a larger one deducts the price of the old one. The estate and its layout are invented.
+- Twenty pieces of furniture and decoration, sold at the "Dolan Perabot" kiosk on the fourth floor of the mall and in the house itself. The owner drags, turns and stores them, and changes the paint. The game refuses a piece that does not fit.
+- Players can visit the houses of others. "Pulang" shows the way to your own house.
+- `supabase/dolan.sql` has the houses and furniture (`dolan_rumah`, `dolan_perabot`). Run on the Dolan Kediri project on 27 December 2026.
+- Five full-body costumes in Dolan Mart: rooster, goat, orange cat, water gallon, and pocong (800 to 1,200 coins).
+  A helmet can still be worn with a costume.
+- The leaderboard has a weekly tab. It counts coins from missions and errands only, restarts every Monday,
+  shows last week's champion, and shows your own rank when you are outside the top ten.
+- Seasonal events: New Year, Kediri's birthday (late July), and Independence Day. Each one brings street banners,
+  coloured flags across the city, and its own mission. New Year also has fireworks over Alun-Alun at night
+  and gives 1.5 times the coins for every mission.
+- People who give missions at the same place now stand apart instead of overlapping.
+- `supabase/dolan.sql` has the costumes, the weekly leaderboard and the events. Run on the Dolan Kediri project on 27 December 2026.
+
+### Changed
+- Pedestrians (`pejalan.js`) keep to the pavement, turn at corners and wait at the kerb before crossing.
+- Traffic (`lalin.js`) follows lanes, curves through turns and takes turns at junctions.
+- "Pasang toko" sends the application to the database instead of opening WhatsApp, and needs a Dolan Kediri account.
+- All Dolan Mart hats, the barongan mask and the glasses are remodelled and sit on the head of every body. Hair and hijab lie flat under them. The ojek helmet is an open-face helmet with a peak and chin strap.
+- Walking and running (`gerak.js`) follow key poses of a real gait: hips and shoulders counter-rotate, the foot rolls from heel to toe, and speed changes blend.
+- Motorbikes, vespas and becak (`motor.js`) are remodelled with handlebars, levers and mirrors. Riders hold the grips and put their feet on the footrests; passengers sit behind them. Jet skis have a handlebar and the horse carriage has reins.
+- Cars (`mobil.js`) are remodelled at real size: one continuous body with windows, door gaps, wheel arches, lamps and number plates. Paint and glass reflect the sky, on motorbikes too.
+- Jumping has a take-off, a tuck and a landing that bends the knees; a running jump becomes a long stride. The jump is slightly lower.
+- The greeting wave uses the right arm with a raised forearm and an open palm.
+- Aprons have a bib, a pocket, a neck strap and a bow at the back.
+
+### Fixed
+- Traffic moves smoothly: no more nodding, twitching between throttle and brake, or snapping to a new direction.
+- Umbrellas, balloons and iced tea are held in the hand, with a bent arm and closed fingers, instead of floating beside the body. They are put away while driving.
+- The `bebek` side stand folds up while someone rides it and comes down when parked.
+- The mall's information clerk stands behind a ring counter, no longer inside a solid table.
+- Vehicles fit through gaps that look wide enough. Mirrors no longer count as body width, a grazed corner slides past instead of stopping dead, and city tiles that are still loading are no longer solid.
+- Traffic takes about a sixth of the processing time it did.
+- People no longer walk through each other or through the player. They step aside, wait or turn round.
+- Vehicles the player can take, and mission characters, no longer stand on the road or the railway.
+- Houses and shops no longer reach over the pavement: footprints from the map are clipped at its edge. Named buildings and landmarks are never cut.
+- Poles, carts, trees and parked vehicles leave the pavement free, and pedestrians walk on it.
+- The strap of the shoulder bag is attached to the bag and lies on the clothes.
+- Feet stay under the hips while walking and running, so legs no longer cross or spread.
+- The yellow ring of a shop moves when a pole or a cart blocks it, and stays off the street where there is room.
+- Poles and trees no longer stand on the railway or in the station yard.
+- Anyone in a hijab wears long sleeves and a long skirt or trousers.
+- Vehicles and people no longer pass through the train.
+- Wheels turn at the speed of the vehicle on every wheeled vehicle, and front wheels and handlebars steer into the bend.
+- Traffic lights no longer show red, yellow and green together.
+- Passengers and missions bound for Stadion Brawijaya stop at its roadside. The old spot was inside a building.
+- Wheels rest on the asphalt and feet on the pavement instead of sinking a few centimetres into them.
+- Riders put a foot on the ground and the motorbike leans onto it when it stops.
+- A mission that needs a vehicle parks it clear of buildings and other vehicles, and finds a street further away when none is near.
+- An error in one mission step cancels that mission instead of stopping the game.
+- The card of a nearby place no longer covers the mission panel, and the direction pill hides while someone talks.
+
 ## [1.10.0] - 2026-12-24
 
 ### Added

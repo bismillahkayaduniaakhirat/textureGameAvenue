@@ -11,7 +11,7 @@ export function createToko(d) {
   const rp = (n) => (n == null ? 'Tanya harga' : 'Rp' + fmt(n));
   const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
   const open = (id) => !$(id).classList.contains('hidden');
-  const UI = ['tkItem', 'tkList', 'tkCart', 'tkPromo', 'tkAsk', 'tkKopi', 'cari', 'pasang'];
+  const UI = ['tkItem', 'tkList', 'tkCart', 'tkPromo', 'tkAsk', 'tkKopi', 'mlDaftar', 'mlLift', 'aju', 'lapak', 'admin', 'cari', 'pasang'];
   T.busy = () => !!T.inside || UI.some(open);
   const cart = (s) => (save.cart[s.id] ??= {});
   const lines = (s) => Object.entries(cart(s)).map(([id, q]) => ({ p: s.products.find((x) => String(x.id) === id), q })).filter((l) => l.p && l.q > 0);
@@ -25,7 +25,7 @@ export function createToko(d) {
     try { rows = await d.NET?.shops(); } catch (e) { console.warn('toko: server belum punya tabel toko, pakai data contoh', e?.message || e); }
     T.demo = !rows; rows = rows || [];
     // bundled shops fill in for every shop the server does not have (matched by slug); Indo Perdana stays first: it is the starting point
-    try { const ada = new Set(rows.map((r) => r.slug)); rows = [...rows, ...(await (await fetch('assets/toko_demo.json?v=1.10.0')).json()).filter((r) => !ada.has(r.slug)).map((r) => ({ ...r, lokal: true }))]; } catch (e) { console.warn('toko bawaan', e); }
+    try { const ada = new Set(rows.map((r) => r.slug)); rows = [...rows, ...(await (await fetch('assets/toko_demo.json?v=1.11.0')).json()).filter((r) => !ada.has(r.slug)).map((r) => ({ ...r, lokal: true }))]; } catch (e) { console.warn('toko bawaan', e); }
     rows.sort((a, b) => (b.slug === 'indo-perdana') - (a.slug === 'indo-perdana'));
     for (const r of rows) {
       const [gx, gz] = d.latLonToGame(r.lat, r.lon), [x, z] = d.kerbFront(gx, gz);
@@ -207,19 +207,21 @@ export function createToko(d) {
   }
   async function enter(s) {
     if (busy || T.inside) return; busy = true;
-    try { await detail(s); } catch (e) { toast(d.NET?.errText(e) || 'Toko tidak bisa dibuka.', 3000); sup = s; busy = false; return; }
+    try { await detail(s); } catch (e) { toast(d.NET?.errText(e) || 'Toko tidak bisa dibuka.', 3000); sup = s; busy = false; T.kabar?.('gagal', s); return; }
     if (P.onBike) { P.pos.set(s.x, 0, s.z); } // park at the door
     R = room(s); T.inside = s; sup = s; busy = false; if (T.target === s) guide(null);
     d.releaseInput(); R.old = [cam.pitch, cam.dist]; cam.yaw = 0; cam.pitch = 0.6; cam.dist = 13.5; document.body.classList.add('inShop'); show('tokoHud');
     $('tkName').textContent = s.name; show('tkDemo', !!(s.demo || s.catatan)); $('tkDemo').textContent = s.catatan || 'CONTOH: barang & harga bukan data asli'; show('btnPromo', !!s.promos?.length); for (const id of ['btnList', 'btnCart', 'btnAsk']) show(id, !s.belum); show('tkDaftar', !!s.belum); show('btnKopi', d.kopi().bisa(s)); $('btnList').textContent = /kopi|coffee|makan/i.test(s.category || '') ? 'Daftar menu' : 'Daftar barang'; if (s.belum) { $('tkDemo').textContent = 'Toko ini belum masuk game, jadi barang dan harganya belum ada'; } refresh(); sfx('whoosh', 0.5);
     if (!s.lokal && !s.belum) d.NET?.shopHit(s.id, 'masuk');
-    promo(s, 'datang', 1);
+    promo(s, 'datang', 1); T.kabar?.('masuk', s);
   }
   function leave() {
     const s = T.inside; if (!s) return; [cam.pitch, cam.dist] = R.old;
     for (const id of UI) show(id, false);
     R.sc.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh) { o.geometry.dispose(); for (const m of [o.material].flat()) if (m.map && !m.isSpriteMaterial) { m.map.dispose(); m.dispose(); } } });
+    T.kabar?.('keluar', s);
     T.inside = null; R = null; document.body.classList.remove('inShop'); show('tokoHud', false); show('tkNear', false); d.releaseInput();
+    if (s.lantai && d.mall().kembali()) return; // a mall tenant: back to the corridor
     P.heading = s.h ?? P.heading; cam.yaw = P.heading + 2.5; sup = s; // the shop front stays in view
   }
   T.leave = leave;
@@ -257,7 +259,7 @@ export function createToko(d) {
   };
   const act = () => { if (!R || UI.some(open)) return; if (R.near) openItem(R.near.p); else if (R.desk) { if (T.inside.belum) { d.showEmote(R.clerk, 0); toast(`${T.inside.name} belum masuk game. Pemiliknya bisa tekan "Daftarkan toko ini".`, 4000); } else openCart(); } };
   T.key = (e) => { // true = handled here
-    if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName)) { if (e.code === 'Escape') closeTop(); for (const k in keys) keys[k] = false; return true; }
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)) { if (e.code === 'Escape') closeTop(); for (const k in keys) keys[k] = false; return true; }
     if (e.code === 'Escape' && UI.some(open)) { closeTop(); return true; }
     if (!T.inside) return UI.some(open);
     if (e.code === 'KeyE' || e.code === 'Enter') { if (e.target?.tagName !== 'BUTTON') act(); }
@@ -275,7 +277,7 @@ export function createToko(d) {
     const s = T.inside; item = p; qty = 1; if (!seen.has(s.id)) seen.set(s.id, new Set()); seen.get(s.id).add(p.id);
     $('tiPic').innerHTML = img(p); $('tiName').textContent = p.name; $('tiPrice').textContent = rp(p.price) + (p.price != null && p.unit ? ` / ${p.unit}` : ''); $('tiDesc').textContent = p.description || '';
     $('tiQty').textContent = qty; $('tiAdd').disabled = p.ready === false; $('tiAdd').textContent = p.ready === false ? 'Stok habis' : 'Masuk keranjang'; show('tiQtyRow', p.ready !== false);
-    show('tkItem'); promo(s, 'lihat', seen.get(s.id).size);
+    show('tkItem'); promo(s, 'lihat', seen.get(s.id).size); T.kabar?.('lihat', s, p);
   }
   $('tiMin').onclick = () => { $('tiQty').textContent = qty = Math.max(1, qty - 1); }; $('tiPlus').onclick = () => { $('tiQty').textContent = qty = Math.min(99, qty + 1); };
   $('tiAdd').onclick = () => { const s = T.inside; setQty(s, item, (cart(s)[item.id] || 0) + qty); show('tkItem', false); sfx('buy', 0.7); toast(`${qty} × ${item.name} masuk keranjang.`); if (open('tkList')) openList(); };
@@ -294,17 +296,40 @@ export function createToko(d) {
     for (const b of $('tcRows').querySelectorAll('button')) b.onclick = () => { const p = s.products.find((x) => String(x.id) === b.closest('.tcRow').dataset.id); setQty(s, p, (cart(s)[p.id] || 0) + +b.dataset.q); openCart(); };
     const un = ls.some((l) => l.p.price == null); $('tcTotal').textContent = ls.length ? `Total: Rp${fmt(total(s))}${un ? ' + barang yang harganya ditanyakan' : ''}` : '';
     const codes = won(s); $('tcCodes').textContent = codes.length ? 'Kode promo ikut dikirim: ' + codes.map((c) => c.code).join(', ') : '';
-    if (!$('tcNama').value) $('tcNama').value = save.buyer || d.playerName(); show('tcForm', !!ls.length); link('tcGo', s, orderText(s)); show('tcNoWa', !s.wa && !!ls.length); show('tkCart');
+    if (!$('tcNama').value) $('tcNama').value = save.buyer || d.playerName(); show('tcForm', !!ls.length); link('tcGo', s, orderText(s)); show('tcNoWa', !s.wa && !!ls.length); infoKoin(s); show('tkCart');
   }
   // plain wa.me links: they open the WhatsApp app on phones and WhatsApp Web on a computer
   function link(id, s, text) { $(id).href = `https://wa.me/${s.wa || ''}?text=${encodeURIComponent(text)}`; }
+  /* koin belanja: hanya toko yang diurus pemilik berakun. Kodenya dibuat server saat tombol ditekan (supabase/mall.sql) */
+  const KENAPA = { akun_baru: 'Akunmu belum berumur 3 hari, jadi pesanan ini belum dapat koin.', misi_kurang: 'Selesaikan 5 misi dulu supaya belanja dapat koin.', kecil: 'Koin mulai dari belanja Rp1.000.', mingguan: 'Koin dari toko ini sudah 2 kali minggu ini.', toko_penuh: 'Jatah koin toko ini bulan ini sudah habis.', beku: 'Toko ini sedang tidak memberi koin.' };
+  const berkode = (s) => !!s.koin && !!s.wa && !!d.NET?.punyaSesi?.();
+  function infoKoin(s) {
+    const n = Math.min(100, Math.floor(total(s) / 1000)), ada = !!s.koin && n > 0; show('tcKode', false); show('tcKoin', ada);
+    if (ada) $('tcKoin').textContent = berkode(s) ? `Sampai ${n} koin game untukmu, masuk 24 jam setelah toko menandai pesanan ini sudah dibayar.` : `Masuk akun dulu kalau mau dapat sampai ${n} koin game dari pesanan ini.`;
+  }
+  // tab WhatsApp dibuka saat itu juga (kalau tidak, browser memblokirnya), lalu diarahkan setelah kodenya jadi. Tanpa kode pun pesanan tetap terkirim
+  async function pesan(s) {
+    const w = window.open('about:blank', '_blank'), teks = orderText(s); let kode = '';
+    if (w) try { w.document.title = 'WhatsApp'; w.document.body.textContent = 'Membuka WhatsApp...'; } catch {}
+    try {
+      const r = await Promise.race([d.NET.pesan(s.id, lines(s).map((l) => ({ id: +l.p.id, n: l.q }))), new Promise((_, no) => setTimeout(() => no(new Error('lama')), 5000))]);
+      kode = r.nomor; $('tcKode').textContent = `Kode pesanan ${kode}. ${r.koin ? `Tunggu toko menandainya sudah dibayar, lalu ${r.koin} koin game masuk 24 jam kemudian.` : KENAPA[r.kenapa] || ''}`;
+    } catch (e) { $('tcKode').textContent = e.kode ? d.NET.errText(e) + ' Pesanan ini tetap terkirim lewat WhatsApp, tapi tanpa koin.' : 'Kode pesanan gagal dibuat, jadi pesanan ini tanpa koin. Pesannya tetap terkirim lewat WhatsApp.'; }
+    const url = `https://wa.me/${s.wa}?text=${encodeURIComponent(kode ? `${teks}\n\nKode Dolan Kediri: ${kode}` : teks)}`;
+    if (w && !w.closed) { try { w.opener = null; } catch {} w.location.replace(url); } else { $('tcGo').href = url; $('tcGo').dataset.siap = '1'; $('tcKode').textContent += ' Tekan tombol WhatsApp sekali lagi untuk membukanya.'; }
+    if (T.inside === s) show('tcKode');
+  }
   function orderText(s) {
     const ls = lines(s), nm = $('tcNama').value.trim(), nt = $('tcNote').value.trim(), codes = won(s);
     return [`Halo ${s.name}, saya mau pesan:`, '', ...ls.map((l, i) => `${i + 1}. ${l.p.name} × ${l.q}${l.p.price == null ? ' (harga?)' : ` = Rp${fmt(l.p.price * l.q)}`}`), '', `Total: Rp${fmt(total(s))}${ls.some((l) => l.p.price == null) ? ' (belum termasuk barang tanpa harga)' : ''}`,
       `Ambil/kirim: ${$('tcKirim').value}`, ...(nm ? [`Nama: ${nm}`] : []), ...(nt ? [`Catatan: ${nt}`] : []), ...(codes.length ? [`Kode promo: ${codes.map((c) => c.code).join(', ')}`] : []), '', 'Apakah barangnya tersedia?'].join('\n');
   }
-  for (const id of ['tcNama', 'tcNote', 'tcKirim']) $(id).addEventListener('input', () => { save.buyer = $('tcNama').value.trim(); persist(); link('tcGo', T.inside, orderText(T.inside)); });
-  $('tcGo').addEventListener('click', () => { const s = T.inside; if (!s.lokal && !s.belum) d.NET?.shopHit(s.id, 'wa_pesan'); setTimeout(() => { show('tcSent'); }, 400); });
+  for (const id of ['tcNama', 'tcNote', 'tcKirim']) $(id).addEventListener('input', () => { save.buyer = $('tcNama').value.trim(); persist(); delete $('tcGo').dataset.siap; link('tcGo', T.inside, orderText(T.inside)); });
+  let memesan = false;
+  $('tcGo').addEventListener('click', (e) => { const s = T.inside;
+    if (memesan) { e.preventDefault(); return; }
+    if (berkode(s) && !$('tcGo').dataset.siap) { e.preventDefault(); memesan = true; pesan(s).finally(() => { memesan = false; }); } delete $('tcGo').dataset.siap;
+    if (!s.lokal && !s.belum) d.NET?.shopHit(s.id, 'wa_pesan'); setTimeout(() => { show('tcSent'); }, 400); });
   $('tcClear').onclick = () => { const s = T.inside; save.cart[s.id] = {}; persist(); refresh(); show('tcSent', false); openCart(); };
   let askItem = null;
   function openAsk(p = null) { const s = T.inside; askItem = p; $('taAbout').textContent = p ? `Tentang: ${p.name}` : `Ke admin ${s.name}`; $('taText').value = p ? 'Apakah barang ini masih ada?' : ''; askLink(); show('tkAsk'); setTimeout(() => $('taText').focus(), 50); }
@@ -344,13 +369,13 @@ export function createToko(d) {
   async function runSearch() {
     const q = $('cariQ').value.trim(), my = ++sN, box = $('cariRows');
     if (q.length < 2) {
-      found = []; box.innerHTML = `<div class="chips">${quick.map(([w, l]) => `<button data-w="${w}">${l}</button>`).join('')}</div>` + (T.shops.length ? '<h3>Toko yang bisa dimasuki</h3>' + T.shops.map((s) => row(s, `<b>${esc(s.name)}</b><br><span class="muted">${esc([s.category, s.address].filter(Boolean).join(' · '))}</span>`)).join('') : '');
+      found = []; box.innerHTML = `<div class="chips">${quick.map(([w, l]) => `<button data-w="${w}">${l}</button>`).join('')}</div>` + (T.shops.length ? '<h3>Toko yang bisa dimasuki</h3>' + T.shops.map((s) => row(s, `<b>${esc(s.name)}</b><br><span class="muted">${esc([s.category, s.address].filter(Boolean).join(' · '))}</span>`)).join('') : '') + (d.mall().tenant.length ? '<h3>Toko di Mall Alun-Alun</h3>' + d.mall().tenant.map((s) => row(s, `<b>${esc(s.name)}</b><br><span class="muted">${esc([s.category, `Mall lantai ${s.lantai}`].filter(Boolean).join(' · '))}</span>`)).join('') : '');
       bind(); return;
     }
     found = d.tempat.search(q); let r = [], err = '';
     try { r = await find(q); } catch (e) { err = d.NET?.errText(e) || 'Gagal mencari barang.'; }
     if (my !== sN) return;
-    const goods = r.map((p) => { const s = T.shops.find((x) => String(x.id) === String(p.shop_id)); return s ? row(s, `<b>${esc(p.name)}</b> · <span class="${p.ready === false ? 'out' : 'pr'}">${p.ready === false ? 'Stok habis' : rp(p.price)}</span><br><span class="muted">${esc(p.shop)} · ${esc(p.address || '')}</span>`, img(p), p.id) : ''; }).join('');
+    const goods = r.map((p) => { const s = p.lantai ? d.mall().toko(p.shop_id) : T.shops.find((x) => String(x.id) === String(p.shop_id)); return s ? row(s, `<b>${esc(p.name)}</b> · <span class="${p.ready === false ? 'out' : 'pr'}">${p.ready === false ? 'Stok habis' : rp(p.price)}</span><br><span class="muted">${esc(p.shop)} · ${esc(p.address || '')}</span>`, img(p), p.id) : ''; }).join('');
     const places = found.map(([D, p], i) => `<div class="cRow" data-t="${i}"><span class="ic">${d.CAT[p.cat][3]}</span><div><b>${esc(p.name)}</b><br><span class="muted">${esc([d.CAT[p.cat][0], p.street, km(D)].filter(Boolean).join(' · '))}</span><br><a class="gm" href="${esc(d.tempat.gmaps(p))}" target="_blank" rel="noopener">Cek di Google Maps</a></div><div class="cBtns"><button data-a="to">Ke sana</button><button data-a="go" class="ghost">Tunjuk jalan</button></div></div>`).join('');
     box.innerHTML = (err ? `<p class="muted">${esc(err)}</p>` : '') + (goods ? '<h3>Barang di toko</h3>' + goods : '') + (places ? '<h3>Tempat di Kediri, dari yang terdekat</h3>' + places : '') || `<p class="muted">Tidak ketemu "${esc(q)}". Coba kata lain, misalnya jenis barang atau nama jalannya.</p>`;
     bind();
@@ -368,6 +393,8 @@ export function createToko(d) {
         } else { guide(p); toast('Ikuti panahnya.', 3000); }
         show('cari', false); return;
       }
+      const mt = d.mall().toko(el.dataset.s);
+      if (mt) { show('cari', false); if (b.dataset.a === 'go') { guide(d.mall().tujuan); toast(`${mt.name} ada di Mall Alun-Alun lantai ${mt.lantai}. Ikuti panahnya.`, 3500); return; } await d.mall().antar(mt); const p = T.inside === mt && mt.products?.find((x) => String(x.id) === el.dataset.p); if (p) openItem(p); return; }
       const s = T.shops.find((x) => String(x.id) === el.dataset.s);
       if (b.dataset.a === 'go') { show('cari', false); guide(s); toast('Ikuti panahnya. Titik kuning di peta adalah tokonya.', 3500); return; }
       b.disabled = true; b.textContent = 'Sebentar…';

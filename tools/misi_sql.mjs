@@ -12,6 +12,8 @@ on conflict (nama) do nothing;
 
 insert into public.dolan_misi (id, hadiah, detik, jeda) values ('ojek', 0, ${J.ojek.detik}, 0) on conflict (id) do nothing; -- hadiah ojek dihitung dari jarak
 insert into public.dolan_misi (id, hadiah, detik, jeda) values ('kopi', 15, 8, 120) on conflict (id) do nothing; -- minigame bikin kopi (kopi.js)
+insert into public.dolan_misi (id, hadiah, detik, jeda) values ('barista', 45, 25, 900) on conflict (id) do nothing; -- shift barista, empat pesanan (kopi.js)
+insert into public.dolan_misi (id, hadiah, detik, jeda) values ('pentol', 35, 25, 600) on conflict (id) do nothing; -- tukang pentol (pentol.js)
 
 insert into public.dolan_misi (${M.join(', ')})
 select ${M.join(', ')} from jsonb_to_recordset(${isi(J.misi)}) as t(${kolom(M)})

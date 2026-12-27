@@ -29,14 +29,43 @@ const MSG = {
   terkunci: 'Terlalu banyak percobaan salah. Coba lagi 15 menit lagi.',
   ramai: 'Pendaftaran lagi ramai. Coba lagi sebentar.',
   sesi_habis: 'Sesi habis. Masuk lagi, ya.',
+  rupa_salah: 'Pilihan penampilan ini tidak dikenal server. Muat ulang halaman, lalu coba lagi.',
   misi_tutup: 'Misi ini sudah ditutup. Coba misi lain, ya.',
   misi_tak_ada: 'Misi ini sudah tidak berlaku.',
   terlalu_cepat: 'Cepat amat! Server belum percaya. Coba lagi sebentar.',
   jeda: 'Orangnya masih istirahat. Coba misi lain dulu.',
   barang_tak_ada: 'Barang ini tidak dijual.',
   sudah_punya: 'Barang ini sudah kamu punya.',
+  rumah_turun: 'Kamu sudah punya rumah yang sama atau lebih besar.', rumah_belum: 'Kamu belum punya rumah.', rumah_kosong: 'Kavling ini masih kosong.', rumah_penuh: 'Rumahnya sudah penuh. Masukkan sebagian perabot ke gudang.',
+  tata_salah: 'Ada perabot yang menutup pintu, bertumpuk, atau keluar ruangan.', perabot_kurang: 'Perabotnya tidak cukup di gudang.', perabot_penuh: 'Satu macam perabot paling banyak 20.',
+  syarat_kurang: 'Syaratnya belum lengkap. Lihat daftarnya di Garasi.',
   belum_punya: 'Barang ini belum kamu punya.',
   koin_kurang: 'Koinmu belum cukup. Ambil misi lagi, yuk.',
+  isian_salah: 'Ada isian yang belum benar. Cek lagi, ya.',
+  nama_toko: 'Isi nama tokonya dulu.',
+  wa_salah: 'Nomor WhatsApp belum benar. Contoh: 081234567890.',
+  unit_salah: 'Unit itu tidak ada. Pilih unit lain.',
+  unit_terisi: 'Unit itu sudah terisi. Pilih unit lain.',
+  titik_salah: 'Letaknya di luar Kota Kediri.',
+  aju_penuh: 'Masih ada 3 pengajuanmu yang menunggu. Tunggu keputusannya dulu, ya.',
+  aju_sering: 'Sudah 10 pengajuan hari ini. Lanjut besok, ya.',
+  toko_tutup: 'Tokonya sedang tutup.',
+  toko_sendiri: 'Ini tokomu sendiri, jadi pesanannya tidak dicatat.',
+  pesanan_penuh: 'Pesananmu yang menunggu sudah banyak. Tunggu toko memutuskan, atau batalkan yang lama.',
+  pesanan_selesai: 'Pesanan ini sudah diputuskan.',
+  total_salah: 'Total hanya boleh diturunkan, tidak bisa dinaikkan.',
+  aju_selesai: 'Pengajuan ini sudah diputuskan atau dibatalkan.',
+  bukan_pemilik: 'Toko ini bukan milik akunmu, atau sedang ditutup admin.',
+  nama_barang: 'Isi nama barangnya dulu.',
+  harga_salah: 'Harganya belum benar. Isi angka saja.',
+  barang_penuh: 'Rak sudah penuh, maksimal 60 barang.',
+  barang_hilang: 'Barang ini sudah dihapus.',
+  bukan_admin: 'Akun ini bukan admin.',
+  ajak_salah: 'Kode ajakan itu tidak ada. Cek lagi hurufnya, ya.',
+  ajak_sendiri: 'Itu kodemu sendiri. Kasih ke teman, ya.',
+  ajak_sudah: 'Akun ini sudah punya pengajak.',
+  ajak_lewat: 'Kode ajakan cuma bisa diisi 24 jam sejak akun dibuat.',
+  ajak_baru: 'Akun temanmu lebih baru dari akunmu, jadi dia tidak bisa jadi pengajakmu.',
   server_belum: 'Server akun Dolan belum aktif. Main sebagai tamu dulu, ya.',
 };
 export function errText(e) {
@@ -85,13 +114,47 @@ export const misiMulai = async (id) => (await dolan('dolan_misi_mulai', { p_toke
 export const misiSelesai = (jalan, jarak) => dolan('dolan_misi_selesai', { p_token: token, p_jalan: jalan, p_jarak: Math.round(jarak || 0) });
 export const beli = async (id) => (await dolan('dolan_beli', { p_token: token, p_barang: id })).akun;
 export const pakai = async (slot, id) => (await dolan('dolan_pakai', { p_token: token, p_slot: slot, p_barang: id })).akun;
+// motor langka (Garasi) dan temuan tanpa koin: kereta kuda, stempel Warga Teladan
+export const motor = () => dolan('dolan_motor', { p_token: token });
+export const motorAmbil = async (id) => (await dolan('dolan_motor_ambil', { p_token: token, p_motor: id })).akun;
+// rumah di Griya Panji Asri (rumah.js). Harga dan sah tidaknya tata letak ditentukan server
+export const rumah = (blok = null) => dolan('dolan_rumah', { p_token: token, p_blok: blok });
+export const rumahBeli = (tipe) => dolan('dolan_rumah_beli', { p_token: token, p_tipe: tipe });
+export const rumahSimpan = (isi, warna) => dolan('dolan_rumah_simpan', { p_token: token, p_isi: isi, p_warna: warna });
+export const rumahLihat = async (blok, kavling) => (await dolan('dolan_rumah_lihat', { p_blok: blok, p_kavling: kavling })).rumah;
+export const perabotBeli = (id) => dolan('dolan_perabot_beli', { p_token: token, p_barang: id });
+export const temu = async (apa) => (await dolan('dolan_temu', { p_token: token, p_apa: apa })).akun;
+export const rupa = async (r) => (await dolan('dolan_rupa', { p_token: token, p_rupa: r })).akun; // penampilan pemain (rupa.js)
+export const harian = () => dolan('dolan_harian', { p_token: token }); // titipan hari ini; tamu juga boleh lihat
+export const ajakan = () => dolan('dolan_ajakan', { p_token: token }); // kode ajakan sendiri dan kemajuan teman
+export const ajakIsi = async (kode) => (await dolan('dolan_ajak_isi', { p_token: token, p_kode: kode })).dari;
 export const papan = async () => (await dolan('dolan_papan')).papan;
+export const papanMinggu = () => dolan('dolan_papan_minggu', { p_token: token }); // juara minggu ini; tamu juga boleh lihat
 
 /* ---------- toko (supabase/toko.sql) ---------- */
 export const shops = () => rpc('game_shops_list');
 export const shopDetail = (id) => rpc('game_shop_detail', { p_shop: id });
 export const shopSearch = (q) => rpc('game_shop_search', { p_q: q });
 export const shopHit = (id, kind) => rpc('game_shop_hit', { p_shop: id, p_kind: kind }).catch(() => {});
+/* ---------- Mall Alun-Alun, pengajuan, lapak pemain, admin (supabase/mall.sql) ---------- */
+export const mall = () => dolan('dolan_mall', {});
+export const ajuKirim = (data) => dolan('dolan_aju_kirim', { p_token: token, p_data: data });
+export const ajuSaya = () => dolan('dolan_aju_saya', { p_token: token });
+export const ajuBatal = (id) => dolan('dolan_aju_batal', { p_token: token, p_id: id });
+export const lapakUbah = (toko, data) => dolan('dolan_lapak_ubah', { p_token: token, p_toko: toko, p_data: data });
+export const lapakBarang = (toko, id, data) => dolan('dolan_lapak_barang', { p_token: token, p_toko: toko, p_id: id, p_data: data });
+export const lapakBuang = (toko, id) => dolan('dolan_lapak_buang', { p_token: token, p_toko: toko, p_id: id });
+// pesanan lewat WhatsApp yang dicatat dengan kode, supaya pembeli dapat koin game sesudah toko mengonfirmasi
+export const pesan = (toko, isi) => dolan('dolan_pesan', { p_token: token, p_toko: toko, p_isi: isi });
+export const pesanan = () => dolan('dolan_pesanan', { p_token: token });
+export const pesananBatal = (id) => dolan('dolan_pesanan_batal', { p_token: token, p_id: id });
+export const lapakPesanan = (toko) => dolan('dolan_lapak_pesanan', { p_token: token, p_toko: toko });
+export const lapakPutus = (id, lunas, total) => dolan('dolan_lapak_putus', { p_token: token, p_id: id, p_lunas: lunas, p_total: total ?? null });
+export const adminBelanja = () => dolan('dolan_admin_belanja', { p_token: token });
+export const adminBeku = (toko, beku) => dolan('dolan_admin_beku', { p_token: token, p_toko: toko, p_beku: beku });
+export const adminDaftar = () => dolan('dolan_admin_daftar', { p_token: token });
+export const adminPutus = (id, setuju, alasan, unit) => dolan('dolan_admin_putus', { p_token: token, p_id: id, p_setuju: setuju, p_alasan: alasan || null, p_unit: unit });
+export const adminToko = (toko, aktif) => dolan('dolan_admin_toko', { p_token: token, p_toko: toko, p_aktif: aktif });
 // Partner coffee shops (supabase/places.sql). Hits feed the admin's game_place_stats.
 export const places = () => rpc('game_places_list');
 export const placeHit = (id, kind) => rpc('game_place_hit', { p_place: id, p_kind: kind }).catch(() => {});

@@ -34,6 +34,10 @@ create table if not exists public.game_shops (
   created_at  timestamptz not null default now()
 );
 
+-- Mall tenants (mall.sql) are shops with a floor and a unit number; both stay empty for a shop on the street.
+alter table public.game_shops add column if not exists lantai smallint;
+alter table public.game_shops add column if not exists unit smallint;
+
 create table if not exists public.game_shop_products (
   id          bigint generated always as identity primary key,
   shop_id     bigint not null references public.game_shops(id) on delete cascade,
@@ -78,10 +82,12 @@ create index if not exists game_shop_promos_shop on public.game_shop_promos (sho
 create table if not exists public.game_shop_hits (
   shop_id bigint not null references public.game_shops(id) on delete cascade,
   day     date not null default (now() at time zone 'Asia/Jakarta')::date,
-  kind    text not null check (kind in ('masuk', 'wa_pesan', 'wa_tanya')),
+  kind    text not null check (kind in ('masuk', 'wa_pesan', 'wa_tanya', 'misi')), -- misi = kunjungan karena misi, juga tercatat sebagai masuk
   n       int not null default 0,
   primary key (shop_id, day, kind)
 );
+alter table public.game_shop_hits drop constraint if exists game_shop_hits_kind_check;
+alter table public.game_shop_hits add constraint game_shop_hits_kind_check check (kind in ('masuk', 'wa_pesan', 'wa_tanya', 'misi'));
 
 -- ---------- access ----------
 alter table public.game_shops         enable row level security;
@@ -120,13 +126,14 @@ create or replace function public.game_shops_list() returns json
 language sql stable security definer set search_path = public as $$
   select coalesce(json_agg(json_build_object('id', s.id, 'slug', s.slug, 'name', s.name, 'category', s.category, 'address', s.address,
            'lat', s.lat, 'lon', s.lon, 'color', s.color) order by s.id), '[]')
-    from public.game_shops s where public.game_shop_open(s)
+    from public.game_shops s where public.game_shop_open(s) and s.lantai is null
 $$;
 
 create or replace function public.game_shop_detail(p_shop bigint) returns json
 language sql stable security definer set search_path = public as $$
   select json_build_object('id', s.id, 'slug', s.slug, 'name', s.name, 'category', s.category, 'description', s.description, 'wa', s.wa,
     'instagram', s.instagram, 'address', s.address, 'hours', s.hours, 'color', s.color, 'logo_url', s.logo_url,
+    'koin', to_jsonb(s)->>'pemilik' is not null and coalesce(to_jsonb(s)->>'koin_beku', 'false') <> 'true', -- belanja di sini bisa memberi koin (kolomnya dari mall.sql)
     'products', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'category', p.category, 'description', p.description,
         'keywords', p.keywords, 'price', p.price, 'unit', p.unit, 'image_url', p.image_url, 'icon', p.icon, 'ready', p.ready) order by p.sort, p.id)
       from public.game_shop_products p where p.shop_id = s.id and p.active), '[]'),
@@ -142,7 +149,7 @@ language sql stable security definer set search_path = public as $$
   with w as (select array_agg('%' || replace(replace(replace(x, '\', '\\'), '%', '\%'), '_', '\_') || '%') as pats
                from (select x from regexp_split_to_table(lower(btrim(left(coalesce(p_q, ''), 60))), '\s+') x where x <> '' limit 6) t),
   hit as (
-    select p.id, p.name, p.price, p.unit, p.icon, p.image_url, p.ready, s.id as shop_id, s.name as shop, s.address
+    select p.id, p.name, p.price, p.unit, p.icon, p.image_url, p.ready, s.id as shop_id, s.name as shop, s.address, s.lantai, s.unit
       from public.game_shop_products p join public.game_shops s on s.id = p.shop_id, w
      where w.pats is not null and p.active and public.game_shop_open(s)
        and lower(concat_ws(' ', p.name, p.category, p.keywords, s.name)) like all (w.pats)
@@ -153,7 +160,7 @@ $$;
 create or replace function public.game_shop_hit(p_shop bigint, p_kind text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if p_kind not in ('masuk', 'wa_pesan', 'wa_tanya') or not exists (select 1 from public.game_shops where id = p_shop and active) then return; end if;
+  if p_kind not in ('masuk', 'wa_pesan', 'wa_tanya', 'misi') or not exists (select 1 from public.game_shops where id = p_shop and active) then return; end if;
   insert into public.game_shop_hits (shop_id, kind, n) values (p_shop, p_kind, 1)
   on conflict (shop_id, day, kind) do update set n = game_shop_hits.n + 1;
 end $$;

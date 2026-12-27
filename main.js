@@ -1,24 +1,42 @@
 import * as THREE from 'three';
-import { makePerson, randomPerson, vehicle, crownGeo, merge, G, propMat } from './bentuk.js?v=1.10.0';
-import { createKota } from './kota.js?v=1.10.0';
-import { createLandmark } from './landmark.js?v=1.10.0';
-import { createGedung } from './gedung.js?v=1.10.0';
-import { createPasang } from './pasang.js?v=1.10.0';
-import { createToko } from './toko.js?v=1.10.0';
-import { createKopi } from './kopi.js?v=1.10.0';
-import { createHidup } from './hidup.js?v=1.10.0';
-import { createTempat, CAT } from './tempat.js?v=1.10.0';
-import { createAkun } from './akun.js?v=1.10.0';
-import { createBusana, bersih } from './busana.js?v=1.10.0';
-import { createMart } from './mart.js?v=1.10.0';
-import { JENIS, KODE, BANDARA, geoLalin, createWahana } from './wahana.js?v=1.10.0';
-import { createMisi } from './misi.js?v=1.10.0';
+import { makePerson, randomPerson, vehicle, crownGeo, merge, G, propMat } from './bentuk.js?v=1.11.0';
+import { buatOrang, muatOrang, rombak } from './orang.js?v=1.11.0';
+import { createRupa, opsi, kunci, kode, dariKode } from './rupa.js?v=1.11.0';
+import { createPejalan } from './pejalan.js?v=1.11.0';
+import { createLalin } from './lalin.js?v=1.11.0';
+import { createRel, lokomotif, gerbong, sambung } from './kereta.js?v=1.11.0';
+import { rangkaianKRL } from './krl.js?v=1.11.0';
+import { animChar, lambai, lompat, MIRING } from './gerak.js?v=1.11.0';
+import { PAV, pavR, koridor, pangkas } from './jalan.js?v=1.11.0';
+import { createSungai, MUKA } from './sungai.js?v=1.11.0';
+import { createKota } from './kota.js?v=1.11.0';
+import { createLandmark, PINTU_MALL } from './landmark.js?v=1.11.0';
+import { createGedung } from './gedung.js?v=1.11.0';
+import { createPasang } from './pasang.js?v=1.11.0';
+import { createToko } from './toko.js?v=1.11.0';
+import { createKopi } from './kopi.js?v=1.11.0';
+import { createHidup } from './hidup.js?v=1.11.0';
+import { createTempat, CAT } from './tempat.js?v=1.11.0';
+import { createAkun } from './akun.js?v=1.11.0';
+import { createPolisi } from './polisi.js?v=1.11.0';
+import { createBusana, HELM, bersih, sandang } from './busana.js?v=1.11.0';
+import { createMart } from './mart.js?v=1.11.0';
+import { JENIS, KODE, BANDARA, landasan, buatLalin, createWahana } from './wahana.js?v=1.11.0';
+import { jalankan, MALAM } from './mobil.js?v=1.11.0';
+import { createSorot } from './sorot.js?v=1.11.0';
+import { createRambu } from './rambu.js?v=1.11.0';
+import { createMall } from './mall.js?v=1.11.0';
+import { createRumah } from './rumah.js?v=1.11.0';
+import { createAcara } from './acara.js?v=1.11.0';
+import { createLapak } from './lapak.js?v=1.11.0';
+import { createMisi } from './misi.js?v=1.11.0';
+const orangSiap = muatOrang().then(() => true, (e) => { console.warn('orang', e); return false; }); // starts now, the city is built meanwhile
 
 /* =========================================================
    Dolan Kediri - jalan-jalan keliling Kota Kediri (gaya 3D kartun yang hangat, kamera dari atas)
    Misi: misi.js. Akun dan koin: akun.js. Belanja: mart.js dan busana.js. Kendaraan dan bandara: wahana.js.
    ========================================================= */
-export const GAME_VERSION = '1.10.0'; // keep in step with VERSION and CHANGELOG.md
+export const GAME_VERSION = '1.11.0'; // keep in step with VERSION and CHANGELOG.md
 window.__dolanVersion = GAME_VERSION;
 const fmt = (n) => Number(n || 0).toLocaleString('id-ID');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,12 +54,13 @@ function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save));
 // If the online layer cannot load (offline, blocked CDN), the game keeps the
 // progress in this browser so it still plays.
 let NET = null;
-try { NET = await import('./net.js?v=1.10.0'); } catch (e) { console.warn('online layer unavailable', e); }
+try { NET = await import('./net.js?v=1.11.0'); } catch (e) { console.warn('online layer unavailable', e); }
 /* ---------------- dom ---------------- */
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
-const AKUN = createAkun({ $, NET, save, persist, esc, fmt, toast, ask, releaseInput, isTouch, onMasuk: () => mpRename(), onChange: () => { updateHUD(); applyLook(player, AKUN.pakai()); } });
+let LAPAK = null; // pengajuan toko dan panel admin, dibuat setelah toko dan mall
+const AKUN = createAkun({ onDompet: () => LAPAK?.cek(true), $, NET, save, persist, esc, fmt, toast, ask, releaseInput, isTouch, onMasuk: () => mpRename(), sibuk: () => paused(true) || DLG.on, gantiRupa: (cb) => RUPA.buka({ cb }), pilihRupa: () => new Promise((cb) => RUPA.buka({ awal: true, cb })), onChange: () => { updateHUD(); applyLook(player, AKUN.pakai()); LAPAK?.cek(); } });
 
 /* ---------------- audio ---------------- */
 const bgm = new Audio(); bgm.preload = 'none'; bgm.loop = true; bgm.volume = 0.5; // src is set on first play, so the title screen does not download it
@@ -56,7 +75,7 @@ function applyMute() { $('btnMute').textContent = save.muted ? '✕' : '♪'; if
 /* ---------------- map data (real Kota Kediri, © OpenStreetMap contributors) ---------------- */
 await Promise.race([Promise.all(['600', '800'].map((w) => document.fonts?.load(`${w} 24px "Baloo 2"`))), new Promise((ok) => setTimeout(ok, 2500))]).catch(() => {}); // sign lettering
 const MAP = await (await fetch('assets/kediri.json')).json();
-const ONEWAY = await fetch('assets/oneway.json?v=1.10.0').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const ONEWAY = await fetch('assets/oneway.json?v=1.11.0').then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const XF = MAP.xf; const [CX0, CX1, CZ0, CZ1] = MAP.crop;
 const GW = Math.round(CX1 - CX0), GH = Math.round(CZ1 - CZ0); // 1 px = 1 m, OSM frame (north up)
 const toOsm = (gx, gz) => [(gx - 20) * XF.nz + gz * XF.nx + XF.fx, -(gx - 20) * XF.nx + gz * XF.nz + XF.fz];
@@ -209,7 +228,8 @@ function addSolid(x0, x1, z0, z1) { solids.push({ x0, x1, z0, z1 }); }
 const CAFE = { x: 20, z: 20 };
 const CAFE_LOT = { x0: 4, x1: 36, z0: 5, z1: 30 };
 let LANDMARK = null; // landmark.js
-function groundY(x, z) { return x > CAFE_LOT.x0 && x < CAFE_LOT.x1 && z > CAFE_LOT.z0 && z < CAFE_LOT.z1 ? 0.25 : LANDMARK ? LANDMARK.tinggi(x, z) : 0; }
+let tinggiJalan = () => 0; // muka aspal, trotoar dan landasan; diisi setelah jaringan jalan siap
+function groundY(x, z) { return x > CAFE_LOT.x0 && x < CAFE_LOT.x1 && z > CAFE_LOT.z0 && z < CAFE_LOT.z1 ? 0.25 : Math.max(LANDMARK ? LANDMARK.tinggi(x, z) : 0, tinggiJalan(x, z)); }
 const CLS_W = [12, 11, 9, 7.5, 6, 5, 3.6, 3.5, 4];
 
 // ---- occupancy / height grid (1 m cells, OSM frame, drawn with a 2D canvas) ----
@@ -317,10 +337,9 @@ function tree(x, z, s = 1) { // single (prop) tree with an AABB collider
 }
 // ---- Sungai Brantas ----
 const riverTex = canvasTex(32, 64, (g, W, H) => { g.fillStyle = '#6db7c6'; g.fillRect(0, 0, W, H); for (let i = 0; i < 50; i++) { g.fillStyle = Math.random() < 0.5 ? '#8fd0da' : '#5aa5b6'; g.fillRect(Math.random() * W, Math.random() * H, 1, 2 + Math.random() * 7); } for (let i = 0; i < 10; i++) { g.fillStyle = '#c8dce0'; g.fillRect(Math.random() * W, Math.random() * H, 1, 2); } });
-{
-  const wm = lam({ map: riverTex, emissive: '#10262a' });
-  for (const w of MAP.water) { const m = new THREE.Mesh(shapeGeo(w.o, w.h, 0.08), wm); m.position.y = 0.02; scene.add(m); }
-}
+const SUNGAI = createSungai({ scene, lam, canvasTex, offsetLine, shapeGeo, airMat: lam({ map: riverTex, emissive: '#10262a' }) });
+SUNGAI.lubang(groundMesh.material); SUNGAI.lubang(grassMat); // river and ponds lie below the ground (sungai.js)
+const bangunSungai = (air) => SUNGAI.bangun(air, [...MAP.roads.map((r) => [r.p, r.w + (pavR(r) ? pavR(r) * 2 + 0.2 : 0.8), r.b && r.c <= 6]), ...MAP.rails.map((p) => [p, 4, true]), [[-698, -606, -500, -615], 16.6, false]]); // the last one: Jembatan Brawijaya with its median
 // ---- one-way streets (OSM): directed centrelines matched to graph edges and used to drop the centre dash ----
 const OW_CELL = 24, OW_HASH = new Map(); // segments in the game frame, bucketed by cell
 if (ONEWAY && ONEWAY.dir) for (const line of ONEWAY.dir) {
@@ -380,9 +399,10 @@ function bridgeHalfWidth(x, z) { // deck half-width if (x,z) sits on a bridge, e
 
 // ---- roads ----
 {
-  const bufs = { side: new GeoBuf(), serv: new GeoBuf(), minor: new GeoBuf(), major: new GeoBuf(), dash: new GeoBuf(), rail: new GeoBuf(), ballast: new GeoBuf(), bridge: new GeoBuf() };
+  const bufs = { side: new GeoBuf(), serv: new GeoBuf(), minor: new GeoBuf(), major: new GeoBuf(), dash: new GeoBuf(), bridge: new GeoBuf() };
   for (const r of MAP.roads) {
-    if (r.c <= 3) { addStrip(bufs.side, r.p, r.w + 3.2, 0.03); addStrip(bufs.major, r.p, r.w, 0.06 + (3 - r.c) * 0.004); }
+    if (pavR(r)) addStrip(bufs.side, r.p, r.w + 2 * pavR(r), r.c <= 3 ? 0.032 : 0.026);
+    if (r.c <= 3) { addStrip(bufs.major, r.p, r.w, 0.06 + (3 - r.c) * 0.004); }
     else if (r.c <= 6) addStrip(bufs.minor, r.p, r.w, 0.05);
     else addStrip(bufs.serv, r.p, r.w, 0.04);
     if (r.c <= 2) { // centre dashes
@@ -398,16 +418,18 @@ function bridgeHalfWidth(x, z) { // deck half-width if (x,z) sits on a bridge, e
       for (let i = 0; i < q.length - 2; i += 2) { const a0 = B.v(q[i], 0, q[i + 1]), b0 = B.v(q[i + 2], 0, q[i + 3]), a1 = B.v(q[i], 1.1, q[i + 1]), b1 = B.v(q[i + 2], 1.1, q[i + 3]); B.idx.push(a0, b1, b0, a0, a1, b1); }
     }
   }
-  for (const p of MAP.rails) { addStrip(bufs.ballast, p, 3.2, 0.035, 0.3); for (const o of [-0.72, 0.72]) addStrip(bufs.rail, offsetLine(p, o), 0.12, 0.11, 1, false); }
   bufs.side.mesh(sideMat);
   bufs.serv.mesh(lam({ map: T.side, color: '#f0e4cc' }));
   bufs.minor.mesh(lam({ map: T.asphalt, color: '#fff2e0' }));
   bufs.major.mesh(lam({ map: T.asphalt }));
   bufs.dash.mesh(lam({ color: '#fff6dc' }));
-  bufs.ballast.mesh(lam({ color: '#6a625a' }));
-  bufs.rail.mesh(lam({ color: '#a0a0a0' }));
   bufs.bridge.mesh(lam({ color: '#d8d2c4', side: THREE.DoubleSide }));
 }
+
+// ---- railway (kereta.js): the centre's tracks now, the rest of the city when it has loaded ----
+// the two map files leave a gap where the centre's crop ends; these pieces close it
+MAP.rails.push([366.0, 96.0, 366.7, 112.3], [327.8, -695.5, 327.5, -700.0, 326.2, -727.0]);
+const REL = createRel({ scene, lam, canvasTex, offsetLine }); REL.tambah(MAP.rails); REL.gambar();
 
 // ---- buildings (extruded OSM footprints, merged per 200 m chunk) ----
 // 8 m x 7 m of wall: upper row windows with shutters, lower row a door and a window with a flower box
@@ -460,43 +482,25 @@ const wallMatV = lam({ map: WALL_TEX, vertexColors: true, emissive: '#ffffff', e
 const roofMatV = lam({ map: ROOF_TEX, vertexColors: true, side: THREE.DoubleSide }), flatMatV = lam({ map: FLAT_TEX, vertexColors: true });
 const C = (h) => new THREE.Color(h);
 const WALLC = WALLS.map(C), TILE = ['#e0683c', '#ea7a48', '#cc5630', '#d8714a'].map(C), FLAT = ['#d9c6a6', '#c9b699', '#e3d3b6', '#c4b8a4'].map(C);
-// OSM footprints sometimes reach into the carriageway (Astonish sat 3 m into Jl. Dr. Setiabudi). Pull every corner that
-// lies on a road or its kerb strip back to the road edge + KERB, on the side where the building is, so no building
-// blocks a street. Footprints across a centre line are left alone (plain ones are dropped further down); one squeezed
-// below 6 m2 by the push is dropped (returns its new area).
-const pushOffRoad = (() => {
-  const KERB = 1.2, CELL = 24, grid = new Map(), key = (i, j) => i * 100003 + j;
+// OSM footprints often reach over the pavement or into the carriageway. Every footprint is cut back to the building line
+// (street + pavement, jalan.js), so nobody walks through a house. One that lies almost wholly in the street is dropped.
+const denahAman = (() => {
+  const CELL = 24, grid = new Map(), key = (i, j) => i * 100003 + j;
   for (const r of MAP.roads) {
-    if (r.c > 7) continue; const p = r.p, R = r.w / 2 + KERB;
+    const H = koridor(r.c, r.w); if (!H) continue; const p = r.p;
     for (let i = 0; i + 3 < p.length; i += 2) {
-      const s = [p[i], p[i + 1], p[i + 2], p[i + 3], R];
-      for (let a = Math.floor((Math.min(s[0], s[2]) - R) / CELL); a <= Math.floor((Math.max(s[0], s[2]) + R) / CELL); a++)
-        for (let b = Math.floor((Math.min(s[1], s[3]) - R) / CELL); b <= Math.floor((Math.max(s[1], s[3]) + R) / CELL); b++) { const k = key(a, b); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(s); }
+      const s = [p[i], p[i + 1], p[i + 2], p[i + 3], H];
+      for (let a = Math.floor((Math.min(s[0], s[2]) - H) / CELL); a <= Math.floor((Math.max(s[0], s[2]) + H) / CELL); a++)
+        for (let b = Math.floor((Math.min(s[1], s[3]) - H) / CELL); b <= Math.floor((Math.max(s[1], s[3]) + H) / CELL); b++) { const k = key(a, b); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(s); }
     }
   }
   return (p) => {
-    const n = p.length / 2; let cx = 0, cz = 0; for (let i = 0; i < p.length; i += 2) { cx += p[i]; cz += p[i + 1]; } cx /= n; cz /= n;
-    for (let it = 0; it < 3; it++) {
-      let moved = false;
-      for (let v = 0; v < p.length; v += 2) {
-        const segs = grid.get(key(Math.floor(p[v] / CELL), Math.floor(p[v + 1] / CELL))); if (!segs) continue;
-        for (const [ax, az, bx, bz, R] of segs) {
-          const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.5) continue;
-          const t = ((p[v] - ax) * dx + (p[v + 1] - az) * dz) / (L * L); if (t < 0 || t > 1) continue;
-          let nx = -dz / L, nz = dx / L; const fx = ax + dx * t, fz = az + dz * t;
-          let side = (cx - fx) * nx + (cz - fz) * nz; if (side < 0) { nx = -nx; nz = -nz; side = -side; }
-          if (side < 0.5) continue; // centroid on the centre line: straddling footprint
-          const sd = (p[v] - fx) * nx + (p[v + 1] - fz) * nz;
-          if (sd < R && R - sd < 6) { p[v] += (R - sd) * nx; p[v + 1] += (R - sd) * nz; moved = true; }
-        }
-      }
-      if (!moved) break;
-    }
-    let a = 0; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) a += p[j] * p[i + 1] - p[i] * p[j + 1];
-    return Math.abs(a) / 2;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); }
+    const S = new Set(); for (let a = Math.floor(x0 / CELL); a <= Math.floor(x1 / CELL); a++) for (let b = Math.floor(z0 / CELL); b <= Math.floor(z1 / CELL); b++) for (const s of grid.get(key(a, b)) || []) S.add(s);
+    return pangkas(p, S);
   };
 })();
-for (const b of MAP.bld) if (pushOffRoad(b.p) < 6) b.cut = true;
+for (const b of MAP.bld) { const p = denahAman(b.p); if (p) b.p = p; else b.cut = true; }
 const BLD = MAP.bld.map((b) => { let cx = 0, cz = 0; const n = b.p.length / 2; for (let i = 0; i < b.p.length; i += 2) { cx += b.p[i]; cz += b.p[i + 1]; } return { ...b, cx: cx / n, cz: cz / n }; });
 let SHOPS = null; // set once the shops are known; such a building gets its front from toko.js
 const isShop = (b) => !!SHOPS && SHOPS().some((s) => Math.hypot(b.cx - s.gx, b.cz - s.gz) < 40 && KOTA.bldAt(s.gx, s.gz) === b);
@@ -538,6 +542,7 @@ const NAMED = [
   }
   if (LM_BLD.stasiun) NAMED.push({ id: 'stasiun', name: 'STASIUN KEDIRI', kind: 'station', accent: '#1a2a6a', fg: '#fff', wall: LM_STYLE.stasiun.wall, b: LM_BLD.stasiun });
 }
+for (const b of BLD) if (b.nm || b.lmk) b.cut = false; // a building with a name always stays, even when its footprint could not be cut back
 // Mako Polres Kediri Kota: hand-built compound on Jl. Brawijaya (the OSM data here is only plain kampung ruko, no police complex).
 // Gate faces Jl. Brawijaya (-z); behind it a parade ground, then the HQ block with two flagpoles. Clear the generic footprints under it.
 const MAKO = { x0: -164, x1: -128, z0: -610, z1: -576 };
@@ -571,12 +576,44 @@ const ROADM = (() => {
   const c = document.createElement('canvas'); c.width = GW; c.height = GH;
   const g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(IMG_FROM_GAME); g.lineCap = 'round'; g.lineJoin = 'round';
   g.strokeStyle = 'rgb(255,0,0)'; for (const r of MAP.roads) { if (r.c > 7) continue; g.lineWidth = r.w + 0.8; g.beginPath(); linePath(g, r.p); g.stroke(); }
-  g.strokeStyle = 'rgb(255,255,0)'; for (const r of MAP.roads) { if (r.c > 7 || r.b) continue; g.lineWidth = 1.6; g.beginPath(); linePath(g, r.p); g.stroke(); }
+  g.strokeStyle = 'rgb(255,255,0)'; for (const r of MAP.roads) { if (r.c > 6 || r.b) continue; g.lineWidth = 1.6; g.beginPath(); linePath(g, r.p); g.stroke(); }
   const d = g.getImageData(0, 0, GW, GH).data, m = new Uint8Array(GW * GH);
   for (let i = 0; i < m.length; i++) m[i] = (d[i * 4] >= 128 ? 1 : 0) | (d[i * 4 + 1] >= 128 ? 2 : 0);
   return m;
 })();
-const onRoad = (x, z) => { const k = cellOf(x, z); return k >= 0 && (ROADM[k] & 1) === 1; };
+// On the asphalt of any street of the whole city (the mask above only covers the hand-made centre). tepi = extra margin in metres.
+const JALAN = new Map(), JCELL = 24; let jalanN = 0;
+function siapkanJalan() {
+  for (; jalanN < MAP.roads.length; jalanN++) { // MAP.roads grows once, when the streamed city loads
+    const r = MAP.roads[jalanN], p = r.p, R = r.w / 2 + 4; if (r.c > 7) continue;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const s = [p[i], p[i + 1], p[i + 2], p[i + 3], r.w / 2, pavR(r), r.c <= 3 ? 0.06 + (3 - r.c) * 0.004 : r.c <= 6 ? 0.05 : 0.04, r.c <= 3 ? 0.032 : 0.026], n = Math.max(1, Math.ceil(Math.hypot(s[2] - s[0], s[3] - s[1]) / 12)), seen = new Set();
+      for (let q = 0; q <= n; q++) for (const a of [-R, R]) for (const b of [-R, R]) { const key = `${Math.floor((s[0] + (s[2] - s[0]) * q / n + a) / JCELL)},${Math.floor((s[1] + (s[3] - s[1]) * q / n + b) / JCELL)}`; if (seen.has(key)) continue; seen.add(key); let l = JALAN.get(key); if (!l) JALAN.set(key, l = []); l.push(s); }
+    }
+  }
+}
+function onRoad(x, z, tepi = 0.4, trotoar = false) { // trotoar: the pavement counts as street too
+  siapkanJalan();
+  for (const s of JALAN.get(`${Math.floor(x / JCELL)},${Math.floor(z / JCELL)}`) || []) {
+    const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1)));
+    if (Math.hypot(x - s[0] - dx * t, z - s[1] - dz * t) < s[4] + tepi + (trotoar ? s[5] : 0)) return true;
+  }
+  return false;
+}
+// tinggi muka jalan di satu titik, sama dengan lembaran yang digambar: aspal di atas trotoar, tepinya landai 20 cm supaya tidak ada langkah yang melompat
+tinggiJalan = (x, z) => {
+  siapkanJalan(); let y = landasan(x, z);
+  for (const s of JALAN.get(`${Math.floor(x / JCELL)},${Math.floor(z / JCELL)}`) || []) {
+    const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(x - s[0] - dx * t, z - s[1] - dz * t), k = (s[4] + 0.1 - d) / 0.2;
+    if (k > 0) y = Math.max(y, Math.min(1, k) * s[6]); if (s[5] && d < s[4] + s[5]) y = Math.max(y, s[7]);
+  }
+  return y;
+};
+// Nearest spot where someone (or a parked vehicle of radius r) can stand: free, off every street and off the bridges. null = none within R
+function tepiAman(x, z, r = 0.45, R = 18) {
+  for (let k = 0; k <= R; k += 0.8) for (let i = 0, n = k ? 12 : 1; i < n; i++) { const a = i * Math.PI / 6 + k * 0.4, u = x + Math.sin(a) * k, v = z + Math.cos(a) * k; if (freeAt(u, v, r) && !onRoad(u, v, r + 0.15) && !REL.di(u, v, r + 0.6) && !bridgeHalfWidth(u, v)) return [u, v]; }
+  return null;
+}
 BLD.forEach((b, bi) => { // plain footprint over a street centre line: leave it out (mesh + collider + minimap)
   if (b.nm || b.lmk) return;
   const q = []; for (let i = 0; i < b.p.length; i += 2) q.push(...toImg(b.p[i], b.p[i + 1]));
@@ -600,7 +637,7 @@ GEDUNG.tag('c', BLD);
     if (b.cut) continue;
     const p = b.p, n = p.length / 2, st = LM_STYLE[b.lmk] || b.nm;
     const r1 = ((hseed = (hseed * 9301 + 49297) % 233280) / 233280);
-    if (b.gd && !st) { const ch = chunk(b); b.top = GEDUNG.draw({ ...ch, wall: ch.w, roof: ch.r, flat: ch.f }, b, (x, z) => !onRoad(x, z), isShop(b)); gctx.fillStyle = `rgb(255,${Math.min(255, Math.round(b.h * 4))},0)`; gctx.beginPath(); polyPath(gctx, p); gctx.fill(); continue; }
+    if (b.gd && !st) { const ch = chunk(b); b.top = GEDUNG.draw({ ...ch, wall: ch.w, roof: ch.r, flat: ch.f }, b, (x, z) => !onRoad(x, z, 0.2, true), isShop(b)); gctx.fillStyle = `rgb(255,${Math.min(255, Math.round(b.h * 4))},0)`; gctx.beginPath(); polyPath(gctx, p); gctx.fill(); continue; }
     const h = st ? (st.hx || Math.max(b.h, st.h)) : b.h; b.hh = h; // hx: fixed height (Grand Surya podium; its tower is separate)
     const wc = st ? C(st.wall) : WALLC[Math.floor(r1 * WALLC.length)];
     const ch = chunk(b), W = ch.w, R = ch.r;
@@ -783,19 +820,6 @@ function buildBrawijaya() { // Jembatan Brawijaya — divided deck with a plante
     const sign = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.5, half * 2 - 1), new THREE.MeshBasicMaterial({ map: signTex })); sign.position.set(lx, pyH - 2.2, 0); grp.add(sign); // spans across the deck, text facing the traffic (±x along the bridge)
   };
   gateway(-B.half + 2, -1); gateway(B.half - 2, 1);
-  // traffic lights at the junctions at each end of the bridge (not across the deck) — roadside poles facing the approach
-  const traffic = (lx, side) => {
-    const face = lx < 0 ? -1 : 1, lz = side * (B.span + 1.4), arm = 2.4; // on the verge, off the carriageway
-    add(new THREE.BoxGeometry(0.24, 6.2, 0.24), lamp, lx, 3.1, lz); // pole
-    add(new THREE.BoxGeometry(arm, 0.15, 0.15), lamp, lx - face * arm / 2, 5.8, lz); // arm over the stop line
-    const hx = lx - face * arm;
-    add(new THREE.BoxGeometry(0.5, 1.45, 0.5), '#15181d', hx, 5.05, lz); // housing
-    add(new THREE.SphereGeometry(0.14, 8, 6), lam({ color: '#ef3b3b', emissive: '#6a1212' }), hx - face * 0.26, 5.5, lz);
-    add(new THREE.SphereGeometry(0.14, 8, 6), lam({ color: '#efc63b', emissive: '#6a5712' }), hx - face * 0.26, 5.05, lz);
-    add(new THREE.SphereGeometry(0.14, 8, 6), lam({ color: '#44cc77', emissive: '#126a30' }), hx - face * 0.26, 4.6, lz);
-    const wx = B.cx + B.dx * lx + B.ax * lz, wz = B.cz + B.dz * lx + B.az * lz; addSolid(wx - 0.3, wx + 0.3, wz - 0.3, wz + 0.3);
-  };
-  for (const lx of [-(B.half + 5), B.half + 5]) for (const side of [-1, 1]) traffic(lx, side);
   // median colliders (axis-aligned approximations along the gently angled deck)
   for (let t = -B.half + 4; t <= B.half - 4; t += 10) { const wx = B.cx + B.dx * t, wz = B.cz + B.dz * t; addSolid(wx - 1.3, wx + 1.3, wz - 1.3, wz + 1.3); }
   label3D('JEMBATAN BRAWIJAYA', B.cx, 13, B.cz, '#b07f14', '#fff', 1.3);
@@ -1381,19 +1405,19 @@ finishGrid();
 // ---- power lines: concrete poles along the main roads, cables hang from pole to pole (instanced poles, one line mesh) ----
 {
   const poles = [], wires = [], SP = 30, CAB = [[-1.0, 8.9], [0, 9.3], [1.0, 8.9], [-0.6, 8.0], [0.6, 8.0]];
-  const clear = (x, z) => [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].every(([dx, dz]) => !onRoad(x + dx, z + dz));
+  const clear = (x, z) => !REL.di(x, z, 2.2) && [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].every(([dx, dz]) => !onRoad(x + dx, z + dz, 0));
   const openSky = (a, b) => { for (let t = 0.15; t < 0.9; t += 0.15) { const k = cellOf(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (k >= 0 && HGT[k] > 7.5) return false; } return true; };
   for (const r of MAP.roads) {
-    if (r.c > 4 || r.b) continue; const p = r.p, off = r.w / 2 + 1.8; let prev = null, carry = SP * 0.5;
+    if (r.c > 4 || r.b) continue; const p = r.p, off = r.w / 2 + 0.35; let prev = null, carry = SP * 0.5;
     for (let i = 0; i < p.length - 2; i += 2) {
       const ax = p[i], az = p[i + 1], dx = p[i + 2] - ax, dz = p[i + 3] - az, L = Math.hypot(dx, dz); if (L < 0.5) continue;
       const ux = dx / L, uz = dz / L; let s = carry;
       for (; s < L; s += SP) {
         const x = ax + ux * s + uz * off, z = az + uz * s - ux * off;
-        if (poles.length < 900 && freeAt(x, z, 0.6) && clear(x, z)) {
+        if (poles.length < 900 && freeAt(x, z, 0.3) && clear(x, z)) {
           const pl = [x, z, uz, -ux]; // position + unit vector across the road (crossarm direction)
           if (prev && Math.hypot(x - prev[0], z - prev[1]) < SP * 1.6 && openSky(prev, pl)) wires.push([prev, pl]);
-          poles.push(pl); prev = pl; const k = cellOf(x, z); if (k >= 0) OCC[k] = 1;
+          poles.push(pl); prev = pl; addSolid(x - 0.2, x + 0.2, z - 0.2, z + 0.2); // stands at the kerb, the walking lane stays free
         } else prev = null; // gap: cables never jump over a missing pole
       }
       carry = s - L;
@@ -1422,7 +1446,7 @@ finishGrid();
 // ---- street + park trees (instanced; trunks block movement) ----
 {
   const spots = [];
-  const clearOfRoad = (x, z) => [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([dx, dz]) => !onRoad(x + dx, z + dz));
+  const clearOfRoad = (x, z) => !REL.di(x, z, 4) && [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([dx, dz]) => !onRoad(x + dx, z + dz, 0, true));
   const tryAdd = (x, z, s) => { if (spots.length < 1600 && freeAt(x, z, 1.4) && clearOfRoad(x, z)) { spots.push([x, z, s]); const k = cellOf(x, z); OCC[k] = 1; } };
   for (const pk of MAP.parks) { // scatter inside park polygons
     const p = pk.p; if (pk.k) continue; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -1437,7 +1461,7 @@ finishGrid();
       const ax = p[i], az = p[i + 1], dx = p[i + 2] - ax, dz = p[i + 3] - az, L = Math.hypot(dx, dz); if (L < 1) continue;
       for (let s = rr(4, 14); s < L; s += rr(14, 26)) {
         if (rand() > (r.c <= 3 ? 0.55 : 0.3)) continue;
-        const sg = rand() < 0.5 ? 1 : -1, off = r.w / 2 + 1.7;
+        const sg = rand() < 0.5 ? 1 : -1, off = r.w / 2 + PAV(r.c) + 1.3;
         tryAdd(ax + dx * s / L - dz / L * off * sg, az + dz * s / L + dx / L * off * sg, rr(0.8, 1.15));
       }
     }
@@ -1466,7 +1490,7 @@ for (let k = 0; k < OCC.length; k++) if ((ROADM[k] & 2) && OCC[k] && HGT[k] === 
 
 // ---- collision: prop AABBs + the building/water grid ----
 function collide(p, r) {
-  let hit = false; HIDUP?.block(p, r);
+  let hit = RAMBU?.block(p, r) || false; HIDUP?.block(p, r);
   for (const b of solids) {
     if (p.x + r < b.x0 || p.x - r > b.x1 || p.z + r < b.z0 || p.z - r > b.z1) continue;
     const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1);
@@ -1481,7 +1505,7 @@ function collide(p, r) {
   }
   // grid cells (OSM frame)
   let [u, v] = toImg(p.x, p.z); const u0 = u, v0 = v;
-  const solid = (i, j) => occUV(i, j) !== 0;
+  const solid = (i, j) => { const o = occUV(i, j); if (o !== -1 || !KOTA?.ready) return o !== 0; const [a, b, c, d] = KOTA.box; return i < a || i >= b || j < c || j >= d; }; // a city tile that is still loading is no wall; the edge of the map is
   if (solid(Math.floor(u), Math.floor(v))) { // stuck inside: hop to the nearest free cell
     let best = null;
     for (let rad = 1; rad < 12 && !best; rad++) for (let j = -rad; j <= rad; j++) for (let i = -rad; i <= rad; i++) {
@@ -1525,44 +1549,21 @@ function districtAt(x, z) {
 
 /* ---------------- characters (bentuk.js) ---------------- */
 const box = (w, h, d, mat, x = 0, y = 0, z = 0, parent) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); if (parent) parent.add(m); return m; };
-const makeChar = makePerson;
+// realistic people; if their files cannot load, the simple figures of bentuk.js take their place
+const makeChar = (await orangSiap) ? buatOrang : makePerson;
 // the player's own person: plain shirt (Dolan Mart items change its print), jeans, sneakers, a red sling bag
-const WARGA = { wear: true, bag: '#d9583e', pants: '#4b6a94', shoes: '#f4efe4', sole: '#e2583e', build: { h: 0.98, w: 1.04 } };
-function animChar(c, speed, dt, mode = 'walk') {
-  const p = c.parts;
-  p.head.rotation.set(0, 0, 0);
-  if (mode === 'ride') {
-    p.legL.rotation.x = p.legR.rotation.x = -1.35; p.kneeL.rotation.x = p.kneeR.rotation.x = 1.45;
-    p.armL.rotation.x = p.armR.rotation.x = -0.95; p.elbowL.rotation.x = p.elbowR.rotation.x = -0.45;
-    p.torso.rotation.set(0.12, 0, 0); p.pelvis.position.y = p.pelvisY; return;
-  }
-  if (c.gown) speed = Math.min(speed, 2.2);                 // a long skirt or sarong: small steps
-  c.phase += dt * (2 + speed * 1.15);
-  const th = c.phase, sn = Math.sin(th), PI = Math.PI;
-  const amp = clamp(speed / 6, 0, 1) * 0.8;
-  const rb = clamp((speed - 4.6) / 3, 0, 1);              // 0 = walk, 1 = full sprint
-  const L = (a, b) => a + (b - a) * rb;
-  const kick = (ph) => Math.max(0, Math.sin(ph - 0.3));   // heel flicks up behind after push-off
-  // legs: long stride, rear knee folds high, front leg reaches
-  p.legL.rotation.x = L(sn * amp, sn * 1.0 - 0.12);
-  p.legR.rotation.x = L(-sn * amp, -sn * 1.0 - 0.12);
-  p.kneeL.rotation.x = L(amp * (0.15 + Math.max(0, Math.sin(th - 0.9)) * 1.25), 0.3 + 1.75 * kick(th));
-  p.kneeR.rotation.x = L(amp * (0.15 + Math.max(0, Math.sin(th + PI - 0.9)) * 1.25), 0.3 + 1.75 * kick(th + PI));
-  // arms: pumping, elbows bent ~90 degrees when running
-  p.armL.rotation.x = L(-sn * amp * 0.85, -sn * 0.95 - 0.25);
-  p.armR.rotation.x = L(sn * amp * 0.85, sn * 0.95 - 0.25);
-  p.elbowL.rotation.x = L(-0.12 - amp * (0.3 + Math.max(0, -sn) * 0.6), -1.3 - 0.4 * Math.max(0, sn));
-  p.elbowR.rotation.x = L(-0.12 - amp * (0.3 + Math.max(0, sn) * 0.6), -1.3 - 0.4 * Math.max(0, -sn));
-  if (p.carry) { p.armL.rotation.x = p.armR.rotation.x = -0.9; p.elbowL.rotation.x = p.elbowR.rotation.x = -0.6; }
-  p.torso.rotation.set(L(amp * 0.12, 0.3), L(sn * amp * 0.12, sn * 0.18), 0);
-  p.pelvis.position.y = p.pelvisY + L(Math.abs(Math.cos(th)) * amp * 0.05, Math.abs(Math.cos(th)) * 0.1 - 0.05);
-  p.head.rotation.set(-0.24 * rb, -sn * amp * 0.08, 0);
-}
-
+const WARGA = { wear: true, badan: 'pm', bag: '#d9583e', pants: '#4b6a94', shoes: '#f4efe4', sole: '#e2583e', build: { h: 0.98, w: 1.04 } };
 // player look: merchandise from Dolan Mart (busana.js)
 const BUSANA = createBusana({ THREE, canvasTex });
-const applyLook = (c, pakai) => BUSANA.pakaikan(c, pakai);
+// and the free look (rupa.js): the body is built again only when a choice changed what it is made of
+const applyLook = (c, pakai, rupa = AKUN.rupa()) => {
+  let e = bersih(pakai); if (c.pinjam) e.topi = c.pinjam; if (c.kerja) { delete e.kaos; delete e.kostum; } e = sandang(e); // the uniform of a job covers styled clothes and costumes
+  const k = kunci(rupa, e), o = opsi(rupa, e); c.polos = o.shirt;
+  if (c.model && c.rupaKunci !== k) { rombak(c, o); c.rupaKunci = k; }
+  BUSANA.pakaikan(c, e, c.kerja);
+};
 const player = makeChar(WARGA);
+const seragam = (k) => { if (String(player.kerja || '') === String(k || '')) return; player.kerja = k; applyLook(player, AKUN.pakai()); }; // seragam kerja selama bertugas (misi.js, kopi.js)
 scene.add(player.group);
 const playerMarker = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.22, 16), new THREE.MeshBasicMaterial({ color: '#f2b53c' }));
 playerMarker.rotation.x = Math.PI; player.group.add(playerMarker);
@@ -1612,50 +1613,118 @@ function respawnAgent(ag, maxC, rMin, rMax) { const pool = edgesNear(maxC, rMin,
 
 /* ---------------- vehicles (shapes and driving feel: wahana.js) ---------------- */
 const bikes = [];
+const UK = {}, UKUR = (k) => (UK[k] ||= ukurKendaraan(k)); // true half length and width of each kind of vehicle; bw: half width of the body alone, without the mirrors; mid: how far the middle lies in front of the vehicle's own point
+function ukurKendaraan(k) {
+  const g = JENIS[k].buat('#ffffff'), v = new THREE.Vector3(); let hx = 0, z0 = 0, z1 = 0, bw = 0, q0 = 0; g.updateMatrixWorld(true);
+  g.traverse((m) => { const p = m.geometry?.attributes.position; if (p && !g.userData.ekor?.includes(m)) for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const x = Math.abs(v.x); hx = Math.max(hx, x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); if (v.y < 0.8) bw = Math.max(bw, x); } });
+  const hl = (z1 - z0) / 2, hw = Math.min(hx, hl / 1.5), mid = (z0 + z1) / 2; for (const m of g.userData.ekor || []) q0 = Math.min(q0, m.position.z - 1); // trailers: only counted when looking for a place to park
+  return { hl, hw, bw: JENIS[k].tutup ? Math.min(bw, hw) : hw, mid: Math.abs(mid) < 0.12 ? 0 : mid, ekor: q0 };
+}
+// buildings, trees and poles against a vehicle: a row of circles as wide as its body, so it can pass as close as it looks. Returns 2 for a head-on hit, 1 for a scrape
+function tabrakBadan(b) {
+  const { hl, bw, mid } = b.u, s = Math.sin(b.heading), c = Math.cos(b.heading), L = Math.max(0, hl - bw), n = Math.max(2, Math.ceil(hl / bw / 1.6)), q = new THREE.Vector3(); let hasil = 0;
+  for (let i = 0; i < n; i++) {
+    const m = mid + L * (1 - 2 * i / (n - 1)), x = b.pos.x + s * m, z = b.pos.z + c * m; q.set(x, b.pos.y, z); if (!collide(q, bw)) continue;
+    const dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz); b.pos.x += dx; b.pos.z += dz; if (d > 1e-5) hasil = Math.max(hasil, Math.abs(dx * s + dz * c) / d > 0.6 ? 2 : 1);
+  }
+  return hasil;
+}
+const bulatan = (x, z, h, u, v, out) => { const n = Math.max(1, Math.ceil(u.hl / u.hw)), L = Math.max(0, u.hl - u.hw); for (let i = 0; i < n; i++) { const f = u.mid + (n > 1 ? -L + 2 * L * i / (n - 1) : 0); out.push({ x: x + Math.sin(h) * f, z: z + Math.cos(h) * f, r: u.hw, v }); } }; // a vehicle as a row of circles
+const ekor = (b, out) => { for (const m of b.group.userData.ekor || []) { m.getWorldPosition(EK); const h = b.heading + m.rotation.y; for (const f of [-0.1, 0.9]) out.push({ x: EK.x + Math.sin(h) * f, z: EK.z + Math.cos(h) * f, r: 0.85, v: b === bike && P.onBike ? Math.abs(b.speed) : 0 }); } }, EK = new THREE.Vector3(); // the trailers of the little road train
+function penghalang() { // what the traffic must drive around or stop for: the player, every parked vehicle, the other players
+  const o = [], dekat = (x, z) => Math.hypot(x - P.pos.x, z - P.pos.z) < 200;
+  if (!P.onBike && P.pos.y < 3) o.push({ x: P.pos.x, z: P.pos.z, r: 0.4, v: P.speed || 0 });
+  for (const b of bikes) if (!b.kosong && !JENIS[b.k].air && b.pos.y < 3 && dekat(b.pos.x, b.pos.z)) bulatan(b.pos.x, b.pos.z, b.heading, b.u, b === bike && P.onBike ? Math.abs(b.speed) : 0, o), ekor(b, o);
+  for (const p of MP.peers.values()) if (p.y < 3 && dekat(p.x, p.z)) { if (p.onBike) bulatan(p.x, p.z, p.h, UKUR(p.k), p.spd, o); else o.push({ x: p.x, z: p.z, r: 0.4, v: p.spd }); }
+  return o;
+}
+const bebasParkir = (x, z, r) => freeAt(x, z, r) && !bikes.some((b) => { if (b.kosong) return false; const dx = x - b.pos.x, dz = z - b.pos.z; if (Math.abs(dx) > 9 || Math.abs(dz) > 9) return false; const s = Math.sin(b.heading), c = Math.cos(b.heading), m = dx * s + dz * c, u = b.u; return m < u.mid + u.hl + r && m > Math.min(u.mid - u.hl, u.ekor) - r && Math.abs(dx * c - dz * s) < b.u.hw + r; }); // walkers go around parked vehicles
 function addBike(x, z, heading, col, k = 'motor') {
-  const bk = { group: JENIS[k].buat(col), pos: new THREE.Vector3(x, groundY(x, z), z), heading, speed: 0, lean: 0, k };
+  const bk = { u: UKUR(k), group: JENIS[k].buat(col), pos: new THREE.Vector3(x, groundY(x, z), z), heading, speed: 0, lean: 0, k };
   scene.add(bk.group); bikes.push(bk); return bk;
+}
+// a mission that needs one kind of vehicle: the nearest one within 45 m, otherwise one is parked beside the road; each kind is parked only once and moved along
+const PINJAM = {};
+function tepiParkir(k, x, z, maks) { // [x, z, heading] of the nearest free kerb for this kind of vehicle
+  const u = UKUR(k), L = u.hl + Math.abs(u.mid);
+  const titik = []; // every 12 m along the streets, nearest first: the middle of a long street can be far away while its kerb is right here
+  for (const e of edgesNear(8, 0, 400, x, z)) { if (e.L < L * 2.4) continue; const n = Math.max(1, Math.floor((e.L - L * 2) / 12)); for (let i = 0; i < n; i++) { const p = agentPos({ e, from: e.one < 0 ? e.b : e.a, s: L + (e.L - L * 2) * (i + 0.5) / n }, e.w / 2 - u.hw - 0.25), D = Math.hypot(p[0] - x, p[1] - z); if (D < maks) titik.push([D, ...p]); } }
+  for (const [, px, pz, h] of titik.sort((a, b) => a[0] - b[0])) if ([-1, -0.5, 0, 0.5, 1].every((q) => bebasParkir(px + Math.sin(h) * L * q, pz + Math.cos(h) * L * q, u.hw + 0.1))) return [px, pz, h];
+  return null;
+}
+const parkirDi = (b, [x, z, h]) => { b.pos.set(x, groundY(x, z), z); b.heading = h; b.speed = 0; b.group.position.copy(b.pos); b.group.rotation.set(0, h, 0); b.kosong = false; b.group.visible = true; return b; };
+// rare bikes from the garage (misi.js): the owner calls one and Kang Parkir brings it to the nearest kerb; one at a time
+const LANGKA = {}; let panggilLagi = 0;
+const motorku = () => { const g = AKUN.garasi().filter((k) => JENIS[k]?.langka); return g.includes(save.motorku) ? save.motorku : g[0]; };
+function panggil(k = motorku()) {
+  if (!k || !AKUN.garasi().includes(k) || P.onBike) return P.onBike ? toast('Turun dulu dari kendaraanmu.', 2200) : undefined;
+  if (POLISI.dikejar()) return toast('Lagi dikejar begini, Kang Parkir tidak mau ikut-ikut.', 2600);
+  const sisa = Math.ceil((panggilLagi - performance.now()) / 1000); if (sisa > 0) return toast(`Kang Parkir masih jalan balik. ${sisa} detik lagi.`, 2200);
+  for (const b of Object.values(LANGKA)) { b.kosong = true; b.group.visible = false; }
+  const q = tepiParkir(k, P.pos.x, P.pos.z, 60); if (!q) return toast('Tidak ada tepi jalan yang kosong di sekitar sini. Coba lebih dekat ke jalan.', 2800);
+  parkirDi(LANGKA[k] ||= addBike(q[0], q[1], q[2], JENIS[k].warna, k), q); panggilLagi = performance.now() + 20000; save.motorku = k; persist(); sfx('whoosh', 0.4);
+  toast(`Kang Parkir: "Aman, Bos. Dua ribu." ${JENIS[k].nama} sudah di tepi jalan, ${Math.round(Math.hypot(q[0] - P.pos.x, q[1] - P.pos.z))} m darimu.`, 4000);
+}
+function siapkan(k, x, z) {
+  const dekat = bikes.filter((b) => b.k === k && !b.kosong && Math.hypot(b.pos.x - x, b.pos.z - z) < 45).sort((a, b) => Math.hypot(a.pos.x - x, a.pos.z - z) - Math.hypot(b.pos.x - x, b.pos.z - z))[0]; if (dekat) return dekat;
+  const q = tepiParkir(k, x, z, 260); if (!q) return null;
+  let b = PINJAM[k]; if (!b || b === bike) b = PINJAM[k] = addBike(...q, { angkot: '#f0b71f', pemadam: '#c4161c', bus: '#2b6fb3', roda3: '#a92a22', kelinci: '#2f9a4a' }[k] || '#2f7d6b', k);
+  return parkirDi(b, q);
 }
 // seat someone: [height, forward] from the vehicle's own point
 const dudukkan = (o, x, y, z, h, [dy, f]) => { o.position.set(x + Math.sin(h) * f, y + dy, z + Math.cos(h) * f); o.rotation.set(0, h, 0); };
+// two-wheelers do not stand on their own: when they stop, the rider's left foot goes down and the machine rests on it
+const tumpu = (g, k, v, dt) => { const u = g.userData, tuju = JENIS[k].naik?.supir.pos.tumpu && Math.abs(v) < 0.6 ? 1 : 0, t = u.tumpu ?? tuju; return u.tumpu = t + clamp(tuju - t, -dt * 5, dt * 3); };
 let bike = addBike(33, 6.5, Math.PI / 2, '#e9e6e0'); // the white one next to Texture Coffee
-MAP.bikes.forEach(([x, z, h], i) => addBike(x, z, h, ['#e2583e', '#3f8f83', '#5b8fd0', '#f2b53c', '#fff3dc', '#7fb352'][i % 6], ['motor', 'vespa', 'motor', 'sport'][i % 4]));
+MAP.bikes.forEach(([x, z, h], i) => addBike(x, z, h, ['#e2583e', '#3f8f83', '#5b8fd0', '#f2b53c', '#fff3dc', '#7fb352'][i % 6], ['motor', 'vespa', 'bebek', 'sport'][i % 4]));
 // parked cars: Texture Coffee, Stasiun Kediri forecourt, Jl. Dhoho roadside, Setiabudi corner (x, z, heading, colour, kind)
 for (const s of [[38, 9.5, Math.PI / 2, '#a3141b', 'mobil'], [312, -355.5, -3.1, '#e9e6e0', 'jip'], [105, -476.5, -0.12, '#8fbcd8', 'mobil'], [-132.4, -79.2, -0.02, '#c7d98a', 'balap']]) addBike(...s);
 
+// the map's bike spots are kerb points and many lie on the asphalt: move each to the nearest place where the whole vehicle is off the street
+const parkirAman = (b, x0 = b.pos.x, z0 = b.pos.z) => {
+  const { hw, mid, ekor: ek } = b.u, dep = mid + b.u.hl, blk = Math.min(mid - b.u.hl, ek), s = Math.sin(b.heading), c = Math.cos(b.heading);
+  const sah = (x, z) => { if (bridgeHalfWidth(x, z) || bikes.some((o) => o !== b && !o.kosong && Math.hypot(o.pos.x - x, o.pos.z - z) < o.u.hw + hw + 0.5)) return false; for (const f of [0, 0.25, 0.5, 0.75, 1]) for (const q of [-1, 1]) { const m = blk + (dep - blk) * f, u = x + s * m + c * hw * q, v = z + c * m - s * hw * q; if (!freeAt(u, v, 0.15) || onRoad(u, v, 0, true) || REL.di(u, v, 0.8)) return false; } return true; };
+  for (let r = 0; r < 70; r += r < 26 ? 0.5 : 2) for (let i = 0, n = r ? 16 : 1; i < n; i++) { const x = x0 + Math.sin(i * Math.PI / 8) * r, z = z0 + Math.cos(i * Math.PI / 8) * r; if (sah(x, z)) { b.pos.set(x, groundY(x, z), z); return true; } }
+  return false;
+};
+for (const b of bikes) parkirAman(b);
+
+bangunSungai(MAP.water);
+
 /* ---------------- NPC pedestrians ---------------- */
 const npcs = [];
-const PED = { maxC: 6, far: 120, r0: 20, r1: 90 };
+const PED = { far: 150, r0: 25, r1: 110 };
+const lihatV = new THREE.Vector3();
+function terlihat(x, z, jauh = 135) { // is this spot on screen, near enough to notice someone appear or vanish?
+  if (Math.hypot(x - camera.position.x, z - camera.position.z) > jauh) return false;
+  lihatV.set(x, 1, z).project(camera); return lihatV.z < 1 && Math.abs(lihatV.x) < 1.15 && Math.abs(lihatV.y) < 1.25;
+}
 for (let i = 0; i < 30; i++) {
   const c = makeChar(randomPerson(rand));
   scene.add(c.group);
-  const n = { c, spd: rr(1.1, 1.6), side: rand() < 0.5 ? 1 : -1 }; respawnAgent(n, PED.maxC, 0, PED.r1); npcs.push(n);
+  const n = { c, spd: rr(1.1, 1.6), x: null, coba: i * 0.03 }; c.group.visible = false; npcs.push(n);
 }
 
 /* ---------------- traffic ---------------- */
+const WARNA_MOBIL = { bus: ['#2b6fb3'], wisata: ['#e9eaea'], angkot: ['#f0b71f', '#2d7d4f', '#1f5fa8'], truk: ['#e0a51c', '#2a6db0'], pikap: ['#ececea', '#26282c', '#1d4f86'], jip: ['#4d5a3c', '#c9b98d', '#a92a22'] }; // paint as seen on real streets
 const cars = [];
-const riders = [], CAR = { maxC: 3, far: 170, r0: 60, r1: 150 }, RIDER = { maxC: 5, far: 170, r0: 60, r1: 150 };
-const jalur = (a) => a.e.w / 4; // vehicles keep to the middle of their own half
-function respawnKosong(ag, cfg, r0 = cfg.r0) { // like respawnAgent, but never on top of another vehicle
-  for (let t = 0; t < 8; t++) {
-    if (!respawnAgent(ag, cfg.maxC, r0, cfg.r1)) return false;
-    const [x, z] = agentPos(ag, jalur(ag)); ag.x = x; ag.z = z; ag.macet = 0; ag.terobos = 0;
-    if (![...cars, ...riders].some((o) => o !== ag && o.x != null && Math.hypot(o.x - x, o.z - z) < 9)) break;
-  }
-  return true;
-}
+const riders = [], CAR = { hl: 2.3, hw: 1, maxC: 3, far: 175, r0: 40, r1: 150 }, RIDER = { hl: 1.05, hw: 0.45, maxC: 5, far: 175, r0: 40, r1: 150 }; // hl, hw: half length and width
+let RAMBU = null; // traffic lights and level crossings: rambu.js, made after the train
+const LALIN = createLalin({ ADJ, vx, vz, edgesNear, owOK, owStart, terlihat, player: P.pos, warga: npcs, penyeberang: () => PEJALAN.nyebrang, penghalang, rambu: () => RAMBU }); // vehicles: lalin.js
 for (let i = 0; i < 18; i++) {
-  const k = ['mobil', 'jip', 'mobil', 'angkot', 'mobil', 'pikap', 'balap', 'mobil', 'jip'][i % 9], g = vehicle(geoLalin[k](['#fff3dc', '#e2583e', '#5b8fd0', '#f2b53c', '#3f8f83', '#f4a261', '#c86aa0'][i % 7]));
+  const k = ['mobil', 'keluarga', 'sedan', 'angkot', 'mobil', 'pikap', 'keluarga', 'truk', 'jip', 'mobil', 'bus', 'sedan', 'angkot', 'keluarga', 'pikap', 'wisata', 'mobil', 'sedan'][i % 18], g = buatLalin(k, WARNA_MOBIL[k]?.[i % WARNA_MOBIL[k].length] || ['#e9eaea', '#a9adb1', '#1f2125', '#7c1a1f', '#e9eaea', '#27425f', '#585c61'][i % 7]);
   scene.add(g);
-  const car = { g, k, spd: rr(9, 13), pri: i * 2, ow: true }; respawnKosong(car, CAR, 0); cars.push(car);
+  const car = { g, k, spd: rr(9, 13), ow: true }; g.visible = false; LALIN.tambah(car, { ...CAR, ...(k === 'bus' || k === 'wisata' ? { maxC: 2 } : {}), ...UKUR(k) }); cars.push(car);
 }
 // NPC motorbike riders
 for (let i = 0; i < 18; i++) {
-  const k = ['motor', 'vespa', 'motor', 'sport', 'motor', 'becak'][i % 6], g = vehicle(geoLalin[k](['#3f8f83', '#e2583e', '#5b8fd0', '#f2b53c', '#fff3dc', '#7fb352', '#c86aa0'][i % 7])); scene.add(g);
-  const ojol = i % 4 === 0, c = makeChar({ ...randomPerson(rand), style: 'short', scarf: null, hat: k === 'becak' ? 'caping' : 'helmet', bottom: 'long', shoes: '#3a3f4a', hatCol: ojol ? '#3f9b52' : pick(['#fff3dc', '#e2583e', '#5b8fd0', '#3d4658']), ...(ojol ? { shirt: '#3f9b52', sleeve: 'long' } : {}) });
+  const k = ['motor', 'vespa', 'bebek', 'laki', 'onthel', 'becak', 'bebekbaru', 'sport', 'motor', 'roda3', 'duatak', 'bebek', 'motor', 'vespa', 'bebekbaru', 'laki', 'onthel', 'sport'][i % 18], pelan = k === 'onthel' || k === 'becak', g = buatLalin(k, ['#1d1f23', '#b3222a', '#27508c', '#e9e8e4', '#3f8f83', '#6d7176', '#d4a017'][i % 7]); scene.add(g);
+  const ojol = i % 4 === 0 && ['motor', 'bebek', 'bebekbaru'].includes(k), c = makeChar({ ...randomPerson(rand), style: 'short', scarf: null, hat: pelan ? 'caping' : 'helmet', bottom: 'long', shoes: '#3a3f4a', hatCol: ojol ? '#3f9b52' : pick(['#fff3dc', '#e2583e', '#5b8fd0', '#3d4658']), ...(ojol ? { shirt: '#3f9b52', sleeve: 'long', atas: 'jaket', motif: '' } : {}) });
   scene.add(c.group);
-  const r = { g, c, k, spd: k === 'becak' ? rr(6, 7.5) : rr(8, 12), pri: i * 2 + 1, ow: true }; respawnKosong(r, RIDER, 0); riders.push(r);
+  const r = { g, c, k, spd: k === 'onthel' ? rr(4, 5) : k === 'becak' ? rr(5, 6) : k === 'roda3' ? rr(7, 9) : rr(8, 12), ow: true }; g.visible = c.group.visible = false; LALIN.tambah(r, { ...RIDER, ...UKUR(k) }); riders.push(r);
 }
+
+const PEJALAN = createPejalan({ ADJ, EDGES, vx, vz, freeAt: bebasParkir, onRoad, PAV, edgesNear, bridgeHalfWidth, brwOuter, lalin: () => [...cars, ...riders], player: P.pos, angLerp, terlihat, bebas: LALIN.bebas, rambu: () => RAMBU }); // walkers: pejalan.js
 
 /* ---------------- places in town ---------------- */
 const SPOT = { mart: [49.3, 24] }; // Dolan Mart front
@@ -1760,6 +1829,9 @@ function makeMarker(label, col, mat = markerCylMat) {
 // Dolan Mart: walk into the ring to shop
 const martMarker = makeMarker('D', '#ff9a6b');
 martMarker.grp.position.set(SPOT.mart[0], groundY(...SPOT.mart), SPOT.mart[1]); scene.add(martMarker.grp);
+// pintu Mall Alun-Alun: masuk ke lingkaran untuk masuk mall
+const mallMarker = makeMarker('M', '#2c8f86');
+mallMarker.grp.position.set(PINTU_MALL[0], groundY(PINTU_MALL[0], PINTU_MALL[1]), PINTU_MALL[1]); scene.add(mallMarker.grp);
 // direction arrow above player
 const arrow = new THREE.Mesh((() => { const g = new THREE.ConeGeometry(0.28, 0.7, 4); g.rotateX(Math.PI / 2); return g; })(), new THREE.MeshBasicMaterial({ color: '#ff3a2a' }));
 arrow.visible = false; scene.add(arrow);
@@ -1775,19 +1847,19 @@ function kerbFront(x, z) {
     for (let i = 0; i + 3 < p.length; i += 2) {
       const ax = p[i], az = p[i + 1], dx = p[i + 2] - ax, dz = p[i + 3] - az, L2 = dx * dx + dz * dz || 1;
       const t = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1), fx = ax + dx * t, fz = az + dz * t, d = Math.hypot(x - fx, z - fz);
-      if (!best || d < best.d) best = { d, fx, fz, dx, dz, w: r.w };
+      if (!best || d < best.d) best = { d, fx, fz, dx, dz, w: r.w, c: r.c };
     }
   }
   if (!best || best.d > 80) return [x, z];
   let ux = x - best.fx, uz = z - best.fz, m = Math.hypot(ux, uz);
   if (m < 0.5) { m = Math.hypot(best.dx, best.dz) || 1; ux = -best.dz; uz = best.dx; } // pin on the road: pick a side
-  const off = best.w / 2 + 1.8; let px = best.fx + ux / m * off, pz = best.fz + uz / m * off;
+  const off = best.w / 2 + (best.c <= 3 ? 1.35 : 0.9); let px = best.fx + ux / m * off, pz = best.fz + uz / m * off;
   // keep clear of the Dolan Mart marker
   const along = Math.hypot(best.dx, best.dz) || 1;
   for (let k = 0; k < 6 && KERB_AVOID.some(([ax, az]) => Math.hypot(ax - px, az - pz) < 3); k++) { px += best.dx / along * 1.5; pz += best.dz / along * 1.5; }
   // kerb inside a wall or obstacle: step back toward the road until the player can stand there
-  for (let k = 0; k < 12 && !freeAt(px, pz, 0.6); k++) { px -= ux / m * 0.4; pz -= uz / m * 0.4; }
-  return [px, pz];
+  // inside a wall, or on the asphalt of another street (junctions): the nearest pavement instead
+  return tepiAman(px, pz, 0.6) || tepiAman(px, pz, 0.45, 40) || [px, pz];
 }
 
 /* ---------------- partner coffee shops (Supabase game_places, see supabase/places.sql) ---------------- */
@@ -1848,10 +1920,12 @@ loadPlaces();
 const keys = {};
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
+  if (RUMAH.key(e)) return;
   if (TOKO.key(e)) return;
+  if (MALL.inside && !paused(true)) { if (MALL.key(e)) return; }
   if (e.code === 'KeyE' && !e.repeat) aksi();
   if (e.code === 'KeyF' && !e.repeat) toggleBike();
-  if (e.code === 'Escape') { closeMap(); if (placeOpen) closePlace(); MISI.tutup(); if (MART.open && !AKUN.terbuka()) MART.tutup(); }
+  if (e.code === 'Escape') { closeMap(); if (placeOpen) closePlace(); MISI.tutup(); if (RUPA.open) RUPA.tutup(); else if (MART.open && !AKUN.terbuka()) MART.tutup(); }
   if (e.code === 'KeyM' && started) { if (mapOpen()) closeMap(); else if (!paused()) openMap(); }
   if (e.code === 'Space') { if (!e.repeat) jump(); if (started && !paused()) e.preventDefault(); }
 });
@@ -1897,8 +1971,8 @@ const cam = { yaw: 0, pitch: 0.66, dist: 21, lastDrag: -10 }; // looks down on t
   const up = (e) => { pts.delete(e.pointerId); if (e.pointerId === id) id = null; };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 }
-function jump() { if (!DLG.on && !P.onBike && P.grounded) { P.vy = 6.2; P.grounded = false; } }
-function aksi() { if (paused() || DLG.on) return; if (MISI.aksi()) return; if (!P.onBike && !nearestBike(3) && masukTempat()) return; toggleBike(); }
+function jump() { if (!DLG.on && !P.onBike && P.grounded) { P.vy = 5.4; P.grounded = false; } }
+function aksi() { if (paused() || DLG.on) return; if (MISI.aksi()) return; if (!P.onBike && RUMAH.aksi()) return; if (!P.onBike && !nearestBike(3) && masukTempat()) return; toggleBike(); }
 const terbangKah = () => P.onBike && JENIS[bike.k].terbang;
 const diAir = () => P.onBike && JENIS[bike.k].air;
 // is (x, z) on open water? The polygons, not the collision grid: roads punch holes in the grid under every bridge
@@ -1910,10 +1984,12 @@ function airAt(x, z) {
   return AIR.list.some((q) => x > q.a && x < q.b && z > q.c && z < q.e && dlm(q.w.o) && !q.w.h.some(dlm));
 }
 // dry spot next to a jet ski to step off on, or null in the middle of the river
-function tepiDekat(x, z, R = 8) {
+function tepiDekat(x, z, R = 13) {
   for (let r = 1; r <= R; r += 0.5) for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, u = x + Math.sin(a) * r, v = z + Math.cos(a) * r; if (!airAt(u, v) && freeAt(u, v, 0.45) && !bridgeHalfWidth(u, v)) return [u, v]; }
   return null;
 }
+const pakaiHelm = () => P.onBike && JENIS[bike.k].ikon === 'M' && (HELM.has(AKUN.pakai().topi) || POLISI.pinjam > 0); // berani karena pakai helm: motor terbuka 5% lebih cepat
+let pesanHelm = false;
 function toggleBike() {
   if (paused() || DLG.on) return;
   if (P.onBike) {
@@ -1927,18 +2003,20 @@ function toggleBike() {
     return;
   }
   const nb = nearestBike(3);
+  if (!nb && motorku()) return panggil();
   if (!nb) return toast('Tidak ada kendaraan di dekatmu. Cari ikon M (motor) atau E (mobil) di radar.');
   bike = nb; P.onBike = true; $('enterTxt').textContent = 'Turun'; cam.yaw = bike.heading;
   if (bike.k === 'kuda') WAHANA.ketemu();
+  if (pakaiHelm() && !pesanHelm) { pesanHelm = true; toast('Pakai helm, jadi berani.', 1800); }
   if (diAir()) toast(isTouch ? 'Merapat ke tepi untuk turun.' : 'W gas, A/D belok. Merapat ke tepi untuk turun.', 3500);
   if (JENIS[bike.k].terbang) toast(isTouch ? 'Tahan Lompat untuk naik, tahan Lari untuk turun.' : 'Tahan Spasi untuk naik, tahan Shift untuk turun.', 4500);
 }
 function nearestBike(maxD) {
   let nb = null, nd = maxD;
-  for (const b of bikes) { if (b.kosong) continue; const d = Math.hypot(b.pos.x - P.pos.x, b.pos.z - P.pos.z) - (JENIS[b.k].air ? 2.6 : JENIS[b.k].r > 1 ? 1 : 0); if (d < nd) { nd = d; nb = b; } }
+  for (const b of bikes) { if (b.kosong) continue; const d = Math.hypot(b.pos.x - P.pos.x, b.pos.z - P.pos.z) - (JENIS[b.k].air ? 8 : JENIS[b.k].r > 1 ? 1 : 0); if (d < nd) { nd = d; nb = b; } }
   return nb;
 }
-// jet ski: slides on the river, the bank pushes it back, and it ducks out of sight under a bridge deck (decks lie at water level here)
+// jet ski: slides on the river, the bank and the bridge piers push it back; the decks are high enough to pass under
 function berlayar(dt, ix, iy) {
   const V = JENIS[bike.k], b = bike, t = clock.elapsedTime;
   if (iy > 0) b.speed += iy * V.acc * dt; else if (iy < 0) b.speed += iy * (b.speed > 0 ? V.brake : 6) * dt;
@@ -1946,19 +2024,19 @@ function berlayar(dt, ix, iy) {
   b.heading -= ix * V.turn * clamp(Math.abs(b.speed) / 7, iy ? 0.35 : 0, 1) * (b.speed < -0.5 ? -1 : 1) * dt;
   const k = Math.min(1, 2.6 * dt); b.vx = lerp(b.vx || 0, Math.sin(b.heading) * b.speed, k); b.vz = lerp(b.vz || 0, Math.cos(b.heading) * b.speed, k); // the hull drifts through a turn
   const x0 = b.pos.x, z0 = b.pos.z; let x = x0 + b.vx * dt, z = z0 + b.vz * dt, nx = 0, nz = 0;
-  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, s = Math.sin(a), c = Math.cos(a); if (!airAt(x + s * V.r, z + c * V.r)) { nx -= s; nz -= c; } }
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, s = Math.sin(a), c = Math.cos(a); if (!airAt(x + s * (V.r + 2.6), z + c * (V.r + 2.6)) || SUNGAI.pilarDi(x + s * V.r, z + c * V.r, 0.1)) { /* 2.6 m: the stone bank slopes into the river */ nx -= s; nz -= c; } }
   const L = Math.hypot(nx, nz);
   if (L > 0.01) { // touching the bank: slide along it, lose the speed that went into it
     nx /= L; nz /= L; const masuk = -(b.vx * nx + b.vz * nz);
     if (masuk > 0) { b.vx += nx * masuk; b.vz += nz * masuk; b.speed *= Math.exp(-(masuk / 5) * 6 * dt); if (masuk > 7) { b.speed *= 0.35; toast('Awas tepian!', 1000); } }
     x = x0 + b.vx * dt + nx * 2.5 * dt; z = z0 + b.vz * dt + nz * 2.5 * dt;
   }
-  if (airAt(x, z)) { b.pos.x = x; b.pos.z = z; } else { b.speed *= 0.5; b.vx = b.vz = 0; }
+  if (airAt(x, z) && !SUNGAI.pilarDi(x, z, 0.5)) { b.pos.x = x; b.pos.z = z; } else { b.speed *= 0.5; b.vx = b.vz = 0; }
   P.kx = P.kz = 0;
-  const bawah = bridgeHalfWidth(b.pos.x, b.pos.z) > 0, laju = Math.abs(b.speed) / V.max;
-  b.pos.y = lerp(b.pos.y, bawah ? -3 : 0.03 + Math.sin(t * 2.1) * 0.04 + laju * 0.1, Math.min(1, (bawah ? 16 : 9) * dt));
+  const laju = Math.abs(b.speed) / V.max;
+  b.pos.y = lerp(b.pos.y, MUKA + 0.03 + Math.sin(t * 2.1) * 0.04 + laju * 0.1, Math.min(1, 9 * dt));
   b.lean = lerp(b.lean, -ix * laju * 0.42, Math.min(1, 5 * dt)); b.angguk = lerp(b.angguk || 0, -laju * 0.13 + Math.sin(t * (3 + laju * 9)) * (0.015 + laju * 0.03), Math.min(1, 6 * dt));
-  P.pos.set(b.pos.x, 0, b.pos.z); P.heading = b.heading;
+  P.pos.set(b.pos.x, b.pos.y, b.pos.z); P.heading = b.heading;
   if (t - cam.lastDrag > 1.2 && (Math.abs(b.speed) > 1 || ix)) cam.yaw = angLerp(cam.yaw, b.heading, 2.4 * dt);
 }
 // helicopter: lift with Space, sink with Shift; roofs carry it, walls stop it
@@ -1983,9 +2061,8 @@ function terbang(dt, ix, iy) {
 /* ---------------- train: runs the OSM main line through Stasiun Kediri ---------------- */
 // One loco + 4 coaches. Cycle: enter from one end, stop at the station, leave, wait off-map,
 // then come back the other way. Touching it works like the traffic (hitTest in update()).
-const TRAIN = (() => {
-  const p = MAP.train; if (!p || p.length < 4) return null;
-  const pts = []; for (let i = 0; i < p.length; i += 2) pts.push([p[i], p[i + 1]]);
+function jalurKereta(p) {
+  const pts = []; for (let i = 0; i < p.length; i += 2) if (!i || Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]) > 0.05) pts.push([p[i], p[i + 1]]);
   const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const L = cum[cum.length - 1];
   const at = (s) => { // position + heading at arc length s (clamped to the line)
@@ -1997,27 +2074,14 @@ const TRAIN = (() => {
   const st = MAP.lm.find((l) => l.id === 'stasiun');
   let sSt = L / 2;
   if (st) { let bd = 1e9; for (let s = 0; s <= L; s += 2) { const [x, z] = at(s); const d = Math.hypot(x - st.x, z - st.z); if (d < bd) { bd = d; sSt = s; } } }
-  const N = 5, CAR = 14, GAP = 1.2, SP = CAR + GAP, LEN = N * SP;
-  const sideTex = (loco) => canvasTex(112, 32, (g) => {
-    g.fillStyle = loco ? '#d9622b' : '#e8e2d2'; g.fillRect(0, 0, 112, 32);
-    g.fillStyle = loco ? '#24313f' : '#2b3a55'; g.fillRect(0, 22, 112, 4); // stripe
-    g.fillStyle = '#1b2430';
-    if (loco) { g.fillRect(6, 7, 14, 9); g.fillRect(92, 7, 14, 9); g.fillStyle = '#9c4a22'; for (let x = 30; x < 84; x += 6) g.fillRect(x, 8, 3, 10); }
-    else { for (let x = 6; x < 106; x += 13) g.fillRect(x, 8, 9, 9); g.fillRect(0, 7, 3, 15); g.fillRect(109, 7, 3, 15); }
-  });
-  const texCoach = sideTex(false), texLoco = sideTex(true);
-  const geo = new THREE.BoxGeometry(2.9, 3.4, CAR), under = new THREE.BoxGeometry(2.2, 0.7, CAR - 2.5);
-  // BoxGeometry faces: +x, -x, +y, -y, +z, -z; on the ±x faces the texture's width runs along the car (z).
-  const cars = [];
-  for (let i = 0; i < N; i++) {
-    const loco = i === 0, side = lam({ map: loco ? texLoco : texCoach }), end = lam({ color: loco ? '#c4561f' : '#d6cfbd' }), roof = lam({ color: '#8a8f96' });
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(geo, [side, side, roof, end, end, end]); body.position.y = 2.75; g.add(body);
-    const u = new THREE.Mesh(under, lam({ color: '#202020' })); u.position.y = 0.75; g.add(u);
-    if (loco) { const w = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1), lam({ color: '#1b2430' })); w.position.set(0, 3.4, CAR / 2 + 0.01); g.add(w); }
-    g.visible = false; scene.add(g); cars.push(g);
-  }
-  return { L, at, sSt, N, SP, LEN, cars, dir: 1, head: -30, v: 13, state: 'run', wait: 25, honk: 0 };
+  return { L, at, sSt };
+}
+const TRAIN = (() => {
+  const p = MAP.train; if (!p || p.length < 4) return null; const { L, at, sSt } = jalurKereta(p);
+  const N = 6, SP = 15.1, LEN = N * SP;
+  const contoh = gerbong(), cars = Array.from({ length: N }, (_, i) => (i ? contoh.clone() : lokomotif())), krl = rangkaianKRL(N); // the diesel train and the electric one take turns
+  for (const g of [...cars, ...krl]) { g.castShadow = true; g.visible = false; scene.add(g); }
+  return { lain: krl, L, at, sSt, N, SP, LEN, cars, dir: 1, head: -30, v: 13, state: 'run', wait: 25, honk: 0 };
 })();
 let hornCtx = null;
 function horn() { // two-tone train horn (WebAudio, no asset needed)
@@ -2029,12 +2093,23 @@ function horn() { // two-tone train horn (WebAudio, no asset needed)
     for (const f of [311, 370]) { const o = hornCtx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(g); o.start(t); o.stop(t + 1.45); }
   } catch {}
 }
+function bel(k) { // one stroke of the crossing bell, k = loudness by distance
+  if (save.muted || k <= 0) return;
+  try {
+    hornCtx = hornCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = hornCtx.currentTime, g = hornCtx.createGain(); g.connect(hornCtx.destination); g.gain.setValueAtTime(0.07 * k * k, t); g.gain.exponentialRampToValueAtTime(0.0004, t + 0.38);
+    for (const f of [1046, 2637]) { const o = hornCtx.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(g); o.start(t); o.stop(t + 0.4); }
+  } catch {}
+}
+RAMBU = createRambu({ scene, EDGES, ADJ, vx, vz, owStart, rel: REL, tanah: groundY, addSolid, PAV, player: P.pos, kereta: () => TRAIN, bel, ulang: () => LALIN.tandai(),
+  jumlahSolid: () => solids.length, solidSejak: (n) => solids.slice(n), hapusSolid: (l) => { for (const b of l) { const i = solids.indexOf(b); if (i >= 0) solids.splice(i, 1); } } });
 function updateTrain(dt, hitTest) {
   const T = TRAIN; if (!T) return;
-  const VMAX = 13, ACC = 1.1;
+  const jauh = !(T.near < 520), VMAX = jauh ? 90 : 17, ACC = jauh ? 40 : 1.1; // nobody sees it far away: hurry along
+  if (!jauh && T.v > 17) T.v = 17;
   if (T.state === 'wait') { // off-map pause, then come back the other way
     T.wait -= dt; T.cars.forEach((c) => (c.visible = false));
-    if (T.wait <= 0) { T.state = 'run'; T.dir = -T.dir; T.head = T.dir > 0 ? -30 : T.L + 30; T.v = VMAX; T.stopped = false; }
+    if (T.wait <= 0) { T.state = 'run'; [T.cars, T.lain] = [T.lain, T.cars]; T.dir = -T.dir; T.head = T.dir > 0 ? -30 : T.L + 30; T.v = VMAX; T.stopped = false; }
     return;
   }
   // head = arc length of the loco's front; coaches trail behind it
@@ -2046,18 +2121,18 @@ function updateTrain(dt, hitTest) {
   if (T.state === 'run' && !T.stopped && toStop <= 0.2) { T.state = 'station'; T.wait = 18; T.v = 0; }
   if (T.state !== 'station') T.head += T.dir * T.v * dt;
   const tail = T.head - T.dir * T.LEN;
-  if ((T.dir > 0 && tail > T.L + 20) || (T.dir < 0 && tail < -20)) { T.state = 'wait'; T.wait = 35; return; }
+  if ((T.dir > 0 && tail > T.L + 20) || (T.dir < 0 && tail < -20)) { T.state = 'wait'; T.wait = 12; return; }
   let near = 1e9;
   for (let i = 0; i < T.N; i++) {
-    const mid = T.head - T.dir * (i * T.SP + 7), c = T.cars[i];
+    const mid = T.head - T.dir * (i * T.SP + 7.2), c = T.cars[i];
     c.visible = mid > 0 && mid < T.L;
     if (!c.visible) continue;
-    const [x, z, h0] = T.at(mid), h = T.dir > 0 ? h0 : h0 + Math.PI;
-    c.position.set(x, 0, z); c.rotation.y = h;
+    const [ax, az] = T.at(mid - T.dir * 4.9), [bx, bz] = T.at(mid + T.dir * 4.9), x = (ax + bx) / 2, z = (az + bz) / 2, h = Math.atan2(bx - ax, bz - az); // carried by its two bogies
+    c.position.set(x, 0.02, z); c.rotation.y = c.userData.balik ? h + Math.PI : h;
     near = Math.min(near, Math.hypot(x - P.pos.x, z - P.pos.z));
     hitTest(x, z, h, 7, 1.45, T.v, 'kereta');
   }
-  T.honk -= dt;
+  T.near = near; T.honk -= dt;
   if (near < 110 && T.v > 3 && T.honk <= 0) { horn(); T.honk = 22; }
 }
 
@@ -2128,11 +2203,11 @@ function drawRadar() {
   for (const [, x, z] of mapPins()) dot(x, z, '#2ad1c2', 3);
   if (TRAIN) for (const c of TRAIN.cars) if (c.visible) dot(c.position.x, c.position.z, '#d9622b', 2.5);
   for (const pl of PLACES) dot(pl.x, pl.z, '#2ad1c2', 4);
-  dot(20, 12, '#e2583e', 5.5, false, 'T'); dot(...SPOT.mart, '#e2583e', 6, true, 'D');
+  dot(20, 12, '#e2583e', 5.5, false, 'T'); dot(...SPOT.mart, '#e2583e', 6, true, 'D'); dot(PINTU_MALL[0], PINTU_MALL[1], '#2c8f86', 6, true, 'M'); dot(...RUMAH.pusat, '#b5543f', 6, true, 'R');
   { const ada = bikes.filter((b) => !b.kosong && !JENIS[b.k].rahasia && !(P.onBike && b === bike)), nb = P.onBike || !ada.length ? null : ada.reduce((a, b) => (Math.hypot(b.pos.x - px, b.pos.z - pz) < Math.hypot(a.pos.x - px, a.pos.z - pz) ? b : a));
     for (const b of ada) dot(b.pos.x, b.pos.z, '#ffffff', 5, b === nb, JENIS[b.k].ikon); }
   for (const pr of MP.peers.values()) dot(pr.x, pr.z, '#7ad7ff', 3.5);
-  for (const [x, z, col, s] of MISI.titik()) dot(x, z, col, 5.5, s === '★', s);
+  for (const [x, z, col, s] of [...MISI.titik(), ...POLISI.titik()]) dot(x, z, col, 5.5, s === '★', s);
   for (const s of TOKO.shops) dot(s.x, s.z, '#ffcf3a', 5, s === TOKO.target);
   // north tick on the rim
   { const a = Math.atan2(-(NORTH[0] * r[0] + NORTH[1] * r[1]), NORTH[0] * f[0] + NORTH[1] * f[1]); const nx = C - Math.sin(a) * 68, ny = C - Math.cos(a) * 68;
@@ -2209,6 +2284,8 @@ function drawMap() {
   }
   { const [x, y] = pin(20, 12, '#b3262a', 'T', 10); label('TEXTURE COFFEE', x, y + 24, '#b5412c', 12); }
   { const [x, y] = pin(...SPOT.mart, '#e2583e', 'D', 10); label('DOLAN MART', x, y + 24, '#b5412c', 12); }
+  { const [x, y] = pin(PINTU_MALL[0], PINTU_MALL[1], '#2c8f86', 'M', 10); label('MALL ALUN-ALUN', x, y + 24, '#1f6b64', 12); }
+  { const [x, y] = pin(...RUMAH.pusat, '#b5543f', 'R', 10); label('GRIYA PANJI ASRI', x, y + 24, '#8a3a2b', 12); }
   { const [x, y] = pin(BX, BZ, '#c8202c', 'H', 10); label('BANDARA GUDANG GARAM', x, y + 24, '#a3141b', 12); }
   for (const [mx, mz, col, s, nama] of MISI.titik()) { const [x, y] = pin(mx, mz, col, s === '★' ? '★' : s, 9); if (nama && (MV.zoom > 0.6 || s === '★')) label(nama, x, y - 13, '#7a4a10', 11); }
   // player
@@ -2242,9 +2319,9 @@ $('mapClose').onclick = closeMap;
 $('radarWrap').onclick = () => { if (started && !paused()) openMap(); };
 
 $('btnMute').onclick = () => { save.muted = !save.muted; persist(); applyMute(); };
-const paused = () => !started || mapOpen() || placeOpen || TOKO.busy() || AKUN.terbuka() || MART.open || MISI.open || !$('askBox').classList.contains('hidden') || CINE.on;
+const paused = (diMall = false) => !started || (MALL.inside && !diMall) || mapOpen() || placeOpen || TOKO.busy() || AKUN.terbuka() || RUMAH.busy() || MART.open || RUPA.open || MISI.open || !$('askBox').classList.contains('hidden') || CINE.on;
 
-let started = false;
+let started = false, AKUN_SIAP = Promise.resolve(); // settles when the stored session was checked
 /* ---------------- dialogs and start ---------------- */
 function ask(title, text, okLabel, noLabel = 'Batal', altLabel = '') { // resolves true, false, or 'lain' for the optional middle button
   releaseInput();
@@ -2253,6 +2330,7 @@ function ask(title, text, okLabel, noLabel = 'Batal', altLabel = '') { // resolv
 }
 const keMart = () => { TOKO.guide({ name: 'Dolan Mart', x: SPOT.mart[0], z: SPOT.mart[1] }); toast('Ikuti panahnya ke Dolan Mart.', 2800); };
 $('coins').onclick = () => { if (!paused() && !DLG.on) AKUN.bukaDompet(); };
+$('dpPulang').onclick = async () => { $('dompet').classList.add('hidden'); const [x, z, punya] = await RUMAH.tujuan(); TOKO.guide({ name: punya ? 'Rumahmu' : 'Griya Panji Asri', x, z }); toast(punya ? 'Ikuti panahnya, pulang.' : 'Kamu belum punya rumah. Ikuti panahnya ke pos satpam Griya Panji Asri.', 3600); };
 $('dpMart').onclick = () => { $('dompet').classList.add('hidden'); keMart(); };
 $('btnPlay').onclick = () => {
   if (started) return;
@@ -2260,7 +2338,8 @@ $('btnPlay').onclick = () => {
   applyMute(); updateHUD(); applyLook(player, AKUN.pakai()); mpJoin();
   if (isTouch) { try { const luar = window.top; luar.document.documentElement.requestFullscreen?.()?.then?.(() => luar.screen.orientation?.lock?.('landscape')?.catch?.(() => {}))?.catch?.(() => {}); } catch (e) {} }
   const [gx, gz, gh] = homePos(); P.pos.set(gx, 0, gz); P.heading = gh; cam.yaw = gh;
-  playCutscene(() => playIntro(() => toast('Tekan Misi untuk melihat siapa yang butuh bantuan.', 4500)));
+  // first the player chooses who goes for a stroll (accounts that already chose skip this), then the opening
+  AKUN_SIAP.then(() => AKUN.tawarRupa()).catch((e) => console.warn('rupa', e)).then(() => playCutscene(() => playIntro(() => toast('Tekan Misi untuk melihat siapa yang butuh bantuan.', 4500))));
 };
 
 /* ---------------- opening cutscene ---------------- */
@@ -2409,7 +2488,7 @@ function mpState(p) {
     MP.peers.set(p.id, pr);
   }
   Object.assign(pr, { tx: p.x, tz: p.z, ty: +p.y || 0, th: +p.h || 0, spd: +p.s || 0, onBike: !!KODE[+p.b - 1], k: KODE[+p.b - 1], seen: performance.now() });
-  const ek = JSON.stringify(p.eq || {}); if (ek !== pr.eqKey) { pr.eqKey = ek; applyLook(pr.c, bersih(p.eq)); }
+  const ek = JSON.stringify(p.eq || {}) + p.rp; if (ek !== pr.eqKey) { pr.eqKey = ek; applyLook(pr.c, bersih(p.eq), dariKode(p.rp)); }
   const name = String(p.n || 'Pemain').slice(0, 24), nk = name;
   pr.name = name;
   if (nk !== pr.nameKey) { pr.nameKey = nk; setPeerLabel(pr, name); }
@@ -2425,22 +2504,22 @@ function setPeerLabel(pr, name) {
   g.font = 'bold 20px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#3b2a20'; g.strokeText(name, 96, 22); g.fillStyle = '#fff'; g.fillText(name, 96, 22);
   tex.needsUpdate = true;
 }
-function mpDrop(id) { const pr = MP.peers.get(id); if (!pr) return; BUSANA.lepas(pr.c); scene.remove(pr.c.group); if (pr.bike) scene.remove(pr.bike); MP.peers.delete(id); }
+function mpDrop(id) { const pr = MP.peers.get(id); if (!pr) return; BUSANA.lepas(pr.c); scene.remove(pr.c.group); pr.c.buang?.(); if (pr.bike) scene.remove(pr.bike); MP.peers.delete(id); }
 const emoteTex = EMOTES.map((e) => canvasTex(64, 64, (g) => {
   g.fillStyle = '#fff'; g.beginPath(); g.arc(32, 28, 24, 0, 7); g.fill(); g.beginPath(); g.moveTo(26, 48); g.lineTo(32, 62); g.lineTo(38, 48); g.fill();
   g.font = '30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 32, 30);
 }, false));
 function showEmote(c, k) {
   if (c.emote) c.group.remove(c.emote.sp);
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emoteTex[k], depthWrite: false, transparent: true })); sp.scale.setScalar(0.8); sp.position.y = 3.1; c.group.add(sp);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emoteTex[k], depthWrite: false, transparent: true })); sp.scale.setScalar(0.6); sp.position.y = 2.3; c.group.add(sp);
   c.emote = { k, t: 2.6, sp };
 }
 function emotePose(c, dt) {
   const e = c.emote; if (!e) return;
   e.t -= dt; if (e.t <= 0) { c.group.remove(e.sp); c.emote = null; return; }
   const p = c.parts, s = Math.sin(clock.elapsedTime * 10);
-  if (e.k === 0) { p.armR.rotation.x = -2.7; p.elbowR.rotation.x = -0.5 + s * 0.45; }
-  else if (e.k === 1) { p.armR.rotation.x = -1.4; p.elbowR.rotation.x = -1.3; }
+  if (e.k === 0) lambai(c, 2.6 - e.t, Math.min(1, e.t / 0.35, (2.6 - e.t) / 0.35));
+  else if (e.k === 1) { p.armR.rotation.x = -1.0; p.elbowR.rotation.x = -1.1; }
   else if (e.k === 2) p.head.rotation.x = 0.15 * s;
   else { p.armL.rotation.x = -2.3 + s * 0.5; p.armR.rotation.x = -2.3 - s * 0.5; p.torso.rotation.z = s * 0.15; p.pelvis.position.y = p.pelvisY + Math.abs(s) * 0.05; }
 }
@@ -2461,7 +2540,7 @@ function mpUpdate(dt) {
     if ((key !== MP.last && MP.sendT <= 0) || MP.sendT <= -2.75) {
       MP.sendT = 0.25; MP.last = key;
       MP.ch.send({ type: 'broadcast', event: 's', payload: { id: MP.id, n: MP.name, x, z, y: +y.toFixed(2), h: +h.toFixed(3),
-        s: +(P.onBike ? Math.abs(bike.speed) : P.speed).toFixed(1), b: P.onBike ? KODE.indexOf(bike.k) + 1 : 0, eq: AKUN.pakai() } });
+        s: +(P.onBike ? Math.abs(bike.speed) : P.speed).toFixed(1), b: P.onBike ? KODE.indexOf(bike.k) + 1 : 0, eq: AKUN.pakai(), rp: kode(AKUN.rupa()) } });
     }
   }
   const now = performance.now(), k = Math.min(1, 8 * dt);
@@ -2473,10 +2552,10 @@ function mpUpdate(dt) {
     if (pr.onBike) {
       if (pr.bike && pr.bikeK !== pr.k) { scene.remove(pr.bike); pr.bike = null; }
       if (!pr.bike) { pr.bike = JENIS[pr.k].buat('#5b8fd0'); pr.bikeK = pr.k; scene.add(pr.bike); }
-      g.visible = !far && !JENIS[pr.k].tutup; if (!far) pr.bike.userData.gerak?.(dt, pr.spd, true);
+      g.visible = !far && !JENIS[pr.k].tutup; if (!far) { pr.bike.userData.gerak?.(dt, pr.spd, true); jalankan(pr.bike, dt, pr.spd, pr.h); }
       pr.bike.visible = !far; pr.bike.position.set(pr.x, pr.y, pr.z); pr.bike.rotation.set(0, pr.h, 0);
-      dudukkan(g, pr.x, pr.y, pr.z, pr.h, JENIS[pr.k].duduk || [0, 0]);
-      if (!far) animChar(pr.c, 0, dt, 'ride');
+      dudukkan(g, pr.x, pr.y, pr.z, pr.h, JENIS[pr.k].duduk || [0, 0]); const kk = tumpu(pr.bike, pr.k, pr.spd, dt); pr.bike.rotateZ(-MIRING * kk); g.rotateZ(-MIRING * kk);
+      if (!far) animChar(pr.c, 0, dt, 'ride', JENIS[pr.k].naik?.supir, pr.bike?.userData.fase, pr.bike?.userData.jalan, kk);
     } else {
       if (pr.bike) { scene.remove(pr.bike); pr.bike = null; }
       g.position.set(pr.x, pr.y, pr.z); g.rotation.set(0, pr.h, 0);
@@ -2495,11 +2574,11 @@ addEventListener('keydown', (e) => { if (e.code === 'KeyQ' && !e.repeat) sapa();
 $('btnSapa').addEventListener('pointerdown', (e) => { e.stopPropagation(); sapa(); });
 
 /* ---------------- the rest of the city + shops ---------------- */
-LANDMARK = createLandmark({ scene, canvasTex, lam, trunkGeo, leafGeo, trunkMat, leafMats, roads: () => MAP.roads });
-KOTA = createKota({ landmark: LANDMARK, THREE, scene, GeoBuf, addStrip, offsetLine, shapeGeo, lam, toOsm, toGame, crop: MAP.crop, IMG_FROM_GAME, CLS_W, trunkGeo, leafGeo, trunkMat, WALLC, TILEC: TILE, FLATC: FLAT, addRoof, gedung: GEDUNG, isShop, cleared: CLEAR, noRail, onewayHit,
+LANDMARK = createLandmark({ wallMat: wallMatV, scene, canvasTex, lam, trunkGeo, leafGeo, trunkMat, leafMats, roads: () => MAP.roads });
+KOTA = createKota({ landmark: LANDMARK, THREE, scene, GeoBuf, addStrip, offsetLine, shapeGeo, lam, toOsm, toGame, crop: MAP.crop, IMG_FROM_GAME, CLS_W, trunkGeo, leafGeo, trunkMat, WALLC, TILEC: TILE, FLATC: FLAT, PAV, pavR, koridor, pangkas, addRoof, gedung: GEDUNG, isShop, cleared: CLEAR, noRail, onewayHit,
   mats: { side: sideMat, serv: lam({ map: T.side, color: '#f0e4cc' }), minor: lam({ map: T.asphalt, color: '#fff2e0' }), major: lam({ map: T.asphalt }), dash: lam({ color: '#fff6dc' }), ballast: lam({ color: '#6a625a' }), rail: lam({ color: '#a0a0a0' }),
     bridge: lam({ color: '#d8d2c4', side: THREE.DoubleSide }), wall: wallMatV, roof: roofMatV, flat: flatMatV, grass: grassMat, pitch: lam({ map: T.grass, color: '#c8ffb0' }), field: lam({ map: T.grass, color: '#d6ff9a' }), leaf: leafMats[1], water: lam({ map: riverTex, emissive: '#10262a' }) },
-  addRoads: (roads, names) => { MAP.core = MAP.roads.slice(); MAP.edge = MAP.core.filter((r) => { if (r.c >= 8) return false; for (let i = 0; i < r.p.length; i += 2) if (cellOf(r.p[i], r.p[i + 1]) < 0) return true; return false; }); MAP.names = names; for (const r of roads) { MAP.roads.push(r); hashRoad(r); } if (KOTA.base.river.length) MAP.river = KOTA.base.river; },
+  addRails: (list) => { REL.tambah(list); REL.gambar(); MAP.rails.push(...list); if (TRAIN) { const [x, z] = TRAIN.at(TRAIN.head), q = jalurKereta(sambung(MAP.train, list)); Object.assign(TRAIN, q); let bd = 1e9; for (let s = 0; s < q.L; s += 2) { const [a, b] = q.at(s), D = Math.hypot(a - x, b - z); if (D < bd) { bd = D; TRAIN.head = s; } } } }, diRel: REL.di, addRoads: (roads, names) => { MAP.core = MAP.roads.slice(); MAP.edge = MAP.core.filter((r) => { if (r.c >= 8) return false; for (let i = 0; i < r.p.length; i += 2) if (cellOf(r.p[i], r.p[i + 1]) < 0) return true; return false; }); MAP.names = names; for (const r of roads) { MAP.roads.push(r); hashRoad(r); } if (KOTA.base.river.length) MAP.river = KOTA.base.river; },
   addGraph: (v, e) => { for (const q of v) GV.push(q); addEdges(e); } });
 // jump to a place far away: wait for its buildings first, so nobody lands inside a wall
 async function teleport(x, z, h = 0) {
@@ -2528,17 +2607,21 @@ function wallAt(s) {
   return [best[1], best[2], nx, nz, w, y];
 }
 const nameKey = (n) => n.toLowerCase().replace(/[^a-z0-9]/g, '');
-const TEMPAT = createTempat({ THREE, scene, P, wallAt, freeAt, groundY, ringGeo: markerGeo, ringMat: markerCylMat, bisa: (p) => TOKO.bisa(p),
+const TEMPAT = createTempat({ depan: LANDMARK.depan, THREE, scene, P, wallAt, freeAt, onRoad, heightAt, groundY, ringGeo: markerGeo, ringMat: markerCylMat, bisa: (p) => TOKO.bisa(p),
   onPintu: (p) => { if (paused() || DLG.on || MISI.sibuk() || P.onBike) return false; tokoBelum(p); return true; }, // riding past or running an errand never opens it
   taken: (p) => TOKO.shops.some((s) => Math.hypot(s.gx - p.gx, s.gz - p.gz) < 60 && (nameKey(p.name).includes(nameKey(s.name).slice(0, 10)) || Math.hypot(s.gx - p.gx, s.gz - p.gz) < 4)),
   onNear: (p) => { $('tpNear').classList.toggle('hidden', !p); if (p) { $('tpnName').textContent = `${CAT[p.cat][3]} ${p.name}`; $('tpnInfo').textContent = [CAT[p.cat][0], p.street, p.mine ? 'usulanmu' : p.sure ? '' : 'belum dicek'].filter(Boolean).join(' · '); const buka = TOKO.bisa(p); $('tpnBelum').classList.toggle('hidden', !buka); $('tpnMasuk').classList.toggle('hidden', !buka); $('tpnFix').textContent = buka ? 'Daftarkan toko ini' : 'Toko saya / salah?'; $('tpnMap').href = TEMPAT.gmaps(p); } } });
-const TOKO = createToko({ kopi: () => KOPI, daftar: (p) => PASANG.open(p, 'klaim'), tempat: TEMPAT, CAT, THREE, $, NET, scene, renderer, camera, P, cam, keys, stick, player, save, persist, esc, fmt, toast, say, sfx, lam, canvasTex, makeChar, animChar, applyLook, makeMarker, box, arrow, addBike, freeAt, groundY,
+const TOKO = createToko({ mall: () => MALL, kopi: () => KOPI, daftar: (p) => PASANG.open(p, 'klaim'), tempat: TEMPAT, CAT, THREE, $, NET, scene, renderer, camera, P, cam, keys, stick, player, save, persist, esc, fmt, toast, say, sfx, lam, canvasTex, makeChar, animChar, applyLook, makeMarker, box, arrow, addBike, freeAt, groundY,
   latLonToGame, kerbFront, findBld, teleport, releaseInput, openMap, isTouch, running: () => runToggle, look: () => AKUN.pakai(), playerName: () => AKUN.nama(), cityReady: () => KOTA.ready, roadNameAt, merge, G, propMat, randomPerson, showEmote, emotePose, addSolid, WARGA });
 SHOPS = () => TOKO.shops;
-const KOPI = createKopi({ $, esc, fmt, toast, sfx, AKUN });
-const PASANG = createPasang({ $, P, save, persist, toast, CAT, tempat: TEMPAT, latLonToGame, roadNameAt, teleport, releaseInput, inCity: (x, z) => KOTA.inCity(x, z),
+const KOPI = createKopi({ $, esc, fmt, toast, sfx, AKUN, seragam });
+const PASANG = createPasang({ AKUN, NET, onKirim: () => LAPAK?.cek(true), $, P, save, persist, toast, CAT, tempat: TEMPAT, latLonToGame, roadNameAt, teleport, releaseInput, inCity: (x, z) => KOTA.inCity(x, z),
   gameToLatLon: (x, z) => { const [ox, oz] = toOsm(x, z); return [GEO.lat0 - oz / GEO.kz, GEO.lon0 + ox / GEO.kx]; },
   buildings: (x, z, R) => [...BLD.filter((b) => !b.cut && Math.hypot(b.cx - x, b.cz - z) < R), ...(KOTA.ready ? KOTA.near(x, z, R).bld.filter((b) => Math.hypot(b.cx - x, b.cz - z) < R + 40) : [])] });
+const MALL = createMall({ $, P, cam, keys, stick, lam, canvasTex, renderer, camera, toast, esc, TOKO, NET, scene, langit: skyGroup, atap: LANDMARK.atap, pintu: PINTU_MALL, makeChar, animChar, applyLook, look: () => AKUN.pakai(), WARGA, randomPerson, releaseInput, running: () => runToggle, sfx, sibuk: () => paused(true), ajukan: (l, u) => LAPAK.ajukan(l, u), lapak: () => LAPAK.buka(), perabot: () => RUMAH.bukaKios() });
+const RUMAH = createRumah({ TEMBUS, aksi, THREE, $, P, cam, keys, stick, lam, canvasTex, renderer, camera, toast, big, esc, fmt, NET, AKUN, ask, sfx, merge, G, propMat, scene, solids, makeChar, animChar, applyLook, emotePose, showEmote, look: () => AKUN.pakai(), WARGA, releaseInput, running: () => runToggle });
+LAPAK = createLapak({ $, NET, AKUN, MALL, TOKO, esc, fmt, toast, ask, save, persist, releaseInput });
+MALL.muat();
 $('btnPasang').onclick = () => { $('cari').classList.add('hidden'); PASANG.open(); };
 // a business that is not in the database yet: say so, then let the player look inside or register it
 async function tokoBelum(p) {
@@ -2548,22 +2631,77 @@ async function tokoBelum(p) {
 const masukTempat = () => { if (TOKO.busy() || paused() || !TOKO.bisa(TEMPAT.near)) return false; if (P.onBike) toggleBike(); if (!P.onBike) TOKO.masuk(TEMPAT.near); return true; };
 $('tpnMasuk').onclick = masukTempat;
 $('tpnFix').onclick = () => { if (!TOKO.busy()) PASANG.open(TEMPAT.near?.mine ? null : TEMPAT.near); };
-KOTA.load().catch((e) => console.warn('kota', e)).then(() => { LOAD.city = 0.6; LOAD.show(); return Promise.allSettled([TOKO.load().then(async () => { const s = TOKO.shops[0]; if (!s) return; await KOTA.settle(s.x, s.z); TOKO.front(s); const [x, z, h] = homePos(); P.pos.set(x, 0, z); P.heading = h; }), TEMPAT.load().then(() => PASANG.restore()).catch((e) => console.warn('tempat', e))]); }).finally(() => { LOAD.city = 1; LOAD.show(); LOAD.done(); });
+KOTA.load().catch((e) => console.warn('kota', e)).then(() => { bangunSungai([...MAP.water, ...KOTA.water]); LOAD.city = 0.6; LOAD.show(); return Promise.allSettled([TOKO.load().then(async () => { const s = TOKO.shops[0]; if (!s) return; await KOTA.settle(s.x, s.z); TOKO.front(s); const [x, z, h] = homePos(); P.pos.set(x, 0, z); P.heading = h; }), TEMPAT.load().then(() => PASANG.restore()).catch((e) => console.warn('tempat', e))]); }).finally(() => { LOAD.city = 1; LOAD.show(); LOAD.done(); });
 
-HIDUP = createHidup({ THREE, scene, P, freeAt, lam, canvasTex, merge, G, propMat, crownGeo, MAP, KOTA: () => KOTA, BLD, LOT: CAFE_LOT, wallMat: wallMatV, gedMat: GEDUNG.wallMat, hemi, dir, sky: skyMat, fog: scene.fog, WIND, makeChar, randomPerson, animChar, emotePose, toast, sfx,
+const ACARA = createAcara({ THREE, scene, P, canvasTex, lam, merge, G, propMat, freeAt, onRoad, edgesNear, vx, vz, addSolid, solids, event: () => MISI.EVENT });
+HIDUP = createHidup({ hias: () => ACARA.warna(), diRel: REL.di, THREE, scene, P, freeAt, lam, canvasTex, merge, G, propMat, crownGeo, MAP, KOTA: () => KOTA, BLD, LOT: CAFE_LOT, wallMat: wallMatV, gedMat: GEDUNG.wallMat, hemi, dir, sky: skyMat, fog: scene.fog, WIND, makeChar, randomPerson, animChar, emotePose, toast, sfx,
   places: (x, z, r) => (TEMPAT.ready ? TEMPAT.around(x, z, r) : []), shops: () => TOKO.shops, low: () => GFX.i > 1, minute: () => gameMin, bikeSpeed: () => (diAir() ? 0 : bike?.speed || 0), vehicles: () => [...cars, ...riders], clear: [...CLEAR, ...LANDMARK.area] });
 
 /* ---------------- vehicles to borrow, Dolan Mart, missions ---------------- */
 let martSkip = false; // the shop does not reopen until the player has left the ring
-const WAHANA = createWahana({ scene, P, bikes, addBike, edgesNear, agentPos, freeAt, onRoad, canvasTex, lam, addSolid, save, persist, big, toast, sfx, naik: () => (P.onBike ? bike : null) });
-const MART = createMart({ TEMBUS, THREE, $, AKUN, BUSANA, NET, esc, fmt, toast, sfx, ask, animChar, renderer, makeChar: () => makeChar(WARGA), releaseInput, onTutup: () => { martSkip = true; } });
-const MISI = createMisi({ THREE, scene, P, $, AKUN, TOKO, NET, BUSANA, makePerson, animChar, randomPerson, emotePose, showEmote, makeMarker, player, say, ask, toast, big, sfx, fmt, esc, kerbFront, freeAt, onRoad, edgesNear, agentPos, advance, roadNameAt, merge, G, propMat, BANDARA, JENIS, save, releaseInput, groundY, bike: () => bike, paused, aksi, cine: () => CINE.on });
+const polisiMat = propMat(); const WAHANA = createWahana({ catat: (apa) => catatTemuan(apa), diRel: REL.di, bridgeHalfWidth, scene, P, bikes, addBike, edgesNear, agentPos, freeAt, onRoad, canvasTex, lam, addSolid, save, persist, big, toast, sfx, naik: () => (P.onBike ? bike : null) });
+const catatTemuan = (apa) => { if (AKUN.me && 'punya' in AKUN.me && !AKUN.garasi().includes(apa)) NET?.temu(apa).then((a) => AKUN.perbarui(a)).catch((e) => console.warn('temuan', e)); }; // needs an account; costs and pays nothing
+const POLISI = createPolisi({ THREE, scene, P, JENIS, G, mesh: (p) => new THREE.Mesh(merge(p), polisiMat), canvasTex, freeAt, onRoad, edgesNear, agentPos, groundY, makeChar, animChar, dudukkan, jalankan, tumpu, MIRING, toast, say, emotePose, showEmote,
+  bike: () => bike, laju: () => (P.onBike ? Math.abs(bike.speed) : P.speed || 0), helm: pakaiHelm, sibuk: () => MISI.sibuk() || DLG.on, pinjam: (ya) => { player.pinjam = ya ? 'helm_pinjam' : null; applyLook(player, AKUN.pakai()); },
+  teladan: () => { const baru = !AKUN.garasi().includes('teladan'); catatTemuan('teladan'); if (baru) big('Warga Teladan', 'Stempel dari Pak Pol. Tidak ada koinnya, cuma bangganya.', false, 3600); } });
+const gantiRupa = (cb) => RUPA.buka({ cb });
+const RUPA = createRupa({ TEMBUS, THREE, $, AKUN, BUSANA, NET, toast, sfx, animChar, renderer, applyLook, makeChar: () => makeChar(WARGA), releaseInput });
+const MART = createMart({ applyLook, gantiRupa, TEMBUS, THREE, $, AKUN, BUSANA, NET, esc, fmt, toast, sfx, ask, animChar, renderer, makeChar: (o) => makeChar({ ...WARGA, ...o }), releaseInput, onTutup: () => { martSkip = true; } });
+const MISI = createMisi({ isTouch, polisi: () => POLISI, panggil, collide, depan: LANDMARK.depan, diRel: REL.di, canvasTex, cam, toggleBike, seragam, bridgeHalfWidth, THREE, scene, P, $, AKUN, TOKO, NET, BUSANA, makePerson: makeChar, animChar, randomPerson, emotePose, showEmote, makeMarker, player, say, ask, toast, big, sfx, fmt, esc, kerbFront, freeAt, onRoad, edgesNear, agentPos, advance, roadNameAt, merge, G, propMat, BANDARA, JENIS, save, releaseInput, groundY, siapkan, bike: () => bike, paused, aksi, cine: () => CINE.on, tenant: () => MALL.tenant, pintuMall: () => ({ x: PINTU_MALL[0], z: PINTU_MALL[1] }) });
 
 /* ---------------- update loop ---------------- */
 const clock = new THREE.Clock();
 let gameMin = 8 * 60;
 const tmpV = new THREE.Vector3();
 
+// lalu lintas dan pejalan kaki; juga jalan saat pemain melihat kota dari atap mall
+function jalanan(dt, hitTest) {
+  const pindah = Math.hypot(P.pos.x - (npcs.px ?? 1e9), P.pos.z - (npcs.pz ?? 1e9)) > 40; npcs.px = P.pos.x; npcs.pz = P.pos.z; // teleported: the street there is already busy
+  RAMBU.update(dt); LALIN.update(dt, pindah);
+  for (const c of cars) {
+    c.g.visible = c.x != null; if (c.x == null) continue;
+    c.g.position.set(c.x, groundY(c.x, c.z) + (1 + Math.sin(clock.elapsedTime * 9 + c.spd * 9)) * 0.002 * Math.min(1, c.v / 4), c.z); c.ang = (c.ang ?? 0) + (clamp(-c.ac * 0.0055, -0.02, 0.025) - (c.ang ?? 0)) * Math.min(1, dt * 5); c.g.rotation.set(c.ang, c.h, 0); c.g.userData.gerak?.(dt, c.v, true); jalankan(c.g, dt, c.v, c.h);
+    hitTest(c.x, c.z, c.h, c.hl, c.bw, c.v, 'mobil');
+  }
+  for (const r of riders) {
+    r.g.visible = r.x != null; if (r.x == null) { r.c.group.visible = false; continue; }
+    const h = r.h;
+    r.g.position.set(r.x, groundY(r.x, r.z), r.z); r.g.rotation.set(0, h, 0); jalankan(r.g, dt, r.v, h); const kk = tumpu(r.g, r.k, r.v, dt); r.g.rotateZ(-MIRING * kk);
+    const far = Math.hypot(r.x - P.pos.x, r.z - P.pos.z) > 95 && !terlihat(r.x, r.z);
+    r.c.group.visible = !far;
+    if (!far) {
+      dudukkan(r.c.group, r.x, r.g.position.y, r.z, h, JENIS[r.k].duduk); r.c.group.rotateZ(-MIRING * kk);
+      r.g.userData.gerak?.(dt, r.v, true); animChar(r.c, 0, dt, 'ride', JENIS[r.k].naik.supir, r.g.userData.fase, r.g.userData.jalan, kk);
+    }
+    hitTest(r.x, r.z, h, r.hl, r.hw, r.v, 'motor');
+  }
+  P.knock -= dt;
+  // npcs
+  // everyone on foot, for giving way and not walking through each other (pejalan.js)
+  const orang = PEJALAN.orang; orang.length = 0; for (const n of npcs) if (n.x != null) orang.push({ x: n.x, z: n.z, r: 0.33, v: n.v || 0, h: n.h || 0, n });
+  if (!TOKO.inside) {
+    if (P.pos.y < 2) { if (!P.onBike) orang.push({ x: P.pos.x, z: P.pos.z, r: 0.33, v: P.speed || 0, h: P.heading, aku: true }); else if (!JENIS[bike.k].air) { const q = []; bulatan(bike.pos.x, bike.pos.z, bike.heading, bike.u, Math.abs(bike.speed), q); for (const o of q) orang.push({ x: o.x, z: o.z, r: o.r + 0.33, v: o.v, h: bike.heading, aku: true }); } }
+    for (const o of MISI?.orang?.() || []) orang.push({ ...o, r: 0.33, v: 0, h: 0 });
+    for (const o of HIDUP.crew) if (o.c.group.visible) orang.push({ x: o.c.group.position.x, z: o.c.group.position.z, r: 0.33, v: 0, h: 0 });
+    for (const p of MP.peers.values()) if (p.y < 2 && !p.onBike) orang.push({ x: p.x, z: p.z, r: 0.33, v: p.spd || 0, h: p.h });
+  }
+  PEJALAN.pisah(dt);
+  if (pindah) for (const n of npcs) { n.coba = 0; n.pernah = false; }
+  for (const n of npcs) {
+    if (n.x == null || Math.hypot(n.x - P.pos.x, n.z - P.pos.z) > PED.far) { // not placed yet, or left behind: start on a pavement near the player
+      n.c.group.visible = false; n.coba -= dt; if (n.coba > 0) continue;
+      n.coba = 0.8; const baru = !n.pernah || pindah; if (!PEJALAN.spawn(n, baru ? 4 : PED.r0, PED.r1, baru) || orang.some((o) => o.n !== n && Math.hypot(o.x - n.x, o.z - n.z) < 1.2)) { n.x = null; continue; } n.pernah = true; orang.push({ x: n.x, z: n.z, r: 0.33, v: 0, h: n.h || 0, n });
+    }
+    if (n.hi > 0 && !n.over) { // greeted: stops, turns to the player, waves back
+      n.hi -= dt; n.h = angLerp(n.h, Math.atan2(P.pos.x - n.x, P.pos.z - n.z), Math.min(1, 7 * dt)); n.c.group.rotation.y = n.h; animChar(n.c, 0, dt); emotePose(n.c, dt); continue;
+    }
+    const v = PEJALAN.step(n, dt); if (n.x == null) { n.c.group.visible = false; continue; }
+    const D = Math.hypot(n.x - P.pos.x, n.z - P.pos.z), far = D > 95 && !terlihat(n.x, n.z);
+    n.c.group.visible = !far; if (far) continue;
+    n.c.group.position.set(n.x, groundY(n.x, n.z), n.z); n.c.group.rotation.set(0, n.h, 0);
+    animChar(n.c, v, dt); n.c.parts.head.rotation.y += n.look; emotePose(n.c, dt);
+  }
+}
 function update(dt) {
   // input vector
   let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
@@ -2574,18 +2712,17 @@ function update(dt) {
 
   if (terbangKah()) terbang(dt, ix, iy); else if (diAir()) berlayar(dt, ix, iy);
   else if (P.onBike) {
-    const thr = iy, V = JENIS[bike.k];
-    if (thr > 0) bike.speed += thr * V.acc * dt; else if (thr < 0) bike.speed += thr * (bike.speed > 0 ? V.brake : 8) * dt;
+    const thr = iy, V = JENIS[bike.k], helm = pakaiHelm() ? 1.05 : 1;
+    if (thr > 0) bike.speed += thr * V.acc * helm * dt; else if (thr < 0) bike.speed += thr * (bike.speed > 0 ? V.brake : 8) * dt;
     bike.speed -= bike.speed * V.drag * dt; if (!thr) bike.speed -= Math.sign(bike.speed) * Math.min(Math.abs(bike.speed), 4 * dt);
-    bike.speed = clamp(bike.speed, V.rev, V.max);
-    const turn = ix * V.turn * clamp(Math.abs(bike.speed) / 5, 0, 1) * Math.sign(bike.speed || 1);
+    bike.speed = clamp(bike.speed, V.rev, V.max * helm);
+    bike.setir = -ix * 0.42; const turn = ix * V.turn * clamp(Math.abs(bike.speed) / 5, 0, 1) * Math.sign(bike.speed || 1);
     bike.heading -= turn * dt;
     bike.lean = V.tutup || V.r > 1 ? 0 : lerp(bike.lean, -ix * clamp(bike.speed / 20, 0, 1) * 0.35, 6 * dt);
     bike.pos.x += Math.sin(bike.heading) * bike.speed * dt; bike.pos.z += Math.cos(bike.heading) * bike.speed * dt;
     if (P.kx || P.kz) { bike.pos.x += P.kx * dt; bike.pos.z += P.kz * dt; const k = Math.exp(-5 * dt); P.kx *= k; P.kz *= k; }
-    if (collide(bike.pos, V.r) && Math.abs(bike.speed) > 6) {
-      bike.speed *= -0.3;
-    }
+    const kena = tabrakBadan(bike);
+    if (kena === 2 && Math.abs(bike.speed) > 6) bike.speed *= -0.3; else if (kena) bike.speed *= Math.exp(-(kena === 2 ? 6 : 1.2) * dt);
     bike.pos.y = lerp(bike.pos.y, groundY(bike.pos.x, bike.pos.z), 12 * dt);
     P.pos.copy(bike.pos); P.heading = bike.heading;
     // camera trails behind bike
@@ -2603,116 +2740,66 @@ function update(dt) {
     }
     P.speed = lerp(P.speed, spd, 10 * dt);
     if (P.kx || P.kz) { P.pos.x += P.kx * dt; P.pos.z += P.kz * dt; const k = Math.exp(-(P.grounded ? 5 : 0.8) * dt); P.kx *= k; P.kz *= k; if (Math.hypot(P.kx, P.kz) < 0.05) P.kx = P.kz = 0; }
+    if (P.pos.y < 1.5) for (const o of PEJALAN.orang) { // people are solid: the player slides around them
+      if (o.aku || o.ikut) continue; const dx = P.pos.x - o.x, dz = P.pos.z - o.z, D = Math.hypot(dx, dz), m = 0.66; if (D < m && D > 1e-4) { P.pos.x = o.x + dx / D * m; P.pos.z = o.z + dz / D * m; }
+    }
     collide(P.pos, 0.4);
     // hint when standing next to a bike
     const nb = nearestBike(2.6);
     if (nb && !P.bikeHint) { P.bikeHint = true; const w = JENIS[nb.k].nama; toast(isTouch ? `Tekan tombol Naik untuk naik ${w}` : `Tekan F untuk naik ${w}`, 1800); }
     if (!nearestBike(4)) P.bikeHint = false;
+    { const t = motorku() && !nearestBike(3) ? 'Panggil' : 'Naik'; if ($('enterTxt').textContent !== t) $('enterTxt').textContent = t; }
     const gy = groundY(P.pos.x, P.pos.z);
     P.vy -= 18 * dt; P.pos.y += P.vy * dt;
     if (P.pos.y <= gy) { P.pos.y = gy; P.vy = 0; P.grounded = true; }
   }
 
   // traffic: cars + motorbike riders follow the real street graph
-  const tgt = P.onBike ? bike.pos : P.pos, tr = P.onBike ? JENIS[bike.k].r : 0.4;
+  const tgt = P.onBike ? bike.pos : P.pos, tu = P.onBike ? { hl: bike.u.hl, hw: bike.u.bw } : { hl: 0.4, hw: 0.4 }, ox = P.onBike ? Math.sin(bike.heading) * bike.u.mid : 0, oz = P.onBike ? Math.cos(bike.heading) * bike.u.mid : 0; // ox, oz: from the vehicle's own point to its middle
   const hitTest = (cx, cz, h, hl, hw, spd, name) => { // vehicle-local box test (h = heading, hl/hw = half length/width)
     if (tgt.y > 3 || diAir()) return; // flying above the traffic, or on the river below it
-    const s = Math.sin(h), c = Math.cos(h), dx = tgt.x - cx, dz = tgt.z - cz;
+    const s = Math.sin(h), c = Math.cos(h), dx = tgt.x + ox - cx, dz = tgt.z + oz - cz;
     const ahead = dx * s + dz * c, side = dx * c - dz * s;                  // ahead > 0: in front of the vehicle
-    if (Math.abs(ahead) > hl + tr || Math.abs(side) > hw + tr) return;
+    const q = P.onBike ? h - bike.heading : 0, qs = Math.abs(Math.sin(q)), qc = Math.abs(Math.cos(q)), ta = tu.hl * qc + tu.hw * qs, tr = tu.hl * qs + tu.hw * qc; // the player's own size along and across this vehicle
+    if (Math.abs(ahead) > hl + ta || Math.abs(side) > hw + tr) return;
+    const masuk = hw + tr - Math.abs(side), serempet = P.onBike && name !== 'kereta' && masuk < 0.45; // a corner that only grazes: slide past, do not stop
+    if (P.onBike && !serempet && hl + ta - Math.abs(ahead) < masuk) { // nose to tail: push back along the street, and lose the speed
+      const na = (Math.sign(ahead) || 1) * (hl + ta); tgt.x = cx + s * na + c * side - ox; tgt.z = cz + c * na - s * side - oz; if (name !== 'kereta') { bike.speed *= 0.2; return; }
+    }
     const hard = ahead > hl * 0.45 && Math.abs(side) < hw * 0.9;           // hit by the nose = ketabrak
-    const sg = Math.sign(side) || 1, ns = sg * (hw + tr);                   // push out sideways
-    tgt.x = cx + s * ahead + c * ns; tgt.z = cz + c * ahead - s * ns;
-    if (spd < 1.5) return;
+    const sg = Math.sign(side) || 1, ns = serempet ? side + sg * Math.min(masuk, 2.5 * dt) : sg * (hw + tr);                   // push out sideways
+    tgt.x = cx + s * ahead + c * ns - ox; tgt.z = cz + c * ahead - s * ns - oz;
+    if (spd < 1.5 || serempet) return;
     const fx = s, fz = c, sx = c * sg, sz = -s * sg;
     bump(fx * (hard ? 3 : 1.5) + sx * 3, fz * (hard ? 3 : 1.5) + sz * 3, name === 'kereta' ? 'Awas, ada kereta!' : `Permisi, ada ${name} lewat!`);
   };
-  const drive = (ag, cfg, lane) => { // move a graph agent, recycle it near the player when it wanders off
-    if (cfg !== PED && ag.x != null) { // brakes for the player
-      const s = Math.sin(ag.h), c = Math.cos(ag.h), dx = tgt.x - ag.x, dz = tgt.z - ag.z, ahead = dx * s + dz * c, stop = tgt.y < 3 && !diAir() && ahead > 0 && ahead < 10 && Math.abs(dx * c - dz * s) < 1.9;
-      ag.v = lerp(ag.v ?? ag.spd, stop ? 0 : ag.spd, Math.min(1, (stop ? 5 : 1.5) * dt)); if (stop && ahead < 4.2) ag.v = 0;
-      ag.terobos = Math.max(0, (ag.terobos || 0) - dt);
-      for (const arr of [cars, riders]) for (const o of arr) {
-        if (o === ag || o.x == null) continue;
-        const rx = o.x - ag.x, rz = o.z - ag.z, cd = Math.hypot(rx, rz); if (cd > 10) continue;
-        const fa = rx * s + rz * c, la = rx * c - rz * s, os = Math.sin(o.h ?? 0), oc = Math.cos(o.h ?? 0), align = s * os + c * oc;
-        // same-lane leader: brake. Only for one going the same way: a crossing vehicle also counted as "leader" made two of them wait for each other forever
-        const samping = -(rx * os + rz * oc) > 0 && (ag.pri ?? 0) > (o.pri ?? 0); // merging: each sees the other in front, so only one of them waits
-        if (align > 0.5 && fa > 0 && fa < 8 && Math.abs(la) < 1.7 && !samping) { ag.v = Math.min(ag.v, fa < 4 ? 0 : ag.spd * (fa - 4) / 4); continue; }
-        // crossing conflict only (not same-lane followers or oncoming): predict ~0.8 s ahead; the lower-priority vehicle yields and stops WELL BACK of the junction so the higher-priority one has a clear path
-        if (!(ag.terobos > 0) && Math.abs(align) < 0.85 && fa > -0.5) { // paths cross and the other is not behind
-          const T = 0.8, ov = o.v ?? o.spd;
-          const pd = Math.hypot((ag.x + s * ag.v * T) - (o.x + os * ov * T), (ag.z + c * ag.v * T) - (o.z + oc * ov * T));
-          if ((pd < 3.5 || cd < 2.8) && (ag.pri ?? 0) < (o.pri ?? 0)) ag.v = Math.min(ag.v, cd < 4.8 ? 0 : ag.spd * (cd - 4.8) / 3.2);
-        }
-      }
-      // a ring of queues can still lock a junction: after a few seconds one of them takes its turn; a hopeless one far from the player starts somewhere else
-      if (ag.v < 0.5 && !stop) { ag.macet = (ag.macet || 0) + dt; if (ag.macet > 3 + (ag.pri % 7) * 0.35 && !(ag.terobos > 0)) ag.terobos = 2.6; } else if (ag.v > 2 || stop) ag.macet = 0;
-      if (ag.macet > 12 && Math.hypot(dx, dz) > 40) respawnKosong(ag, cfg);
-    } else ag.v = ag.spd;
-    advance(ag, ag.v * dt, cfg.maxC);
-    let [x, z, h] = agentPos(ag, lane(ag));
-    if (Math.hypot(x - P.pos.x, z - P.pos.z) > cfg.far && (cfg === PED ? respawnAgent(ag, cfg.maxC, cfg.r0, cfg.r1) : respawnKosong(ag, cfg))) [x, z, h] = agentPos(ag, lane(ag));
-    ag.h = ag.h == null ? h : angLerp(ag.h, h, Math.min(1, 6 * dt)); ag.x = x; ag.z = z;
-  };
-  for (const c of cars) {
-    drive(c, CAR, jalur);
-    c.g.position.set(c.x, Math.abs(Math.sin(clock.elapsedTime * 11 + c.spd * 9)) * 0.012 * Math.min(1, c.v), c.z); c.g.rotation.set(Math.sin(clock.elapsedTime * 7 + c.spd * 5) * 0.004 + clamp(((c.pv ?? c.v) - c.v) / Math.max(dt, 0.001) * 0.006, -0.05, 0.05), c.h, 0); c.pv = c.v;
-    hitTest(c.x, c.z, c.h, 2.1, 1.1, c.v, 'mobil');
-  }
-  for (const r of riders) {
-    drive(r, RIDER, jalur);
-    const h = r.h;
-    r.g.position.set(r.x, groundY(r.x, r.z), r.z); r.g.rotation.set(0, h, 0);
-    const far = Math.hypot(r.x - P.pos.x, r.z - P.pos.z) > 95;
-    r.c.group.visible = !far;
-    if (!far) {
-      dudukkan(r.c.group, r.x, r.g.position.y, r.z, h, JENIS[r.k].duduk);
-      animChar(r.c, 0, dt, 'ride');
-    }
-    hitTest(r.x, r.z, h, 1.0, 0.45, r.v, 'motor');
-  }
-  P.knock -= dt;
-  // npcs
-  for (const n of npcs) {
-    if (n.hi > 0 && n.x != null) { // greeted: stops, turns to the player, waves back
-      n.hi -= dt; n.h = angLerp(n.h, Math.atan2(P.pos.x - n.x, P.pos.z - n.z), Math.min(1, 7 * dt)); n.c.group.rotation.y = n.h; animChar(n.c, 0, dt); emotePose(n.c, dt); continue;
-    }
-    drive(n, PED, (a) => a.side * (a.e.w / 2 + 1.6));
-    { // keep the walker on the pavement: just off the carriageway and clear of walls. The graph edge width can undershoot
-      // the real road (a minor edge running beside a wider one), so step OUTWARD until off the asphalt, not only inward.
-      const at = (dd) => agentPos(n, n.side * dd), [cx0, cz0] = agentPos(n, 0), bhw = bridgeHalfWidth(cx0, cz0);
-      let want;
-      if (bhw) { // on a bridge: no pavement to step onto (water either side), so hug the deck edge just inside the railing
-        want = Math.max(1.0, bhw - 1.0);
-      } else {
-        const base = n.e.w / 2 + 1.6; want = base; let found = false;
-        for (let dd = base; dd <= base + 9; dd += 0.7) { const [px, pz] = at(dd); if (!onRoad(px, pz) && freeAt(px, pz, 0.35)) { want = dd; found = true; break; } } // clear pavement
-        if (!found) for (let dd = base; dd <= base + 11; dd += 0.6) { const [px, pz] = at(dd); if (!onRoad(px, pz)) { want = dd; found = true; break; } } // else at least step off the asphalt (a cluttered pavement still beats the carriageway)
-        if (!found) for (let dd = base; dd >= 1.2; dd -= 0.6) { const [px, pz] = at(dd); if (freeAt(px, pz, 0.35)) { want = dd; break; } } // truly walled/bridged: nearest clear spot
-      }
-      n.d = n.d == null ? want : n.d + (want - n.d) * Math.min(1, 2 * dt);
-      [n.x, n.z] = at(n.d);
-      const bo = brwOuter(n.x, n.z); if (bo) [n.x, n.z] = bo; // on Jembatan Brawijaya: off the central median, onto the outer lane
-    }
-    const x = n.x, z = n.z, hh = n.h;
-    const far = Math.hypot(x - P.pos.x, z - P.pos.z) > 95;
-    n.c.group.visible = !far; if (far) continue;
-    n.c.group.position.set(x, groundY(x, z), z); n.c.group.rotation.set(0, hh, 0);
-    animChar(n.c, n.spd, dt); emotePose(n.c, dt);
-  }
+  jalanan(dt, hitTest);
 
   updatePlaces();
   martMarker.icon.position.y = 2.6 + Math.sin(clock.elapsedTime * 3 + 1) * 0.15;
   { const di = Math.hypot(SPOT.mart[0] - P.pos.x, SPOT.mart[1] - P.pos.z) < 1.4; if (di && !martSkip && !P.onBike && !DLG.on) MART.buka(); if (!di) martSkip = false; }
+  mallMarker.icon.position.y = 2.6 + Math.sin(clock.elapsedTime * 3 + 2) * 0.15; if (!DLG.on) MALL.update();
   mpUpdate(dt);
   updateTrain(dt, hitTest);
-  WAHANA.update(dt); MISI.update(dt);
-  TOKO.update(dt);
+  WAHANA.update(dt); MISI.update(dt); POLISI.update(dt);
+  TOKO.update(dt); RUMAH.update(dt);
 
   // clock
   gameMin = (gameMin + dt) % 1440;
   $('clock').textContent = `${String(Math.floor(gameMin / 60)).padStart(2, '0')}:${String(Math.floor(gameMin % 60)).padStart(2, '0')}`;
+}
+
+/* lampu depan: cahaya di aspal untuk kendaraan yang jalan di sekitar pemain */
+const SOROT = createSorot({ THREE, scene, canvasTex, tanah: groundY });
+function sorotan() {
+  const m = MALAM.value = clamp((HIDUP.night - 0.25) / 0.4, 0, 1); SOROT.mulai();
+  if (m > 0) {
+    const t = (k, x, z, h) => { if (Math.hypot(x - P.pos.x, z - P.pos.z) < 110 && !JENIS[k].air && !JENIS[k].terbang && k !== 'kuda') { const u = UKUR(k); SOROT.tambah(x, z, h, u.mid + u.hl, u.hw > 0.62 && k !== 'becak' && k !== 'roda3'); } };
+    if (P.onBike) t(bike.k, bike.pos.x, bike.pos.z, bike.heading);
+    for (const c of cars) if (c.x != null && c.g.visible) t(c.k, c.x, c.z, c.h); for (const r of riders) if (r.x != null && r.g.visible) t(r.k, r.x, r.z, r.h);
+    for (const [, pr] of MP.peers) if (pr.onBike && pr.bike) t(pr.k, pr.x, pr.z, pr.h);
+  }
+  SOROT.selesai(m);
 }
 
 let HOLE = 1.9;
@@ -2720,28 +2807,31 @@ function place(dt) {
   // player visuals
   player.group.position.copy(P.pos);
   playerMarker.visible = !arrow.visible && !MART.open && !CINE.on;
-  playerMarker.position.y = 2.55 + Math.sin(performance.now() * 0.004) * 0.08;
+  playerMarker.position.y = (player.emote ? 3.0 : 2.55) + Math.sin(performance.now() * 0.004) * 0.08;
   playerMarker.rotation.y += dt * 2;
   player.group.visible = !(P.onBike && JENIS[bike.k].tutup);
   if (P.onBike) {
-    dudukkan(player.group, bike.pos.x, bike.pos.y, bike.pos.z, bike.heading, JENIS[bike.k].duduk || [0, 0]); player.group.rotateZ(bike.lean);
-    animChar(player, 0, dt, 'ride');
+    dudukkan(player.group, bike.pos.x, bike.pos.y, bike.pos.z, bike.heading, JENIS[bike.k].duduk || [0, 0]); const kk = tumpu(bike.group, bike.k, bike.speed, dt); player.group.rotateZ(bike.lean - MIRING * kk);
+    animChar(player, 0, dt, 'ride', JENIS[bike.k].naik?.supir, bike.group.userData.fase, bike.group.userData.jalan, kk);
   } else {
     player.group.rotation.set(0, P.heading, 0);
-    animChar(player, P.grounded ? P.speed : 0, dt);
-    if (!P.grounded) { const pp = player.parts; pp.legL.rotation.x = -0.6; pp.legR.rotation.x = 0.3; pp.kneeL.rotation.x = 0.9; pp.kneeR.rotation.x = 0.4; pp.armL.rotation.x = pp.armR.rotation.x = -2.4; pp.elbowL.rotation.x = pp.elbowR.rotation.x = -0.3; }
+    animChar(player, P.speed, P.grounded ? dt : 0); // the stride waits while airborne
+    lompat(player, dt, !P.grounded, P.vy, P.speed);
   }
   emotePose(player, dt);
   BUSANA.update(dt, clock.elapsedTime);
   for (const b of bikes) {
-    if (b.kosong) continue; const dipakai = P.onBike && b === bike; b.group.position.copy(b.pos); b.group.rotation.set(0, b.heading, 0); if (b.angguk) b.group.rotateX(b.angguk); b.group.rotateZ(b.lean);
+    if (b.kosong) continue; const dipakai = P.onBike && b === bike; if (!dipakai && b.jalanN !== jalanN && !JENIS[b.k].air && !JENIS[b.k].terbang) { b.pos.y = groundY(b.pos.x, b.pos.z); b.jalanN = jalanN; } b.group.position.copy(b.pos); b.group.rotation.set(0, b.heading, 0); if (b.angguk) b.group.rotateX(b.angguk); b.group.rotateZ(b.lean - (dipakai ? MIRING * (b.group.userData.tumpu || 0) : 0));
     if (b.group.userData.gerak && Math.hypot(b.pos.x - P.pos.x, b.pos.z - P.pos.z) < 170) b.group.userData.gerak(dt, b.speed, dipakai);
+    if (dipakai || b.group.userData.jalan) jalankan(b.group, dt, b.speed, b.heading, { nyala: dipakai ? 1 : 0, setir: dipakai ? b.setir || 0 : 0 });
   }
 
   // camera
-  const dist = P.onBike ? Math.max(cam.dist, terbangKah() ? 34 : JENIS[bike.k].r > 1 ? 27 : 24) : cam.dist;
-  const target = tmpV.set(P.pos.x, P.pos.y + 1.2, P.pos.z), cp = Math.cos(cam.pitch);
-  const want = new THREE.Vector3(target.x - Math.sin(cam.yaw) * dist * cp, target.y + Math.sin(cam.pitch) * dist, target.z - Math.cos(cam.yaw) * dist * cp);
+  let kolong = 0; if (diAir()) for (const s of [-14, -7, 0, 7, 14]) if (bridgeHalfWidth(P.pos.x + Math.sin(cam.yaw) * s, P.pos.z + Math.cos(cam.yaw) * s)) kolong = 1;
+  cam.kolong = lerp(cam.kolong || 0, kolong, Math.min(1, 3 * dt)); // under a bridge the camera comes down to the water too
+  const dist = P.onBike ? lerp(Math.max(cam.dist, terbangKah() ? 34 : JENIS[bike.k].r > 1 ? 27 : 24), 10, cam.kolong) : cam.dist, tunduk = lerp(cam.pitch, 0.07, cam.kolong);
+  const target = tmpV.set(P.pos.x, P.pos.y + 1.2, P.pos.z), cp = Math.cos(tunduk);
+  const want = new THREE.Vector3(target.x - Math.sin(cam.yaw) * dist * cp, target.y + Math.sin(tunduk) * dist, target.z - Math.cos(cam.yaw) * dist * cp);
   camera.position.lerp(want, Math.min(1, 14 * dt));
   camera.lookAt(target);
   { // wide hole only when a building really stands in between
@@ -2783,26 +2873,32 @@ function loop() {
     if (P.onBike) { bike.pos.set(P.last[0], bike.pos.y, P.last[1]); bike.speed = 0; } P.pos.x = P.last[0]; P.pos.z = P.last[1]; toast('Ini batas Kota Kediri. Putar balik, ya.');
   } else P.last = [P.pos.x, P.pos.z];
   groundMesh.position.set(Math.round(P.pos.x / 5) * 5 - groundMesh.userData.x, 0, Math.round(P.pos.z / 5) * 5 - groundMesh.userData.z);
-  if (!paused()) update(dt);
+  if (!paused()) update(dt); else if (POLISI.dikejar() && (TOKO.inside || MALL.inside || MART.open)) POLISI.ngopi();
+  if (AKUN.garasi().includes('kuda')) WAHANA.ingat();
   place(paused() && !CINE.on ? 0 : dt);
   if (CINE.on) cineUpdate(dt); else if (!started) titleCam();
-  TOKO.idle(dt); if (!TOKO.inside && !MART.open) HIDUP.update(dt);
+  TOKO.idle(dt); if (!TOKO.inside && (!MALL.inside || MALL.diAtap) && !MART.open && !RUMAH.inside) HIDUP.update(dt);
+  ACARA.update(dt, MALAM.value); sorotan();
+  if (MALL.diAtap) { jalanan(dt, () => {}); updateTrain(dt, () => {}); player.group.visible = playerMarker.visible = false; TEMBUS.value.w = 0; } // dari atap mall kota di bawah tetap hidup
   for (const c of CLOUDS) { const a = Math.atan2(c.position.z, c.position.x) + dt * 0.004; c.position.x = Math.cos(a) * 330; c.position.z = Math.sin(a) * 330; c.material.color.copy(skyMat.color); }
   riverTex.offset.y -= dt * 0.05; // Brantas flows north
   skyGroup.position.set(camera.position.x, 0, camera.position.z);
   if (mapOpen()) drawMap();
   if ((areaT -= dt) < 0) { areaT = 0.4; const a = areaName() + (KOORDINAT ? ` · [${P.pos.x.toFixed(1)}, ${P.pos.z.toFixed(1)}]` : ''); if (a !== areaLast) { areaLast = a; $('areaName').textContent = a; } }
-  if (TOKO.inside) TOKO.render(dt); // indoors: only the shop is drawn
+  if (RUPA.open) RUPA.render(dt); // the character screen covers everything
+  else if (RUMAH.inside) RUMAH.render(dt); // di rumah: hanya ruangannya yang digambar
+  else if (TOKO.inside) TOKO.render(dt); // indoors: only the shop is drawn
+  else if (MALL.inside) MALL.render(dt); // di mall: hanya mall yang digambar
   else if (MART.open) MART.render(dt); // the shop covers the whole screen: draw only the preview
   else renderer.render(scene, camera);
-  if (started && !MART.open && !TOKO.inside) drawRadar();
+  if (started && !MART.open && !TOKO.inside && !MALL.inside && !RUMAH.inside) drawRadar();
   requestAnimationFrame(loop);
 }
-AKUN.muat();
+AKUN_SIAP = Promise.race([AKUN.muat(), new Promise((r) => setTimeout(r, 4000))]);
 // initial camera
 camera.position.set(20, 14, -20); camera.lookAt(20, 2, 10);
 updateHUD();
 loop();
 // debug handle (handy for QA in a background tab)
-window.__dolan = { LANDMARK, GEDUNG, PASANG, BLD, HIDUP, setMin: (v) => { gameMin = v; }, DLG, TOKO_: TOKO, GFX, TEMBUS, CINE, camera, renderer, scene, homePos, MAP, get OCC() { return OCC; }, cellOf, EDGES, PLACES, TRAIN, NAMED, toGame, toOsm, heightAt, freeAt, openMap, cars, areaName, roadNameAt, P, get bike() { return bike; }, bikes, riders, npcs, cam, save, keys, playCutscene, toggleBike, AKUN, MART, MISI, WAHANA, BUSANA, tahan, SPOT, applyLook, player, MP, say, KOTA, TOKO, TEMPAT, heightAt, collide, edgesNear, onRoad,
+window.__dolan = { ACARA, RUMAH, POLISI, panggil, RUPA, rombak, opsi, kode, dariKode, RAMBU, groundY, MALL, LAPAK, PAV, onRoad, vx, vz, solids, BLD, JENIS, SUNGAI, REL, TRAIN, bridgeHalfWidth, tepiAman, kerbFront, airAt, wallAt, LANDMARK, GEDUNG, PASANG, BLD, HIDUP, setMin: (v) => { gameMin = v; }, DLG, TOKO_: TOKO, GFX, TEMBUS, CINE, camera, renderer, scene, homePos, MAP, get OCC() { return OCC; }, cellOf, EDGES, PLACES, TRAIN, NAMED, toGame, toOsm, heightAt, freeAt, openMap, cars, areaName, roadNameAt, P, get bike() { return bike; }, bikes, riders, npcs, cam, save, keys, playCutscene, toggleBike, AKUN, MART, MISI, WAHANA, BUSANA, siapkan, tahan, SPOT, applyLook, player, MP, say, KOTA, TOKO, TEMPAT, heightAt, collide, edgesNear, onRoad, PEJALAN, LALIN, UKUR, makeChar, randomPerson, animChar, WARGA,
   step(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) { if (!paused()) update(dt); place(dt); } renderer.render(scene, camera); drawRadar(); } };

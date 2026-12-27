@@ -4,6 +4,8 @@
    - movement: wind in the leaves, pigeons that take off, cats, chickens, falling leaves, dust, steam, day and night
    Every kind of thing is ONE instanced mesh that is refilled when the player has walked a bit, so the cost stays flat.
    ========================================================= */
+import { PAV } from './jalan.js?v=1.11.0';
+import { buatKucing, CORAK } from './kucing.js?v=1.11.0';
 export function createHidup(d) {
   const { THREE, scene, P, freeAt, lam, canvasTex, merge, G, propMat, crownGeo, MAP, KOTA, BLD, LOT, wallMat, hemi, dir, sky, fog, WIND, vehicles } = d;
   const H = { night: 0 }, R = 62, PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
@@ -80,7 +82,7 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
   kind('bangku', shape.bangku(), plain, 40); kind('gas', shape.gas(), plain, 60); kind('kardus', shape.kardus(), plain, 60); kind('tong', shape.tong(), plain, 60, { tint: 1 });
   kind('gerobak', shape.gerobak(), plain, 16); { const [a, b] = twoTone(shape.payung()); const pm = propMat(); pm.side = THREE.DoubleSide; kind('payung', a, pm, 16, { tint: 1 }); kind('payungB', b, pm, 16); }
   { const [a, b] = twoTone(shape.tenda()); const m = propMat(); m.side = THREE.DoubleSide; kind('tenda', a, m, 24, { tint: 1 }); kind('tendaB', b, m, 24); }
-  kind('jemur', shape.jemur(), plain, 40); kind('baju', shape.baju(), windy(0.14, 1.7), 40); kind('umbul', shape.umbul(), windy(0.045, 1.2), 40, { tint: 1 });
+  kind('jemur', shape.jemur(), plain, 40); kind('baju', shape.baju(), windy(0.14, 1.7), 40); kind('umbul', shape.umbul(), windy(0.045, 1.2), 110, { tint: 1 });
   const FOOD = [['BAKSO', '#c9442c'], ['ES DAWET', '#3f8f83'], ['TAHU TAKWA', '#d9942a'], ['SATE', '#8a5230'], ['NASI PECEL', '#4f9448']];
   FOOD.forEach(([t, c], i) => { const g = new THREE.PlaneGeometry(1.45, 0.36); g.translate(0, 0.72, 0.435); kind('papan' + i, g, lam({ map: canvasTex(512, 128, (k, w, h) => { k.fillStyle = '#fff6e4'; k.fillRect(0, 0, w, h); k.fillStyle = c; k.textAlign = 'center'; k.textBaseline = 'middle'; k.font = '800 92px "Baloo 2", sans-serif'; k.fillText(t, w / 2, h / 2 + 9, w - 30); }) }), 8, { flat: 1 }); });
   const glowMat = new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (g) => { const q = g.createRadialGradient(64, 64, 2, 64, 64, 64); q.addColorStop(0, 'rgba(255,206,120,.85)'); q.addColorStop(0.45, 'rgba(255,186,90,.32)'); q.addColorStop(1, 'rgba(255,170,70,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -91,7 +93,7 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
   /* ---------- where things stand ---------- */
   const PAL = [red, teal, gold, '#5b8fd0', '#7fb352', '#e98a9c'], segs = []; let solid = [], carts = [];
   const road = (x, z, m) => { for (const [ax, az, bx, bz, w] of segs) { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < w + m) return true; } return false; };
-  const special = (x, z, m = 0) => (d.clear || []).some((c) => x > c.x0 - 1 - Math.max(m, 0) && x < c.x1 + 1 + Math.max(m, 0) && z > c.z0 - 1 - Math.max(m, 0) && z < c.z1 + 1 + Math.max(m, 0)) || (x > LOT.x0 - 3 - m && x < LOT.x1 + 3 + m && z > LOT.z0 - 3 && z < LOT.z1 + 3 + m) || d.shops().some((s) => s.front && Math.hypot(s.x - x, s.z - z) < 7.5 + m) || MAP.lm.some((l) => l.id !== 'texture' && Math.hypot(l.x - x, l.z - z) < 22 + m);
+  const special = (x, z, m = 0) => d.diRel(x, z, m < 0 ? 2.8 : 2.8 + m) || (d.clear || []).some((c) => x > c.x0 - 1 - Math.max(m, 0) && x < c.x1 + 1 + Math.max(m, 0) && z > c.z0 - 1 - Math.max(m, 0) && z < c.z1 + 1 + Math.max(m, 0)) || (x > LOT.x0 - 3 - m && x < LOT.x1 + 3 + m && z > LOT.z0 - 3 && z < LOT.z1 + 3 + m) || d.shops().some((s) => s.front && Math.hypot(s.x - x, s.z - z) < 7.5 + m) || MAP.lm.some((l) => l.id !== 'texture' && Math.hypot(l.x - x, l.z - z) < 22 + m);
   const put = (L, k, x, z, a = 0, s = 1, y = 0, c = null) => L.push([k, x, y, z, a, s, c]);
   // ---- common sense: what may stand here depends on the buildings around it ----
   // laundry, banana plants and chickens belong to homes, never to a school, office, mosque, hospital, shop ...
@@ -139,16 +141,16 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
     for (let i = 0; i + 3 < p.length; i += 2) {
       const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], D = Math.hypot(dx, dz); if (D < 0.1) continue; const ux = dx / D, uz = dz / D, h = Math.atan2(ux, uz);
       for (let s = Math.ceil(s0 / 8) * 8 - s0; s < D; s += 8) {
-        const n = Math.round((s0 + s) / 8), x = p[i] + ux * s, z = p[i + 1] + uz * s, q = rnd(x, z, 3), sd = w / 2 + (c <= 3 ? 1.45 : 0.55), side = (o2) => [x - uz * o2, z + ux * o2];
+        const n = Math.round((s0 + s) / 8), x = p[i] + ux * s, z = p[i + 1] + uz * s, q = rnd(x, z, 3), sd = w / 2 + (c <= 3 ? 0.4 : c <= 5 ? 0.3 : 0.55), side = (o2) => [x - uz * o2, z + ux * o2];
         if (n % 4 === 1) { const [a, b] = side(sd); if (!stall(a, b, 1.9) && freeAt(a, b, 0.25) && !road(a, b, 0.15) && !special(a, b)) { poles.push([a, b, h, s0 + s]); put(L, 'tiang', a, b, h + PI / 2); put(L, 'lampu', a, b, h + PI / 2); put(L, 'sinar', a, b, h + PI / 2); } else poles.push(null); }
-        else if (n % 4 === 3 && q < 0.42 && c <= 5) { const sg = q < 0.21 ? 1 : -1, [a, b] = side(sg * (w / 2 + (c <= 3 ? 2.7 : 1.9))); if (freeAt(a, b, 1.3) && !road(a, b, 0.75) && !special(a, b) && zone(a, b).cart && !stall(a, b, 9)) { const f = Math.floor(q * 97) % 5, an = Math.atan2(x - a, z - b), C2 = PAL[Math.floor(q * 200) % 6]; put(L, 'gerobak', a, b, an); put(L, 'papan' + f, a, b, an); put(L, 'payung', a, b, an, 1, 0, C2); put(L, 'sinar', a + Math.sin(an) * 0.9, b + Math.cos(an) * 0.9, an, 0.6); put(L, 'payungB', a, b, an); L.at(-1).cart = [a, b, an]; } }
-        else if (n % 4 === 2 && c <= 3 && q < 0.4) { const [a, b] = side(-sd); if (freeAt(a, b, 0.25) && !road(a, b, 0.1) && !special(a, b)) put(L, 'umbul', a, b, h, 1, 0, PAL[n % 6]); }
+        else if (n % 4 === 3 && q < 0.42 && c <= 5) { const sg = q < 0.21 ? 1 : -1, [a, b] = side(sg * (w / 2 + PAV(c) + 1.1)); if (freeAt(a, b, 1.05) && !road(a, b, 0.75) && !special(a, b) && zone(a, b).cart && !stall(a, b, 9)) { const f = Math.floor(q * 97) % 5, an = Math.atan2(x - a, z - b), C2 = PAL[Math.floor(q * 200) % 6]; put(L, 'gerobak', a, b, an); put(L, 'papan' + f, a, b, an); put(L, 'payung', a, b, an, 1, 0, C2); put(L, 'sinar', a + Math.sin(an) * 0.9, b + Math.cos(an) * 0.9, an, 0.6); put(L, 'payungB', a, b, an); L.at(-1).cart = [a, b, an]; } }
+        else if (n % 4 === 2 && c <= 3 && q < (d.hias?.() ? 0.9 : 0.4)) { const [a, b] = side(-sd); if (freeAt(a, b, 0.25) && !road(a, b, 0.1) && !special(a, b)) { const W = d.hias?.() || PAL; put(L, 'umbul', a, b, h, 1, 0, W[(n >> 2) % W.length]); } }
       }
       s0 += D;
     }
     return { L, poles };
   }
-  const cells = new Map(), w0 = () => 1.75; // keeps the pavement clear
+  const cells = new Map(), w0 = () => 2.35; // keeps the pavement clear
   function yard(i, j) { // open ground, 6 m cells
     const k = i * 100003 + j; let L = cells.get(k); if (L) return L; L = []; const x0 = i * 6, z0 = j * 6;
     for (let q = 0; q < 7; q++) { const a = rnd(i, j, q + 5), b = rnd(i, j, q + 25), c = rnd(i, j, q + 45), x = x0 + a * 6, z = z0 + b * 6; if (stall(x, z, 2) || !freeAt(x, z, 0.15) || road(x, z, w0(x, z)) || special(x, z, -1.9)) continue; if (c < 0.8) put(L, 'rumput', x, z, c * 20, 0.75 + c * 0.8); else if (c < 0.9) put(L, 'bunga', x, z, c * 30, 0.9 + a * 0.4, 0, ['#ffd6dd', '#fff3b8', '#ffffff', '#e6d0ff', '#ffc9a8'][Math.floor(a * 50) % 5]); else if (c < 0.95) put(L, 'batu', x, z, c * 40, 0.6 + a * 0.6); }
@@ -157,7 +159,7 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
     if (cells.size > 4000) cells.clear(); cells.set(k, L); return L;
   }
   let at = null, streamed = -1; const TRUNK = { pisang: 0.28, kelapa: 0.25, tiang: 0.22, gerobak: 1.0, tenda: 1.35, umbul: 0.1 };
-  const ground = () => (KOTA()?.tiles ? [...KOTA().tiles.keys()].join() : ''); // which parts of the city are loaded
+  const ground = () => (d.hias?.() || []).join() + (KOTA()?.tiles ? [...KOTA().tiles.keys()].join() : ''); // which parts of the city are loaded
   function refill() {
     const x = P.pos.x, z = P.pos.z, low = d.low(); at = [x, z]; { const n = ground(); if (n !== streamed) cells.clear(); streamed = n; } // new ground: look again at what may stand there
     for (const k in kinds) kinds[k].n = 0; solid = []; carts = []; segs.length = 0;
@@ -216,13 +218,7 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
 
   /* ---------- cats and chickens ---------- */
   const pets = []; const petMesh = (geo, g, x, y, z) => { const m = new THREE.Mesh(geo, plain); m.position.set(x, y, z); g.add(m); return m; };
-  for (const [c, c2] of [['#e9a04c', '#fff3dc'], ['#4a4650', '#fffaf0'], ['#f4ead8', '#d9925a']]) {
-    const g = new THREE.Group(), body = petMesh(merge([[G.caps(0.1, 0.26), c, 0, 0, 0, PI / 2, 0, 0, 1, 1, 1.1], [G.ball(0.085, 10), c2, 0, -0.03, 0.13], [G.box(0.17, 0.05, 0.06, 0.02), c2, 0, 0.075, -0.04]]), g, 0, 0.24, 0);
-    const head = petMesh(merge([[G.ball(0.115, 14), c, 0, 0, 0, 0, 0, 0, 1.08, 0.94, 0.95], [G.ball(0.055, 10), c2, 0, -0.035, 0.08, 0, 0, 0, 1.2, 0.8, 0.8], [G.ball(0.014, 6), '#e98a9c', 0, -0.012, 0.125], ...[-1, 1].flatMap((s) => [[new THREE.ConeGeometry(0.045, 0.09, 4), c, s * 0.068, 0.115, -0.01, 0, 0.78, -s * 0.2], [G.ball(0.02, 8), '#26231f', s * 0.046, 0.02, 0.098, 0, 0, 0, 1, 1.25, 0.6]])]), body, 0, 0.12, 0.24);
-    const tail = petMesh((() => { const q = merge([[G.caps(0.026, 0.3), c, 0, 0.17, 0], [G.ball(0.032, 8), c2, 0, 0.34, 0]]); return q; })(), body, 0, 0.04, -0.2); tail.rotation.x = -0.6;
-    const lg2 = merge([[G.caps(0.028, 0.12), c, 0.055, -0.09, 0], [G.ball(0.034, 8), c2, 0.055, -0.17, 0.012]]), lg3 = merge([[G.caps(0.028, 0.12), c, -0.055, -0.09, 0], [G.ball(0.034, 8), c2, -0.055, -0.17, 0.012]]), legs = [petMesh(lg2, g, 0, 0.2, 0.13), petMesh(lg3, g, 0, 0.2, 0.13), petMesh(lg2, g, 0, 0.2, -0.13), petMesh(lg3, g, 0, 0.2, -0.13)];
-    g.scale.setScalar(1.25); scene.add(g); pets.push({ cat: 1, g, body, head, tail, legs, t: 0, x: 1e9, z: 0, h: 0, go: 0 });
-  }
+  for (const k of ['oranye', 'hitamputih', 'telon']) { const q = buatKucing(CORAK[k]); scene.add(q.group); pets.push({ cat: 1, g: q.group, kucing: q, t: 0, x: 1e9, z: 0, h: 0, go: 0 }); }
   for (const c of ['#d9803c', '#fffaf0', '#8a4a2c', '#f2c14e', '#f2c14e']) {
     const kid = pets.length > 5, g = new THREE.Group(), body = petMesh(merge([[G.ball(0.13, 12), c, 0, 0, 0, 0, 0, 0, 0.9, 0.9, 1.2], ...(kid ? [] : [[G.ball(0.08, 8), '#3f5a4a', 0, 0.1, -0.15, 0.6, 0, 0, 0.5, 1.4, 1], [G.box(0.05, 0.1, 0.15, 0.02), c, 0.115, 0.01, -0.01], [G.box(0.05, 0.1, 0.15, 0.02), c, -0.115, 0.01, -0.01]])]), g, 0, 0.23, 0);
     const head = petMesh(merge([[G.caps(0.045, 0.1), c, 0, 0.04, 0], [G.ball(0.06, 10), c, 0, 0.13, 0.02], [new THREE.ConeGeometry(0.022, 0.06, 6), '#f0a030', 0, 0.12, 0.095, PI / 2], ...(kid ? [] : [[G.box(0.02, 0.06, 0.08, 0.01), red, 0, 0.2, 0.02], [G.ball(0.022, 6), red, 0, 0.08, 0.08]]), [G.ball(0.011, 6), '#26231f', 0.045, 0.145, 0.05], [G.ball(0.011, 6), '#26231f', -0.045, 0.145, 0.05]]), body, 0, 0.06, 0.12);
@@ -241,7 +237,7 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
       if (vehicles) for (const vv of vehicles()) { if (vv.x == null) continue; const vd = Math.hypot(vv.x - p.x, vv.z - p.z); if (vd < 3 && vd > 0.1) { p.h = Math.atan2(p.x - vv.x, p.z - vv.z); p.go = p.cat ? 3 : 3.5; p.t = 0.8; break; } }
       if (p.go) { const nx = p.x + Math.sin(p.h) * p.go * dt, nz = p.z + Math.cos(p.h) * p.go * dt; if (freeAt(nx, nz, 0.25)) { p.x = nx; p.z = nz; v = p.go; } else p.h += 1.8; }
       p.ph = (p.ph || 0) + v * dt * (p.cat ? 11 : 16); p.g.position.set(p.x, 0.03, p.z); { let a = (p.h - p.g.rotation.y) % (PI * 2); if (a > PI) a -= PI * 2; if (a < -PI) a += PI * 2; p.g.rotation.y += a * Math.min(1, 7 * dt); }
-      const s = Math.sin(p.ph) * Math.min(1, v) * 0.75; if (p.cat) { [s, -s, -s, s].forEach((q, i) => { p.legs[i].rotation.x = q; }); const sit = p.sit = lerp(p.sit || 0, v ? 0 : 1, Math.min(1, 3 * dt)); p.body.rotation.x = -0.75 * sit; p.body.position.y = 0.24 + 0.015 * sit; p.head.rotation.x = 0.75 * sit; p.head.rotation.y = v ? 0 : Math.sin(t * 0.6 + p.h) * 0.5; p.legs[2].rotation.x = lerp(-s, 1.2, sit); p.legs[3].rotation.x = lerp(s, 1.2, sit); p.tail.rotation.set(-0.6 - sit * 0.7, 0, Math.sin(t * 2.2 + p.h) * 0.45); }
+      const s = Math.sin(p.ph) * Math.min(1, v) * 0.75; if (p.cat) { p.diam = v ? 0 : (p.diam || 0) + dt; p.kucing.gerak(dt, v, p.diam > 0.5 ? 1 : 0, v ? 0 : Math.sin(t * 0.6 + p.h) * 0.6); }
       else { p.legs[0].rotation.x = s; p.legs[1].rotation.x = -s; p.body.rotation.x = v ? 0 : Math.max(0, Math.sin(t * 1.3 + p.h * 3)) * 0.55; p.head.position.z = 0.12 + (v ? Math.sin(p.ph * 2) * 0.03 : 0); p.head.rotation.x = v ? 0 : Math.max(0, Math.sin(t * 1.3 + p.h * 3)) * (0.8 + Math.sin(t * 14) * 0.35); }
     }
   }

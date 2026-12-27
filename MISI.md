@@ -41,6 +41,10 @@ insert into public.dolan_misi (id, event, urut, judul, nama, info, buka, hadiah,
 
 Setelah tanggal `sampai`, event dan misinya hilang sendiri dan hadiah kembali normal.
 
+Awalan `id` event menentukan hiasan kota (`acara.js`): `tahun_baru`, `hari_jadi`, atau `agustusan`. Awalan lain tidak
+memberi hiasan, tetapi misi dan pengalinya tetap jalan. Event bawaan bertanggal 2027. Untuk tahun berikutnya, salin baris
+event dan misinya dengan id baru, misalnya `agustusan_2028`, lalu ganti tanggalnya.
+
 ## 2. Contoh lain
 
 ```sql
@@ -90,6 +94,7 @@ karena riwayat koin pemain menunjuk ke sana.
 | `jeda` | Detik sebelum pemain boleh mengulang. |
 | `langkah` | Jalan ceritanya, dijalankan berurutan (bagian 4). |
 | `event` | Kosong berarti selalu ada. |
+| `bab` | Wilayah untuk titipan harian: 1 pusat kota, 2 sampai 4 wilayah lain. Kosong berarti tidak ikut diundi. |
 | `urut`, `aktif`, `rahasia` | Urutan di database, buka/tutup, dan hanya muncul setelah kereta kuda ditemukan. |
 
 **Mencari koordinat:** buka game dengan tambahan `?koordinat` di alamatnya. Angka `[x, z]` tampil di
@@ -106,7 +111,7 @@ Yang **tebal** wajib. Teks boleh memakai `{i}`, `{n}`, `{nama}`, `{dapat}` pada 
 | `antar` | Mengantar ke beberapa orang di trotoar acak | **`orang`** (daftar {`nama`, `tokoh`, `kata`}), `teks`, `jarak` [min, maks] |
 | `bonceng` | Pemberi misi ikut | `oceh`, `nama`, `tokoh` |
 | `turun` | Yang membonceng turun | |
-| `naik` | Harus naik kendaraan dulu | **`kendaraan`**, `teks` |
+| `naik` | Harus naik kendaraan dulu. Jenis tertentu (misalnya `becak`, `angkot`) diparkir di tepi jalan terdekat kalau tidak ada dalam 45 m. Taruh `pos` dekat jalan: jalan yang lebih jauh dari 260 m tidak dicari | **`kendaraan`**, `teks` |
 | `kejar` | Menangkap yang kabur | **`tokoh`** atau **`daftar`**, `nama`, `teks`, `kata`, `ejek`, `menyerah`, `bawa` {`oceh`}, `cepat`, `lambat`, `lelah`, `takut`, `radius`, `naik` (boleh dari kendaraan) |
 | `cari` | Mengumpulkan benda | **`benda`** (`"sandal"`, `"balon"` atau emoji), `jumlah`, `jarak`, `teks`, `kata`, `warna`, `lompat` (melayang, harus dilompati) |
 | `aksi` | Menekan tombol | **`tombol`**, `teks`, `foto`, `besar`, `kata` |
@@ -116,10 +121,13 @@ Yang **tebal** wajib. Teks boleh memakai `{i}`, `{n}`, `{nama}`, `{dapat}` pada 
 | `jaga` | Bawaan rusak kalau ngebut atau nabrak | **`nama`**, `batas` (laju), `gagal` |
 | `waktu` | Batas waktu; `detik: 0` mematikannya | `detik`, `gagal` |
 | `tunggu` | Jeda | **`detik`** |
+| `mampir` | Melihat barang di toko sungguhan yang diundi | `jenis` (`"kuliner"` atau kosong), `lihat` (jumlah barang), `teks`. Misinya tersembunyi kalau tidak ada toko yang cocok, dan tidak ikut titipan harian. |
 | `pesan` | Pesan singkat | **`teks`** |
+| `bergilir` | Satu daftar langkah per giliran: penyelesaian pertama memakai daftar pertama, dan seterusnya | **`daftar`** (daftar berisi daftar `langkah`) |
+| `dikejar` | Pak Pol mengejar sampai pemain lolos atau berhenti. Taruh `naik` sebelumnya | `teks` |
 
 `kendaraan`: `darat` (apa saja di jalan), `motor`, `mobil`, `sport`, `vespa`, `jip`, `balap`,
-`pikap`, `angkot`, `becak`, `kuda`, `heli`, `jetski`. Untuk `jetski`, tinggi di `titik` adalah 1.5
+`pikap`, `angkot`, `becak`, `bus`, `kelinci` (kereta kelinci), `pemadam`, `kuda`, `heli`, `jetski`. Untuk `jetski`, tinggi di `titik` adalah 1.5
 dan semua titik harus di air.
 
 Jenis langkah yang benar-benar baru tetap butuh kode: tambah di `LANGKAH` (`misi.js`) dan di
@@ -143,6 +151,10 @@ Database menolak misi yang salah dan menyebut letak salahnya, misalnya
 game pemain akan dilewati, misi lain tetap jalan.
 
 ## 7. Untuk pengembang
+
+Kerjaan (ojek, tukang pentol, barista) bukan misi berlangkah. Hadiah, `detik`, dan `jeda`-nya ada di
+`dolan.sql`, sedangkan pangkat, seragam, dan bab Buku Dolan ada di `kerja.js`. Misi baru baru punya
+cap kalau id-nya ditambahkan ke salah satu bab di sana.
 
 `assets/misi.json` adalah salinan cadangan dan sumber isi awal di `supabase/dolan.sql`. Setelah
 mengubahnya, jalankan `node tools/misi_sql.mjs`.
