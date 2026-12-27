@@ -6,8 +6,8 @@
    ========================================================= */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { G as G0, merge } from './bentuk.js?v=1.11.0';
-import { loft, pipa } from './lengkung.js?v=1.11.0';
+import { G as G0, merge } from './bentuk.js?v=1.13.0';
+import { loft, pipa } from './lengkung.js?v=1.13.0';
 const { PI, sin, cos, abs, min, max, sqrt, hypot } = Math, mix = (a, b, t) => a + (b - a) * t, jepit = (v, a, b) => max(a, min(b, v));
 // bentuk dasar yang lebih hemat dari bentuk.js, karena satu mobil memakai puluhan bagian kecil dan jalan penuh mobil
 export const G = { ...G0, box: (w, h, d, r = 0.05) => (max(w, h, d) < 0.2 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 1, min(r, w / 2.01, h / 2.01, d / 2.01))) };

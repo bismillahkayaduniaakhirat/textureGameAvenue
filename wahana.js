@@ -4,15 +4,16 @@
    Semua kendaraan menghadap +z.
    ========================================================= */
 import * as THREE from 'three';
-import { MUKA } from './sungai.js?v=1.11.0';
-import { G, merge, propMat, vehicle } from './bentuk.js?v=1.11.0';
-import { scooterGeo, bebekGeo, sportGeo, vespaGeo, becakGeo, standar, stang, DUDUK } from './motor.js?v=1.11.0';
-import { mobil3d, hatchGeo, keluargaGeo, sedanGeo, jipGeo, balapGeo, angkotGeo, pikapGeo, trukGeo } from './mobil.js?v=1.11.0';
-import { busKotaGeo, busWisataGeo, pemadamGeo } from './bus.js?v=1.11.0';
-import { onthel, bebekBaruGeo, duatakGeo, lakiGeo, roda3Geo } from './motor2.js?v=1.11.0';
-import { andong, keretaKelinci, mobilKayuh } from './wisata.js?v=1.11.0';
-import { PAV } from './jalan.js?v=1.11.0';
-import { pipa } from './lengkung.js?v=1.11.0';
+import { MUKA } from './sungai.js?v=1.13.0';
+import { bukit } from './bukit.js?v=1.13.0';
+import { G, merge, propMat, vehicle } from './bentuk.js?v=1.13.0';
+import { scooterGeo, bebekGeo, sportGeo, vespaGeo, becakGeo, standar, stang, DUDUK } from './motor.js?v=1.13.0';
+import { mobil3d, hatchGeo, keluargaGeo, sedanGeo, jipGeo, balapGeo, angkotGeo, pikapGeo, trukGeo } from './mobil.js?v=1.13.0';
+import { busKotaGeo, busWisataGeo, pemadamGeo } from './bus.js?v=1.13.0';
+import { onthel, bebekBaruGeo, duatakGeo, lakiGeo, roda3Geo } from './motor2.js?v=1.13.0';
+import { andong, keretaKelinci, mobilKayuh } from './wisata.js?v=1.13.0';
+import { PAV } from './jalan.js?v=1.13.0';
+import { pipa } from './lengkung.js?v=1.13.0';
 const { PI, sin, cos, abs, min, max } = Math;
 const padat = propMat(); padat.userData.solid = true; // tidak pernah dipotong oleh lubang pandang kamera
 const mesh = (parts) => new THREE.Mesh(merge(parts), padat);
@@ -99,7 +100,7 @@ export function landasan(x, z) {
 }
 // Dermaga jet ski di tepi Kali Brantas: [x, z, arah ke air]. Tempatnya karangan game, dipilih yang tepinya lapang dan dekat jalan.
 export const DERMAGA = [[-251, 148, -0.92], [-74.5, 884, -1.57], [-658, -524, 1.7], [-669, -1354, -1.31]];
-export const GUA = { x: -4500, z: -495 }; // hutan Selomangleng: tempat kereta kuda
+export const GUA = { x: -4510, z: -466 }; // hutan Selomangleng: tempat kereta kuda
 
 export function createWahana(d) {
   const { scene, P, bikes, addBike, edgesNear, agentPos, freeAt, onRoad, canvasTex, lam, addSolid, save, persist, big, toast, sfx } = d;
@@ -169,7 +170,7 @@ export function createWahana(d) {
     for (const [x, z] of [[1.5, 1.3], [-1.5, 1.3], [1.5, -1.3], [-1.5, -1.3]]) p.push([G.caps(0.09, 2.4), wood, x, 1.35, z]);
     for (const [x, z, r] of [[3.2, 0.6, 0.7], [3.9, -0.5, 0.6], [3.3, -1.3, 0.5]]) p.push([G.cyl(r, r, 0.9, 14), '#e6c860', x, r, z, PI / 2, 0.4]);
     for (let i = 0; i < 6; i++) p.push([G.ball(0.2, 8), '#8f949c', -3.4 + cos(i) * 0.6, 0.12, 2.6 + sin(i) * 0.6]); p.push([G.caps(0.07, 0.7), wood, -3.4, 0.22, 2.6, PI / 2, 0.6], [G.caps(0.07, 0.7), wood, -3.4, 0.26, 2.6, PI / 2, -0.7], [G.ball(0.22), '#ff8a2a', -3.4, 0.5, 2.6, 0, 0, 0, 1, 1.6, 1], [G.ball(0.13), '#ffd24a', -3.4, 0.62, 2.6, 0, 0, 0, 1, 1.7, 1]);
-    g.add(mesh(p)); g.position.set(GUA.x - 6, 0, GUA.z - 5); g.rotation.y = 0.5; scene.add(g); addSolid(GUA.x - 7.8, GUA.x - 4.2, GUA.z - 6.7, GUA.z - 3.3); W.gubuk = g;
+    g.add(mesh(p)); g.position.set(GUA.x - 6, bukit(GUA.x - 6, GUA.z - 5), GUA.z - 5); g.rotation.y = 0.5; scene.add(g); addSolid(GUA.x - 7.8, GUA.x - 4.2, GUA.z - 6.7, GUA.z - 3.3); W.gubuk = g;
   }
 
   /* ---------- dermaga jet ski di Kali Brantas ---------- */

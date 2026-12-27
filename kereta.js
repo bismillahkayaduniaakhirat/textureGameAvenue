@@ -3,7 +3,7 @@
    Bentuk karangan sendiri bergaya kereta Indonesia, tanpa logo. Kendaraan menghadap +z, roda berdiri di atas rel.
    ========================================================= */
 import * as THREE from 'three';
-import { G, merge, propMat } from './bentuk.js?v=1.11.0';
+import { G, merge, propMat } from './bentuk.js?v=1.13.0';
 const { PI, hypot, max, min, floor, random } = Math;
 
 /* ---------- jalur ---------- */

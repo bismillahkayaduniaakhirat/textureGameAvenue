@@ -4,8 +4,9 @@
    - movement: wind in the leaves, pigeons that take off, cats, chickens, falling leaves, dust, steam, day and night
    Every kind of thing is ONE instanced mesh that is refilled when the player has walked a bit, so the cost stays flat.
    ========================================================= */
-import { PAV } from './jalan.js?v=1.11.0';
-import { buatKucing, CORAK } from './kucing.js?v=1.11.0';
+import { bukit } from './bukit.js?v=1.13.0';
+import { PAV } from './jalan.js?v=1.13.0';
+import { buatKucing, CORAK } from './kucing.js?v=1.13.0';
 export function createHidup(d) {
   const { THREE, scene, P, freeAt, lam, canvasTex, merge, G, propMat, crownGeo, MAP, KOTA, BLD, LOT, wallMat, hemi, dir, sky, fog, WIND, vehicles } = d;
   const H = { night: 0 }, R = 62, PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
@@ -167,11 +168,11 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
     for (const r of MAP.core || MAP.roads) runs.push([r, r.c, r.w]);
     for (const [o, , w] of runs) { const p = o.p; if (!o.bb) { let a = 1e9, b = -1e9, c = 1e9, e = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); b = Math.max(b, p[i]); c = Math.min(c, p[i + 1]); e = Math.max(e, p[i + 1]); } o.bb = [a, b, c, e]; } o.nr = o.bb[0] < x + R + 30 && o.bb[1] > x - R - 30 && o.bb[2] < z + R + 30 && o.bb[3] > z - R - 30; if (!o.nr) continue; for (let i = 0; i + 3 < p.length; i += 2) if (Math.min(p[i], p[i + 2]) < x + R + 30 && Math.max(p[i], p[i + 2]) > x - R - 30 && Math.min(p[i + 1], p[i + 3]) < z + R + 30 && Math.max(p[i + 1], p[i + 3]) > z - R - 30) segs.push([p[i], p[i + 1], p[i + 2], p[i + 3], w / 2]); }
     around = near.bld.filter((b) => Math.hypot(b.cx - x, b.cz - z) < 150); for (const b of BLD) if (!b.cut && Math.abs(b.cx - x) < 150 && Math.abs(b.cz - z) < 150) around.push(b);
-    const lay = (L, rad = R) => { for (const it of L) { const [k, a, y, b, h, s, c] = it, D = Math.hypot(a - x, b - z); if (D > rad) continue; const q = kinds[k]; if (q.n >= q.max) continue; q.m.setMatrixAt(q.n, M4.compose(V.set(a, y, b), Qn.setFromAxisAngle(UP, h), S.setScalar(s))); if (q.m.instanceColor) q.m.setColorAt(q.n, COL.set(c || '#ffffff')); q.n++; if (TRUNK[k] && D < 34) solid.push([a, b, TRUNK[k] * s]); if (it.cart) carts.push(it.cart); } };
+    const lay = (L, rad = R) => { for (const it of L) { const [k, a, y, b, h, s, c] = it, D = Math.hypot(a - x, b - z); if (D > rad) continue; const q = kinds[k]; if (q.n >= q.max) continue; q.m.setMatrixAt(q.n, M4.compose(V.set(a, y + bukit(a, b), b), Qn.setFromAxisAngle(UP, h), S.setScalar(s))); if (q.m.instanceColor) q.m.setColorAt(q.n, COL.set(c || '#ffffff')); q.n++; if (TRUNK[k] && D < 34) solid.push([a, b, TRUNK[k] * s]); if (it.cart) carts.push(it.cart); } };
     const wires = cableGeo.attributes.position; let w = 0;
     for (const [o, c, wd] of runs) {
       if (!o.nr) continue; o.isi ??= null; if (!o.isi || o.isiN !== streamed) { o.isi = street(o, c, wd); o.isiN = streamed; } lay(o.isi.L, R + 12);
-      for (let i = 0; i + 1 < o.isi.poles.length; i++) { const a = o.isi.poles[i], b = o.isi.poles[i + 1]; if (!a || !b || Math.hypot(a[0] - x, a[1] - z) > R + 12) continue; for (const off of [-0.75, -0.3, 0.3]) { let px, py, pz; for (let q = 0; q <= 8; q++) { const t = q / 8, hx = -Math.cos(a[2]) * off, hz = Math.sin(a[2]) * off, X = lerp(a[0], b[0], t) + hx, Z = lerp(a[1], b[1], t) + hz, Y = 7.1 - 4 * t * (1 - t) * 0.8; if (q && w + 2 <= wires.count) { wires.setXYZ(w++, px, py, pz); wires.setXYZ(w++, X, Y, Z); } px = X; py = Y; pz = Z; } } }
+      for (let i = 0; i + 1 < o.isi.poles.length; i++) { const a = o.isi.poles[i], b = o.isi.poles[i + 1]; if (!a || !b || Math.hypot(a[0] - x, a[1] - z) > R + 12) continue; for (const off of [-0.75, -0.3, 0.3]) { let px, py, pz; for (let q = 0; q <= 8; q++) { const t = q / 8, hx = -Math.cos(a[2]) * off, hz = Math.sin(a[2]) * off, X = lerp(a[0], b[0], t) + hx, Z = lerp(a[1], b[1], t) + hz, Y = lerp(bukit(a[0], a[1]), bukit(b[0], b[1]), t) + 7.1 - 4 * t * (1 - t) * 0.8; if (q && w + 2 <= wires.count) { wires.setXYZ(w++, px, py, pz); wires.setXYZ(w++, X, Y, Z); } px = X; py = Y; pz = Z; } } }
     }
     cableGeo.setDrawRange(0, w); wires.needsUpdate = true;
     for (const b of BLD) if (Math.abs(b.cx - x) < R + 12 && Math.abs(b.cz - z) < R + 12) lay(b.isi ??= house(b), low ? 30 : 46);
@@ -180,7 +181,7 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
     const Y = low ? 26 : 46, i0 = Math.floor((x - Y) / 6), j0 = Math.floor((z - Y) / 6), m = Math.ceil(Y / 3); for (let i = 0; i <= m; i++) for (let j = 0; j <= m; j++) lay(yard(i0 + i, j0 + j), Y);
     for (const k in kinds) { const q = kinds[k]; q.m.count = q.n; q.m.instanceMatrix.needsUpdate = true; if (q.m.instanceColor) q.m.instanceColor.needsUpdate = true; }
     carts.sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z));
-    crew.forEach((c, i) => { const g = carts[i >> 1]; c.c.group.visible = !!g; if (!g) return; const s = Math.sin(g[2]), k = Math.cos(g[2]), [lx, lz, turn] = i & 1 ? [-0.25, 1.25, PI] : [0.35, -0.85, 0]; c.c.group.position.set(g[0] + k * lx + s * lz, 0, g[1] - s * lx + k * lz); c.h = g[2] + turn; c.c.group.rotation.y = c.h; });
+    crew.forEach((c, i) => { const g = carts[i >> 1]; c.c.group.visible = !!g; if (!g) return; const s = Math.sin(g[2]), k = Math.cos(g[2]), [lx, lz, turn] = i & 1 ? [-0.25, 1.25, PI] : [0.35, -0.85, 0]; { const a = g[0] + k * lx + s * lz, b = g[1] - s * lx + k * lz; c.c.group.position.set(a, bukit(a, b), b); } c.h = g[2] + turn; c.c.group.rotation.y = c.h; });
   }
   H.block = (p, r) => { for (const [x, z, q] of solid) { const dx = p.x - x, dz = p.z - z, D = Math.hypot(dx, dz), m = q + r; if (D < m && D > 1e-4) { p.x = x + dx / D * m; p.z = z + dz / D * m; } } };
 
@@ -210,7 +211,7 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
       if (b.f) { const k = i - 9, s = Math.sin(flight.a), c = Math.cos(flight.a), run = (0.5 - flight.t) * 110 - Math.abs(k - 3) * 1.1, sd = (k - 3) * 1.3; b.x = (flight.x || 0) + s * run + c * sd; b.z = (flight.z || 0) + c * run - s * sd; b.y = 8.6 + Math.sin(t + k) * 0.3; b.h = flight.a; flap = Math.sin(t * 9 + k * 0.6) * 0.7; }
       else if (b.fly) { b.x += Math.sin(b.h) * b.v * dt; b.z += Math.cos(b.h) * b.v * dt; b.y += b.up * dt; flap = Math.sin(b.t * 24) * 1.05; pitch = -0.4; }
       else { const w = (b.t * 0.7 + i) % 3; if (w < 0.7) { b.x += Math.sin(b.h) * 0.35 * dt; b.z += Math.cos(b.h) * 0.35 * dt; b.y = 0.03 + Math.abs(Math.sin(b.t * 12)) * 0.02; } else { pitch = Math.max(0, Math.sin(b.t * 7 + i)) * 0.75; if (Math.random() < dt * 0.5) b.h += (Math.random() - 0.5) * 2.2; } if (Math.hypot(b.x - flock.x, b.z - flock.z) > 1.8) b.h = Math.atan2(flock.x - b.x, flock.z - b.z); }
-      const sc = b.f ? 1.9 : 1.25; PM.compose(V.set(b.x, b.y, b.z), Qn.setFromEuler(E.set(pitch, b.h, 0, 'YXZ')), S.setScalar(sc)); bBody.setMatrixAt(i, PM);
+      const sc = b.f ? 1.9 : 1.25; PM.compose(V.set(b.x, b.y + bukit(b.x, b.z), b.z), Qn.setFromEuler(E.set(pitch, b.h, 0, 'YXZ')), S.setScalar(sc)); bBody.setMatrixAt(i, PM);
       const air = b.f || b.fly; for (const [m, sg] of [[wL, 1], [wR, -1]]) { WM.compose(V.set(sg * (air ? 0.05 : 0.07), 0.16, air ? 0.02 : -0.02), Qn.setFromEuler(E.set(0, air ? (sg < 0 ? PI : 0) : sg < 0 ? PI + 1.35 : -1.35 + PI, air ? flap : -0.5, 'YXZ')), S.set(1, 1, 1)); if (!air) WM.compose(V.set(sg * 0.075, 0.14, 0.09), Qn.setFromEuler(E.set(0, PI / 2, sg * 0.0, 'YXZ')), S.set(1, 1, 0.9)); m.setMatrixAt(i, WM.premultiply(PM)); }
     });
     for (const m of [bBody, wL, wR]) m.instanceMatrix.needsUpdate = true;
@@ -236,7 +237,7 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
       else if (p.t < 0) { p.go = Math.random() < 0.55 ? (p.cat ? 0.75 : 0.5) : 0; p.t = 1 + Math.random() * 3; p.h += (Math.random() - 0.5) * 2.4; if (p.kid) { p.h = Math.atan2(hen.x - p.x, hen.z - p.z) + (Math.random() - 0.5) * 0.8; p.go = Math.hypot(hen.x - p.x, hen.z - p.z) > 0.7 ? 0.9 : p.go; p.t = 0.7; } }
       if (vehicles) for (const vv of vehicles()) { if (vv.x == null) continue; const vd = Math.hypot(vv.x - p.x, vv.z - p.z); if (vd < 3 && vd > 0.1) { p.h = Math.atan2(p.x - vv.x, p.z - vv.z); p.go = p.cat ? 3 : 3.5; p.t = 0.8; break; } }
       if (p.go) { const nx = p.x + Math.sin(p.h) * p.go * dt, nz = p.z + Math.cos(p.h) * p.go * dt; if (freeAt(nx, nz, 0.25)) { p.x = nx; p.z = nz; v = p.go; } else p.h += 1.8; }
-      p.ph = (p.ph || 0) + v * dt * (p.cat ? 11 : 16); p.g.position.set(p.x, 0.03, p.z); { let a = (p.h - p.g.rotation.y) % (PI * 2); if (a > PI) a -= PI * 2; if (a < -PI) a += PI * 2; p.g.rotation.y += a * Math.min(1, 7 * dt); }
+      p.ph = (p.ph || 0) + v * dt * (p.cat ? 11 : 16); p.g.position.set(p.x, bukit(p.x, p.z) + 0.03, p.z); { let a = (p.h - p.g.rotation.y) % (PI * 2); if (a > PI) a -= PI * 2; if (a < -PI) a += PI * 2; p.g.rotation.y += a * Math.min(1, 7 * dt); }
       const s = Math.sin(p.ph) * Math.min(1, v) * 0.75; if (p.cat) { p.diam = v ? 0 : (p.diam || 0) + dt; p.kucing.gerak(dt, v, p.diam > 0.5 ? 1 : 0, v ? 0 : Math.sin(t * 0.6 + p.h) * 0.6); }
       else { p.legs[0].rotation.x = s; p.legs[1].rotation.x = -s; p.body.rotation.x = v ? 0 : Math.max(0, Math.sin(t * 1.3 + p.h * 3)) * 0.55; p.head.position.z = 0.12 + (v ? Math.sin(p.ph * 2) * 0.03 : 0); p.head.rotation.x = v ? 0 : Math.max(0, Math.sin(t * 1.3 + p.h * 3)) * (0.8 + Math.sin(t * 14) * 0.35); }
     }
@@ -253,7 +254,7 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
     const h = d.minute() / 60; let i = 0; while (KEY[i + 1][0] <= h && i < KEY.length - 2) i++; const a = KEY[i], b = KEY[i + 1], k = clamp((h - a[0]) / (b[0] - a[0]), 0, 1);
     hemi.intensity = lerp(a[1], b[1], k); mix(hemi.color, a[2], b[2], k); dir.intensity = lerp(a[3], b[3], k); mix(dir.color, a[4], b[4], k); mix(sky.color, a[5], b[5], k); mix(fog.color, a[6], b[6], k); scene.background?.isColor && scene.background.copy(fog.color);
     const n = H.night = lerp(a[7], b[7], k); wallMat.emissiveIntensity = n * 0.95; if (d.gedMat) d.gedMat.emissiveIntensity = n * 0.9; glowMat.opacity = n * 0.8; lampMat.color.set(n > 0.3 ? '#ffe9a8' : '#fff6dc'); kinds.sinar.m.visible = n > 0.05;
-    let s = null, bd = 60; for (const q of d.shops()) if (q.front) { const D = Math.hypot(q.x - P.pos.x, q.z - P.pos.z); if (D < bd) { bd = D; s = q; } } lamp.intensity = s ? n * 26 : 0; if (s) lamp.position.set(s.x + Math.sin(s.h) * 0.2, 2.5, s.z + Math.cos(s.h) * 0.2);
+    let s = null, bd = 60; for (const q of d.shops()) if (q.front) { const D = Math.hypot(q.x - P.pos.x, q.z - P.pos.z); if (D < bd) { bd = D; s = q; } } lamp.intensity = s ? n * 26 : 0; if (s) lamp.position.set(s.x + Math.sin(s.h) * 0.2, bukit(s.x, s.z) + 2.5, s.z + Math.cos(s.h) * 0.2);
   }
 
   let step = 0, steam = 0, was = true;
@@ -267,8 +268,8 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
     const v = P.onBike ? Math.abs(d.bikeSpeed()) : P.speed; // dust behind fast feet and wheels
     if ((step -= dt * v) < 0 && v > 5 && P.grounded !== false) { step = P.onBike ? 2.6 : 1.6; H.puff(x - Math.sin(P.heading) * (P.onBike ? 1 : 0.25), 0.1, z - Math.cos(P.heading) * (P.onBike ? 1 : 0.25), 0.12, '#f3e6cc', 0.35, 0.5); }
     if (!was && P.grounded) for (let i = 0; i < 6; i++) H.puff(x + Math.sin(i) * 0.3, 0.08, z + Math.cos(i) * 0.3, 0.13); was = P.grounded;
-    dots.forEach((q, i) => { q.t += dt; const k = q.t / q.l, s = k < 1 ? q.s * (0.5 + k * 1.3) * Math.sin(PI * Math.min(1, k * 0.9 + 0.1)) : 0; if (k < 1) { q.x += (q.vx + 0.25) * dt; q.z += q.vz * dt; q.y += q.vy * dt; } puff.setMatrixAt(i, M4.compose(V.set(q.x || 0, q.y || -5, q.z || 0), Qn.identity(), S.setScalar(s))); }); puff.instanceMatrix.needsUpdate = true;
-    leaves.forEach((q, i) => { if (q.y < 0.02 || Math.hypot(q.x - x, q.z - z) > 26) { q.rest = (q.rest ?? Math.random() * 5) - dt; if (q.rest < 0) { q.rest = 2 + Math.random() * 4; q.x = x + (Math.random() - 0.5) * 40; q.z = z + (Math.random() - 0.5) * 40; q.y = 3 + Math.random() * 4; } } else { q.a += dt * 2.4; q.y -= (0.55 + Math.sin(q.a) * 0.25) * dt; q.x += (0.7 + Math.sin(q.a * 0.7)) * dt; q.z += Math.cos(q.a * 0.8) * 0.6 * dt; } const air = q.y > 0.03; daun.setMatrixAt(i, M4.compose(V.set(q.x, Math.max(q.y, 0.02), q.z), Qn.setFromEuler(E.set(air ? q.a : -PI / 2, q.a * 0.7, air ? Math.sin(q.a) : 0)), S.setScalar(1))); }); daun.instanceMatrix.needsUpdate = true;
+    dots.forEach((q, i) => { q.t += dt; const k = q.t / q.l, s = k < 1 ? q.s * (0.5 + k * 1.3) * Math.sin(PI * Math.min(1, k * 0.9 + 0.1)) : 0; if (k < 1) { q.x += (q.vx + 0.25) * dt; q.z += q.vz * dt; q.y += q.vy * dt; } puff.setMatrixAt(i, M4.compose(V.set(q.x || 0, (q.y || -5) + (q.t < q.l ? bukit(q.x, q.z) : 0), q.z || 0), Qn.identity(), S.setScalar(s))); }); puff.instanceMatrix.needsUpdate = true;
+    leaves.forEach((q, i) => { if (q.y < 0.02 || Math.hypot(q.x - x, q.z - z) > 26) { q.rest = (q.rest ?? Math.random() * 5) - dt; if (q.rest < 0) { q.rest = 2 + Math.random() * 4; q.x = x + (Math.random() - 0.5) * 40; q.z = z + (Math.random() - 0.5) * 40; q.y = 3 + Math.random() * 4; } } else { q.a += dt * 2.4; q.y -= (0.55 + Math.sin(q.a) * 0.25) * dt; q.x += (0.7 + Math.sin(q.a * 0.7)) * dt; q.z += Math.cos(q.a * 0.8) * 0.6 * dt; } const air = q.y > 0.03; daun.setMatrixAt(i, M4.compose(V.set(q.x, Math.max(q.y, 0.02) + bukit(q.x, q.z), q.z), Qn.setFromEuler(E.set(air ? q.a : -PI / 2, q.a * 0.7, air ? Math.sin(q.a) : 0)), S.setScalar(1))); }); daun.instanceMatrix.needsUpdate = true;
   };
   H.refill = () => { at = null; for (const b of BLD) b.isi = null; }; H.kinds = kinds; H.zone = zone; H.about = about; H.wallDist = wallDist; H.pets = pets; H.crew = crew; H.flock = flock; H.carts = () => carts;
   return H;

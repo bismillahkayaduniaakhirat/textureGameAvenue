@@ -6,7 +6,7 @@
    Denah: pintu masuk di z = 0, +z ke dalam. Aula x -22..22, z 0..34. Semua ukuran meter.
    ========================================================= */
 import * as THREE from 'three';
-import { G, merge, propMat } from './bentuk.js?v=1.11.0';
+import { G, merge, propMat } from './bentuk.js?v=1.13.0';
 const { PI, sin, cos, abs, min, max, hypot, atan2, floor } = Math;
 
 const FH = 5, SLAB = 0.4, X = 22, Z = 34;                       // tinggi lantai, tebal pelat, batas aula

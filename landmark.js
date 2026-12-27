@@ -5,8 +5,16 @@
    Tiap landmark punya bingkai lokal: +z = depan (arah orang memandangnya dari jalan), +x = kanan pemandang.
    ========================================================= */
 import * as THREE from 'three';
-import { G, merge, propMat } from './bentuk.js?v=1.11.0';
-import { scooterGeo } from './motor.js?v=1.11.0';
+import { G, merge, propMat } from './bentuk.js?v=1.13.0';
+import { scooterGeo } from './motor.js?v=1.13.0';
+import { AREA_SELO, createSelo } from './selomangleng.js?v=1.13.0';
+import { bukit } from './bukit.js?v=1.13.0';
+import { AREA_JOYOBOYO, createJoyoboyo } from './joyoboyo.js?v=1.13.0';
+import { AREA_KOLAM, createKolam } from './kolam.js?v=1.13.0';
+import { AREA_STADION, createStadion } from './stadion.js?v=1.13.0';
+import { AREA_LDII, createLdii } from './ldii.js?v=1.13.0';
+import { AREA_KODIM, createKodim } from './kodim.js?v=1.13.0';
+import { AREA_STASIUN, createStasiun } from './stasiun.js?v=1.13.0';
 const { PI, sin, cos, abs, min, max, hypot, atan2 } = Math;
 const acak = (n) => { const s = sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -33,6 +41,8 @@ export const AREA = [
   { id: 'sma2', nama: 'SMAN 2 KEDIRI', x0: -1594, x1: -1518, z0: -645, z1: -592 },
   { id: 'griya', nama: 'GRIYA PANJI ASRI', x0: 1949, x1: 2045, z0: 1396, z1: 1526 }, // perumahan karangan game, dibangun rumah.js
   { id: 'griya', x0: 1990, x1: 2004, z0: 1349, z1: 1396 },                             // jalan masuknya
+  ...AREA_SELO, // kompleks Goa Selomangleng (selomangleng.js)
+  ...AREA_JOYOBOYO, ...AREA_KOLAM, ...AREA_STADION, ...AREA_LDII, ...AREA_KODIM, ...AREA_STASIUN,
   { id: 'mall', nama: 'MALL ALUN-ALUN KEDIRI', x0: 20, x1: 113, z0: 731, z1: 812 },
 ];
 // pintu masuk mall: [x, z, arah hadap keluar]
@@ -41,14 +51,24 @@ export const PINTU_MALL = [...MALL.ke(0, 10.4), MALL.h];
 const GANTI = [[-1160, -700], [-1142, -721], [-980, -677], [-940, -680], [-950, -676], [-947.8, -695.8], [-1583, -605], [66.4, 766.5], [76.4, 773.1], [21.6, 764.4]];
 const pip = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
 
+// daerah boleh berupa poligon: a.p = [x, z, x, z, ...]; kotaknya dihitung dari situ
+for (const a of AREA) if (a.p) { a.x0 = a.z0 = 1e9; a.x1 = a.z1 = -1e9; for (let i = 0; i < a.p.length; i += 2) { a.x0 = min(a.x0, a.p[i]); a.x1 = max(a.x1, a.p[i]); a.z0 = min(a.z0, a.p[i + 1]); a.z1 = max(a.z1, a.p[i + 1]); } }
+const dalamArea = (a, x, z, m = 0) => {
+  if (!(x > a.x0 - m && x < a.x1 + m && z > a.z0 - m && z < a.z1 + m)) return false; if (!a.p || pip(a.p, x, z)) return true; if (m <= 0) return false;
+  for (let p = a.p, i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const dx = p[i] - p[j], dz = p[i + 1] - p[j + 1], t = max(0, min(1, ((x - p[j]) * dx + (z - p[j + 1]) * dz) / (dx * dx + dz * dz || 1))); if (hypot(x - p[j] - dx * t, z - p[j + 1] - dz * t) < m) return true; }
+  return false;
+};
+
 export function createLandmark(d) {
   const { scene, canvasTex, lam, trunkGeo, leafGeo, trunkMat, leafMats, roads } = d;
-  const L = { solid: [], area: AREA, siap: false };
-  L.potong = (p) => GANTI.some(([x, z]) => pip(p, x, z)) || AREA.some((a) => a.id === 'griya' && p[0] > a.x0 - 2 && p[0] < a.x1 + 2 && p[1] > a.z0 - 2 && p[1] < a.z1 + 2); // satu bangunan peta di lahan perumahan ikut dilewati
-  L.di = (x, z, m = 0) => AREA.some((a) => x > a.x0 - m && x < a.x1 + m && z > a.z0 - m && z < a.z1 + m);
+  const L = { solid: [], area: AREA, siap: false, pintu: [] }; // pintu: [x, z, r] mulut pintu masuk kendaraan, kansteennya terbuka
+  L.potong = (p) => GANTI.some(([x, z]) => pip(p, x, z)) || AREA.some((a) => a.id === 'griya' && p[0] > a.x0 - 2 && p[0] < a.x1 + 2 && p[1] > a.z0 - 2 && p[1] < a.z1 + 2) || SELO.potong(p) || MODUL.some((m) => m.potong(p)); // satu bangunan peta di lahan perumahan ikut dilewati
+  L.di = (x, z, m = 0) => AREA.some((a) => dalamArea(a, x, z, m));
+  // hutan lereng (bukit.js): di dalam kompleks Selomangleng boleh tumbuh, asal tidak di halaman, jalan setapak dan bangunannya
+  L.hutan = (x, z) => { const a = AREA.find((q) => x > q.x0 - 1.5 && x < q.x1 + 1.5 && z > q.z0 - 1.5 && z < q.z1 + 1.5); return !a || (a.selo && !SELO.bersih(x, z)); };
   // tempat dan tujuan misi yang dulu berada di lapangan Alun-Alun: sekarang di plaza depan mall
   L.depan = (x, z) => { const a = AREA.at(-1); return x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1 ? MALL.ke(max(-11, min(11, z - MALL.z)), 16.5) : [x, z]; };
-  L.nama = (x, z) => AREA.find((a) => x > a.x0 - 4 && x < a.x1 + 4 && z > a.z0 - 4 && z < a.z1 + 4 && (a.id !== 'taman' || !AREA.slice(1, 2).some((b) => x > b.x0 - 4 && x < b.x1 + 4 && z > b.z0 - 4 && z < b.z1 + 4)))?.nama;
+  L.nama = (x, z) => AREA.find((a) => dalamArea(a, x, z, 4) && (a.id !== 'taman' || !AREA.slice(1, 2).some((b) => x > b.x0 - 4 && x < b.x1 + 4 && z > b.z0 - 4 && z < b.z1 + 4)))?.nama;
 
   /* ---------- benda padat dan lantai yang bisa dinaiki ---------- */
   const padat = (F, x, z, w, dp, h = 0, yaw = 0) => { // balok padat; minimal 1,2 m supaya tertangkap kotak tabrakan 1 m
@@ -58,7 +78,7 @@ export function createLandmark(d) {
   };
   const lingkar = (F, x, z, r, h, rz = r) => { const p = []; for (let i = 0; i < 24; i++) p.push(...F.ke(x + cos(i / 12 * PI) * r, z + sin(i / 12 * PI) * rz)); L.solid.push({ p, h }); };
   const lantai = []; // { F, x0, x1, z0, z1, y(a, b) }
-  L.tinggi = (x, z) => { let y = 0; for (const q of lantai) { if (abs(x - q.F.x) > 25 || abs(z - q.F.z) > 25) continue; const [a, b] = q.F.dari(x, z); if (a > q.x0 && a < q.x1 && b > q.z0 && b < q.z1) y = max(y, q.y(a, b)); } return y; };
+  L.tinggi = (x, z) => { let y = 0; for (const q of lantai) { if (abs(x - q.F.x) > (q.r || 25) || abs(z - q.F.z) > (q.r || 25)) continue; const [a, b] = q.F.dari(x, z); if (a > q.x0 && a < q.x1 && b > q.z0 && b < q.z1) y = max(y, q.y(a, b)); } return y; };
 
   // Taman: tembok, teras bertangga (bisa dinaiki), kolam, bak tanaman
   padat(TAMAN, 0, -0.1, 19.4, 0.9, 2.7); lantai.push({ F: TAMAN, x0: -9.6, x1: 3.6, z0: 0, z1: 5.2, y: (a, b) => 0.15 * min(3, Math.floor(min((5.2 - b) / 0.45, (3.6 - a) / 0.45)) + 1) });
@@ -138,23 +158,14 @@ export function createLandmark(d) {
   const petak = (F, x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([a, b]) => F.ke(a, b));
   function pohon(list, bahanDaun = 0) { // [x, z, skala, lebar]
     const g = new THREE.Group(), tr = new THREE.InstancedMesh(trunkGeo, trunkMat, list.length), lf = new THREE.InstancedMesh(leafGeo, leafMats[bahanDaun], list.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    list.forEach(([x, z, s, w = 1.2], i) => { q.setFromEuler(e.set(0, acak(i + x) * 6, 0)); tr.setMatrixAt(i, M.compose(new THREE.Vector3(x, 1.5 * s, z), q, new THREE.Vector3(s, s, s))); lf.setMatrixAt(i, M.compose(new THREE.Vector3(x, 3.8 * s, z), q, new THREE.Vector3(w * s, s, w * s))); });
+    list.forEach(([x, z, s, w = 1.2], i) => { q.setFromEuler(e.set(0, acak(i + x) * 6, 0)); tr.setMatrixAt(i, M.compose(new THREE.Vector3(x, bukit(x, z) + 1.5 * s, z), q, new THREE.Vector3(s, s, s))); lf.setMatrixAt(i, M.compose(new THREE.Vector3(x, bukit(x, z) + 3.8 * s, z), q, new THREE.Vector3(w * s, s, w * s))); });
     tr.computeBoundingSphere(); lf.computeBoundingSphere(); g.add(tr, lf); return g;
   }
   const semak = (Q, x, y, z, r, c = '#8fae3c', sy = 0.85) => isi(Q, 'polos', G.ball(r, 10), c, x, y + r * sy * 0.8, z, 0, 0, 0, 1, sy, 1);
   const bunga = (Q, x0, x1, z0, z1, y, n, c) => { for (let i = 0; i < n; i++) isi(Q, 'polos', G.ball(0.09, 6), c, x0 + acak(i * 3 + x0) * (x1 - x0), y + acak(i + 8) * 0.12, z0 + acak(i * 5 + z0) * (z1 - z0)); };
   const lampu = (Q, x, y, z, k = 1) => { kotak(Q, 'polos', '#f4f2ea', x, y, z, 0.62 * k, 0.75 * k, 0.62 * k); kotak(Q, 'polos', '#c9d3d3', x, y + 0.2 * k, z, 0.66 * k, 0.35 * k, 0.4 * k); isi(Q, 'genteng', atap(1.15 * k, 1.15 * k, 0.45 * k, 0.01), '#9a7d58', x, y + 0.75 * k, z); };
 
-  // kansteen hitam-putih di tepi jalan besar, di dalam satu daerah
-  function kansteen(A, pad = 0) {
-    const R = roads().filter((r) => { const p = r.p; for (let i = 0; i < p.length; i += 2) if (p[i] > A.x0 - 90 && p[i] < A.x1 + 90 && p[i + 1] > A.z0 - 90 && p[i + 1] < A.z1 + 90) return true; return false; });
-    const diJalan = (x, z) => hypot(x - BUNDARAN.x, z - BUNDARAN.z) < 14 || R.some((r) => { const p = r.p; for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], t = max(0, min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1))); if (hypot(x - p[i] - dx * t, z - p[i + 1] - dz * t) < r.w / 2 + 0.02) return true; } return false; });
-    const out = [];
-    for (const r of R) if (r.c <= 3) for (const sg of [-1, 1]) { const p = r.p; let n = 0; for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], D = hypot(dx, dz), o = (r.w / 2 + 0.14) * sg; for (let s = 0.4; s < D; s += 0.8, n++) { const x = p[i] + dx * s / D - dz / D * o, z = p[i + 1] + dz * s / D + dx / D * o; if (x > A.x0 - pad && x < A.x1 + pad && z > A.z0 - pad && z < A.z1 + pad && !diJalan(x, z)) out.push([x, z, atan2(dx, dz), n % 2]); } } }
-    if (!out.length) return new THREE.Group();
-    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.26, 0.24, 0.8), lam({}), out.length), M = new THREE.Matrix4(), c = new THREE.Color();
-    out.forEach(([x, z, h, k], i) => { im.setMatrixAt(i, M.makeRotationY(h).setPosition(x, 0.12, z)); im.setColorAt(i, c.set(k ? '#f1efe8' : '#2c2c2e')); }); im.computeBoundingSphere(); return im;
-  }
+  L.tanpaTepi = (x, z) => hypot(x - BUNDARAN.x, z - BUNDARAN.z) < 14 || L.pintu.some((q) => hypot(x - q[0], z - q[1]) < q[2]); // kansteen kota (jalan.js) tidak digambar di sini
 
   /* ---------- lambang ---------- */
   const perisai = (g, W, H) => { // perisai biru sekolah: bentuk umum, tanpa menyalin logonya
@@ -204,7 +215,7 @@ export function createLandmark(d) {
     // motor parkir dan pembatas oranye di tepi pelataran
     ['#f3ead2', '#c8322c', '#2f3338'].forEach((c, i) => { const m = new THREE.Mesh(scooterGeo(c), propMat()), [x, z] = F.ke(-7 + i * 2.6, 13.2 - i * 0.6); m.position.set(x, 0.05, z); m.rotation.y = F.h + 2.4; root.add(m); });
     { const q = {}; for (const [x, z] of [[-12.5, 13.6], [-9.2, 13.3]]) { kotak(q, 'polos', '#ee5a2a', x, 0, z, 1.5, 0.35, 0.55); kotak(q, 'polos', '#ee5a2a', x, 0.35, z, 1.4, 0.65, 0.3); for (let i = 0; i < 4; i++) kotak(q, 'polos', i % 2 ? '#2c2c2e' : '#f4c52a', x - 0.45 + i * 0.3, 0.62, z + 0.16, 0.28, 0.24, 0.02); } root.add(jadi(F, q)); }
-    root.add(kansteen({ x0: -1085, x1: -970, z0: -840, z1: -754 })); return root;
+    return root;
   }
   // pohon besar di dalam taman; lorong tengah menuju (-1035, -799) dibiarkan kosong
   const HUTAN = [[-1020, -806], [-1029, -814], [-1052, -800], [-1058, -793], [-1074, -792], [-1080, -806], [-1076, -816], [-1056, -823], [-1034, -821], [-1021, -821], [-1009, -826], [-1000, -829], [-1008, -811], [-1064, -789], [-1017, -829]].map(([x, z], i) => [x, z, 1.7 + acak(i + 3) * 0.6, 1.5]);
@@ -271,7 +282,7 @@ export function createLandmark(d) {
     isi(R, 'polos', G.cyl(0.16, 0.2, 5, 12), '#a9adb0', 11.5, 2.5, -7.4); kotak(R, 'polos', '#6e7478', 11.5, 4.6, -7.4, 5.2, 2.9, 0.35);
     kotak(R, 'polos', '#d6d8d6', 13, 0, -8.4, 4.4, 2.1, 1.5); kotak(R, 'polos', '#8f9696', 13, 2.35, -8.1, 5, 0.1, 2.4, 0, 0.12); kotak(R, 'polos', '#5e6668', 12.2, 0.9, -7.62, 2.2, 0.95, 0.06); for (const x of [10.8, 15.2]) kotak(R, 'polos', '#8f9696', x, 0, -7.1, 0.07, 2.3, 0.07);
     const h = jadi(J, R); papan(h, 5, 2.7, 11.5, 6.05, -7.2, (c, W, H) => { c.fillStyle = '#5a1512'; c.fillRect(0, 0, W, H); c.fillStyle = '#c8322c'; c.fillRect(W * 0.05, H * 0.12, W * 0.26, H * 0.76); tulis(c, 'DOLAN', W * 0.64, H * 0.36, H * 0.26, '#ffe2a0'); tulis(c, 'KEDIRI', W * 0.64, H * 0.66, H * 0.26, '#ffe2a0'); }); root.add(h);
-    const t = [[-9.5, -13], [29, -13], [6.5, -30]].map(([a, b]) => [...J.ke(a, b), 0.8, 1]); root.add(pohon(t)); root.add(kansteen({ x0: -965, x1: -915, z0: -722, z1: -676 })); return root;
+    const t = [[-9.5, -13], [29, -13], [6.5, -30]].map(([a, b]) => [...J.ke(a, b), 0.8, 1]); root.add(pohon(t)); return root;
   }
 
   /* ========== Monumen Kediri Syu ========== */
@@ -358,7 +369,7 @@ export function createLandmark(d) {
     root.add(g);
     // glodokan tiang yang ramping, pohon teduh di kanan-kiri
     { const q = {}; for (const [x, z] of [[-25.4, -15], [-25.4, -18], [-25.4, -21], [-25.4, -24], [-25.4, -27]]) { isi(q, 'polos', G.cyl(0.12, 0.16, 1.6, 8), '#6b4f3a', x, 0.8, z); isi(q, 'polos', new THREE.ConeGeometry(0.95, 8.4, 9), '#3f6f35', x, 5.4, z); isi(q, 'polos', new THREE.ConeGeometry(1.05, 5, 8), '#4b7f3b', x, 3.7, z, 0, 1); } root.add(jadi(F, q)); }
-    root.add(pohon([[-12, -9.6, 1.25, 0.9], [13, -9.6, 1.05, 1.1], [23, -9.6, 1.3, 1.2], [18, -17, 0.9, 1.1], [29, -18, 1.1, 1.2]].map(([a, b, s, w]) => [...F.ke(a, b), s, w]), 2)); root.add(kansteen({ x0: -1196, x1: -1122, z0: -744, z1: -714 })); return root;
+    root.add(pohon([[-12, -9.6, 1.25, 0.9], [13, -9.6, 1.05, 1.1], [23, -9.6, 1.3, 1.2], [18, -17, 0.9, 1.1], [29, -18, 1.1, 1.2]].map(([a, b, s, w]) => [...F.ke(a, b), s, w]), 2)); return root;
   }
   for (const [a, b] of [[-12, -9.6], [13, -9.6], [23, -9.6], [18, -17], [29, -18]]) padat(SMA1, a, b, 1.2, 1.2, 0);
 
@@ -390,7 +401,7 @@ export function createLandmark(d) {
     papan(g, 5.6, 0.72, 0, 4.85, z + 0.27, (c, W, H) => { c.clearRect(0, 0, W, H); tulis(c, 'SMA NEGERI 2 KEDIRI', W / 2, H / 2 + 3, H * 0.8, '#f6f5f0', '800', '"Arial Black", "Baloo 2", sans-serif', W * 0.98); }, { tembus: true, px: 140 });
     papan(g, 1.95, 3.1, -36, 2.65, -8.73, (c, W, H) => { c.fillStyle = '#f3f1ec'; c.fillRect(0, 0, W, H); c.fillStyle = '#b3262a'; c.fillRect(0, H * 0.82, W, H * 0.05); c.beginPath(); c.arc(W * 0.7, H * 0.13, W * 0.12, 0, 7); c.fill(); c.save(); c.translate(W * 0.44, H * 0.5); c.rotate(-PI / 2); tulis(c, 'SMAN 2', 0, -W * 0.13, W * 0.3, '#b3262a'); tulis(c, 'KEDIRI', 0, W * 0.2, W * 0.28, '#b3262a'); c.restore(); });
     papan(g, 0.75, 0.45, -1.6, 1.55, z + 0.07, (c, W, H) => { c.fillStyle = '#d3302b'; c.fillRect(0, 0, W, H); c.fillStyle = '#fff'; for (let i = 0; i < 4; i++) c.fillRect(W * 0.12, H * (0.18 + i * 0.18), W * 0.76, H * 0.08); });
-    root.add(g); root.add(pohon(HUTAN2.filter((_, i) => i % 2)), pohon(HUTAN2.filter((_, i) => !(i % 2)), 2)); root.add(kansteen({ x0: -1606, x1: -1512, z0: -658, z1: -618 })); return root;
+    root.add(g); root.add(pohon(HUTAN2.filter((_, i) => i % 2)), pohon(HUTAN2.filter((_, i) => !(i % 2)), 2)); return root;
   }
   const HUTAN2 = [[-7, -15, 1.4], [-13, -14, 1.5], [-19, -17, 1.7], [-26, -14, 1.5], [-32, -17, 1.6], [-39, -14, 1.5], [-46, -16, 1.6], [-15, -21, 1.6], [-24, -21, 1.5], [-36, -21, 1.6], [-14, -6.8, 1.15], [-22, -6.8, 1.2], [-31, -6.8, 1.15], [-42, -6.8, 1.25]].map(([a, b, s]) => [...SMA2.ke(a, b), s, 1.35]);
   for (const [x, z] of HUTAN2) padat(bingkai(x, z, 0, 1), 0, 0, 1.2, 1.2, 0);
@@ -501,15 +512,20 @@ export function createLandmark(d) {
   for (let i = 0; i < 6; i++) padat(MALL, -36.6, 3 - i * 1.15, 1.9, 1.2, 1);
 
   /* ---------- dibangun saat pemain mendekat, disembunyikan saat jauh ---------- */
-  const BUAT = { taman, bundaran, gereja, syu, sma1, sma2, mall }, JADI = new Map(), M4 = new THREE.Matrix4(); let T = 0;
+  const SELO = createSelo({ bingkai, padat, lingkar, lantai, kotak, isi, atap, papan, tulis, pohon, bahan, uv, canvasTex, lam, acak });
+  const ALAT = { bingkai, padat, lingkar, lantai, kotak, isi, jadi, datar, petak, semak, bunga, lampu, atap, papan, tulis, pohon, bahan, uv, kansteen: () => new THREE.Group(), pintu: L.pintu, canvasTex, lam, acak, pip, roads, MALAM, solid: L.solid };
+  const MODUL = [createJoyoboyo(ALAT), createKolam(ALAT), createStadion(ALAT), createLdii(ALAT), createKodim(ALAT), createStasiun(ALAT)];
+  const KOLAM = MODUL.flatMap((m) => m.kolam || []); L.kolam = (x, z) => { for (const k of KOLAM) { if (abs(x - k.F.x) > 60 || abs(z - k.F.z) > 60) continue; const [a, b] = k.F.dari(x, z); if (a > k.x0 && a < k.x1 && b > k.z0 && b < k.z1) return k; } return null; }; L.kolamId = (id) => KOLAM.find((k) => k.id === id); // kolam renang: renang.js
+  const BUAT = { taman, bundaran, gereja, syu, sma1, sma2, mall, ...SELO.buat, ...Object.assign({}, ...MODUL.map((m) => m.buat)) }, JADI = new Map(), M4 = new THREE.Matrix4(); let T = 0;
   L.update = (dt, x, z, semua = false) => {
     T += dt; const nyala = d.wallMat?.emissiveIntensity || 0; for (const m of MALAM) m.emissiveIntensity = nyala * 0.8;
     for (const a of AREA) {
       if (!BUAT[a.id]) continue;
       const D = hypot(max(a.x0 - x, 0, x - a.x1), max(a.z0 - z, 0, z - a.z1)); let g = JADI.get(a.id);
-      if (!g && D < 190 && L.siap) { g = BUAT[a.id](); JADI.set(a.id, g); scene.add(g); if (!semua) break; } // paling banyak satu per frame
-      if (g) g.visible = D < 210;
+      if (!g && D < (a.jauh || 190) && L.siap) { g = BUAT[a.id](); JADI.set(a.id, g); scene.add(g); if (!semua) break; } // paling banyak satu per frame
+      if (g) g.visible = D < (a.jauh || 190) + 20;
     }
+    for (const m of MODUL) m.update?.(dt, x, z, (id) => !!JADI.get(id)?.visible);
     if (pancur && JADI.get('bundaran')?.visible) { for (let i = 0; i < pancur.count; i++) { const a = i / pancur.count * PI * 2, h = 1.35 + sin(T * 3 + i * 1.7) * 0.3; pancur.setMatrixAt(i, M4.makeScale(1, h, 1).setPosition(sin(a) * 3.6, 0.9, cos(a) * 3.6)); } pancur.instanceMatrix.needsUpdate = true; }
   };
   return L;

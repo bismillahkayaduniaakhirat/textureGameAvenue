@@ -4,18 +4,20 @@
    assets/misi.json hanya cadangan saat database tidak terjangkau. File ini mesinnya: tiap
    langkah cerita dijalankan LANGKAH, dan `konteks` menunggu pemain sampai, menangkap, melompat.
    ========================================================= */
-import { GUA } from './wahana.js?v=1.11.0';
-import { MUKA } from './sungai.js?v=1.11.0';
-import { barang } from './busana.js?v=1.11.0';
-import { MIRING } from './gerak.js?v=1.11.0';
-import { KERJA, BATAS, pangkat, labelPangkat, bintang, BUKU, GELAR_TAMAT, LANGGANAN } from './kerja.js?v=1.11.0';
-import { createPentol, MP, MANGKAL } from './pentol.js?v=1.11.0';
+import { bukit } from './bukit.js?v=1.13.0';
+import { GUA } from './wahana.js?v=1.13.0';
+import { MUKA } from './sungai.js?v=1.13.0';
+import { barang } from './busana.js?v=1.13.0';
+import { MIRING } from './gerak.js?v=1.13.0';
+import { renang } from './renang.js?v=1.13.0';
+import { KERJA, BATAS, pangkat, labelPangkat, bintang, BUKU, GELAR_TAMAT, LANGGANAN } from './kerja.js?v=1.13.0';
+import { createPentol, MP, MANGKAL } from './pentol.js?v=1.13.0';
 
 const { PI, sin, cos, abs, min, max, hypot, random } = Math;
 const pick = (a) => a[(random() * a.length) | 0], acak = (a, b) => a + random() * (b - a);
 const kocok = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-import { buatKucing, CORAK } from './kucing.js?v=1.11.0';
+import { buatKucing, CORAK } from './kucing.js?v=1.13.0';
 export function createMisi(d) {
   const { THREE, scene, P, $, AKUN, TOKO, NET, BUSANA, makePerson, animChar, randomPerson, emotePose, showEmote, makeMarker, player, say, ask, toast, big, sfx, fmt, esc, kerbFront, freeAt, onRoad, edgesNear, agentPos, advance, roadNameAt, merge, G, propMat, BANDARA, JENIS, save, releaseInput } = d;
   const M = { open: false, get aktif() { return A; }, get sumber() { return sumber; } };
@@ -88,7 +90,7 @@ export function createMisi(d) {
         const s = a.sasaran = { x, z, name: nama, m: true, y: o.y }; TOKO.guide(s); if (o.teks) a.teks = o.teks;
         await tunggu((dt) => {
           const D = jarak(s); if (!o.pas && !s.rapi && D < 80) { const q = lapang(s.x, s.z, 0.6); if (q) [s.x, s.z] = q; s.rapi = true; }
-          return D < (o.r || (P.onBike ? 7 : 3.4)) && (o.bablas || (laju() < 7 && P.pos.y < 2)) && (!o.syarat || o.syarat());
+          return D < (o.r || (P.onBike ? 7 : 3.4)) && (o.bablas || (laju() < 7 && tinggi() < 2)) && (!o.syarat || o.syarat());
         });
         a.sasaran = null; if (TOKO.target === s) TOKO.guide(null); return s;
       },
@@ -97,13 +99,14 @@ export function createMisi(d) {
       ikut(r) { const o = a.ikut = { c: buat(r), x: a.o.x, z: a.o.z, h: a.o.h || 0, oceh: kocok(r.oceh || []), t: 9, nama: r.nama }; scene.add(o.c.group); return o; },
       turun() { const o = a.ikut; a.ikut = null; if (!o) return; const h = P.heading, q = [[1.7, 0], [-1.7, 0], [2.4, 1.5], [-2.4, 1.5], [0, -2.4]].map(([s, f]) => [P.pos.x + cos(h) * s + sin(h) * f, P.pos.z - sin(h) * s + cos(h) * f]).find(([x, z]) => freeAt(x, z, 0.4)); if (q) [o.x, o.z] = q; o.y = 0; o.umur = 14; SISA.push(o); salam(o.c, 1); },
       orang(r, x, z) { const o = { c: buat(r), x, z, h: 0 }; scene.add(o.c.group); a.orang.push(o); return o; },
-      benda(m, x, y, z) { m.position.set(x, y, z); scene.add(m); a.benda.push(m); return m; },
+      benda(m, x, y, z) { m.position.set(x, y + bukit(x, z), z); scene.add(m); a.benda.push(m); return m; },
       buangBenda(m) { scene.remove(m); a.benda = a.benda.filter((q) => q !== m); },
       lepasOrang(o) { a.orang = a.orang.filter((q) => q !== o); o.umur = 12; SISA.push(o); },
       hilang(o) { a.orang = a.orang.filter((q) => q !== o); buang(o.c); },
     };
     return c;
   }
+  const tinggi = () => P.pos.y - bukit(P.pos.x, P.pos.z); // di atas tanah setempat
   const SISA = []; // orang yang sudah selesai urusannya, melambai sebentar lalu pergi
   const jalanDekat = (rMin, rMax, x = P.pos.x, z = P.pos.z) => { // titik trotoar acak
     const es = edgesNear(6, rMin, rMax, x, z); if (!es.length) return kerbFront(x + rMin, z);
@@ -189,13 +192,13 @@ export function createMisi(d) {
       else if (s.bawa) { if (c.a.ikut) c.turun(); const k = c.ikut({ ...D0[0], nama, oceh: daftar(s.bawa.oceh) }); k.x = akhir.x; k.z = akhir.z; }
     },
     async cari(c, s) { // kumpulkan benda yang tersebar; lompat: true berarti melayang dan harus dilompati
-      const W = s.warna || WARNA, B = sekitar(pusat(c), s.jumlah || 5, ...(s.jarak || [8, 36])).map(([x, z], i) => { const m = c.benda(bendaCari(s.benda, W[i % W.length]), x, 1, z); m.userData = { x, z, f: random() * 6 }; return m; }), n = B.length; let dapat = 0;
+      const kol = s.kolam && d.kolamId(s.kolam), W = s.warna || WARNA, B = (kol ? kocok(Array.from({ length: 40 }, (_, i) => kol.F.ke(kol.x0 + 1.5 + (kol.x1 - kol.x0 - 3) * ((i % 5) + 0.5) / 5, kol.z0 + 1.5 + (kol.z1 - kol.z0 - 3) * (Math.floor(i / 5) + 0.5) / 8))).slice(0, s.jumlah || 5) : sekitar(pusat(c), s.jumlah || 5, ...(s.jarak || [8, 36]))).map(([x, z], i) => { const m = c.benda(bendaCari(s.benda, W[i % W.length]), x, 1, z); m.userData = { x, z, f: random() * 6 }; return m; }), n = B.length; let dapat = 0;
       if (!n) c.gagal('Tempatnya terlalu sempit untuk mencari. Coba lagi dari tempat yang lebih lapang.');
       await c.tunggu((dt) => {
         let bd = 1e9;
         for (const m of B) {
-          if (!m.parent) continue; const u = m.userData; if (s.lompat) m.position.set(u.x + sin(T * 0.7 + u.f) * 0.8, 3.15 + sin(T * 1.3 + u.f) * 0.2, u.z + cos(T * 0.6 + u.f) * 0.8); else { m.rotation.y += dt * 1.6; m.position.y = (m.isSprite ? 0.8 : 0.25) + sin(T * 3 + u.f) * 0.12; }
-          const D = hypot(m.position.x - P.pos.x, m.position.z - P.pos.z); if (s.lompat ? D < 1.25 && !P.onBike && P.pos.y > 0.45 : D < 1.4) { c.buangBenda(m); dapat++; sfx('buy', 0.5); toast(pick(daftar(s.kata || 'Dapat!')), 1300); } else bd = min(bd, D);
+          if (!m.parent) continue; const u = m.userData; if (s.lompat) m.position.set(u.x + sin(T * 0.7 + u.f) * 0.8, bukit(u.x, u.z) + 3.15 + sin(T * 1.3 + u.f) * 0.2, u.z + cos(T * 0.6 + u.f) * 0.8); else { m.rotation.y += dt * 1.6; m.position.y = bukit(u.x, u.z) + (kol ? kol.y - 0.05 : 0) + (m.isSprite ? (kol ? 0.45 : 0.8) : 0.25) + sin(T * 3 + u.f) * 0.12; }
+          const D = hypot(m.position.x - P.pos.x, m.position.z - P.pos.z); if (s.lompat ? D < 1.25 && !P.onBike && tinggi() > 0.45 : D < 1.4) { c.buangBenda(m); dapat++; sfx('buy', 0.5); toast(pick(daftar(s.kata || 'Dapat!')), 1300); } else bd = min(bd, D);
         }
         Object.assign(c.v, { dapat, n }); c.teks(dapat < n ? isi(s.teks || 'Ketemu {dapat} dari {n}. Yang terdekat {dekat} m', { ...c.v, dekat: Math.round(bd) }) : ''); return dapat >= n;
       });
@@ -218,7 +221,59 @@ export function createMisi(d) {
     },
     jaga(c, s) { // bawaan yang rusak kalau ngebut, nabrak atau lompat; berlaku sampai misi selesai
       let sisa = 100, y0 = 0; const batas = s.batas ?? 13; c.a.v0 = 0;
-      c.a.tiap = (dt) => { const v = laju(); if (v > batas) sisa -= (v - batas) * 1.1 * dt; if (c.a.v0 - v > 5) sisa -= 12; if (P.pos.y > 0.6 && y0 <= 0.6) sisa -= 9; c.a.v0 = v; y0 = P.pos.y; c.a.ekor = `. ${s.nama} ${max(0, Math.round(sisa))}%`; if (sisa <= 0) throw { gagal: s.gagal || `${s.nama} habis di jalan.` }; };
+      c.a.tiap = (dt) => { const v = laju(); if (v > batas) sisa -= (v - batas) * 1.1 * dt; if (c.a.v0 - v > 5) sisa -= 12; if (tinggi() > 0.6 && y0 <= 0.6) sisa -= 9; c.a.v0 = v; y0 = tinggi(); c.a.ekor = `. ${s.nama} ${max(0, Math.round(sisa))}%`; if (sisa <= 0) throw { gagal: s.gagal || `${s.nama} habis di jalan.` }; };
+    },
+    /* adu cepat dengan beberapa lawan. lintas = id kolam (renang.js; "bolak" = berapa kali panjang kolam) atau
+       daftar titik [x, z] untuk lomba lari. Lolos kalau masuk "juara" besar (bawaan 1). */
+    async lomba(c, s) {
+      const L = daftar(s.lawan), air = typeof s.lintas === 'string' ? d.kolamId(s.lintas) : null; if (!air && !Array.isArray(s.lintas)) c.gagal('Lintasannya sedang ditutup.');
+      const n = L.length + 1, tengah = Math.floor(n / 2); let jalur; // jalur(i) = titik yang dilewati peserta ke-i; pemain di tengah
+      if (air) { const lebar = (air.x1 - air.x0) / Math.max(air.lajur || n, n), x0 = (air.x0 + air.x1) / 2 - (n - 1) / 2 * lebar, tepi = [air.z1 - 0.9, air.z0 + 0.9]; jalur = (i) => Array.from({ length: (s.bolak || 2) + 1 }, (_, k) => air.F.ke(x0 + i * lebar, tepi[k % 2])); }
+      else jalur = (i) => s.lintas.map(([x, z], k) => { const [a, b] = s.lintas[max(0, k - 1)], [e, f] = s.lintas[min(s.lintas.length - 1, k + 1)], D = hypot(e - a, f - b) || 1, g = (i - tengah) * 0.95; return [x - (f - b) / D * g, z + (e - a) / D * g]; });
+      const J0 = jalur(tengah), arah = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]); let siap = 0;
+      const R = L.map((u, i) => { const J = jalur(i < tengah ? i : i + 1), o = c.orang(u.tokoh || pick(WARGA_LUCU), J[0][0], J[0][1]); return Object.assign(o, { J, k: 1, u, liar: true, h: arah(J[0], J[1]), v: 0, f: random() * 6, jauh: 0, nama: u.nama || `Lawan ${i + 1}` }); });
+      const gambar = (o, dt) => { o.c.group.visible = jarak(o) < 140; if (!o.c.group.visible) return; if (air && !o.naik) renang(o.c, o.x, air.y, o.z, o.h, o.v, dt); else { o.c.group.position.set(o.x, d.groundY(o.x, o.z), o.z); o.c.group.rotation.set(0, o.h, 0); o.c.gerak(dt, o.v); } };
+      c.a.tiapLomba = (dt) => { for (const o of R) gambar(o, dt); };
+      c.a.sasaran = { x: J0[0][0], z: J0[0][1], name: 'Garis start', m: true, y: air ? 0 : undefined }; TOKO.guide(c.a.sasaran);
+      await c.tunggu(() => { c.teks(P.onBike ? 'Turun dari kendaraan dulu' : air ? 'Masuk ke kolam, ambil lajur yang ada bintangnya' : 'Berdiri di garis start yang ada bintangnya'); return !P.onBike && jarak(c.a.sasaran) < 1.6 && (!air || d.berenang()); });
+      for (const k of ['3', '2', '1']) { big(k, 'Siap di garis start', false, 850); c.teks('Jangan mulai dulu'); let t = 0.9; await c.tunggu((dt) => { if (!siap && jarak({ x: J0[0][0], z: J0[0][1] }) > 2.6) { siap = 1; toast('Curi start! Kembali ke bintang.', 1600); } if (siap) { if (jarak({ x: J0[0][0], z: J0[0][1] }) < 1.6) siap = 0; return false; } return (t -= dt) <= 0; }); }
+      big('MULAI!', air ? 'Sentuh ujung kolam, lalu balik' : 'Ikuti bintangnya', false, 1300); sfx('whoosh', 0.8);
+      const total = (J) => { let q = 0; for (let k = 1; k < J.length; k++) q += hypot(J[k][0] - J[k - 1][0], J[k][1] - J[k - 1][1]); return q; }, T0 = total(J0); let k = 1, t = 0, tiba = 0, titikku = () => { c.a.sasaran = { x: J0[k][0], z: J0[k][1], name: k === J0.length - 1 ? 'Finis' : air ? 'Ujung kolam' : `Titik ${k}`, m: true }; TOKO.guide(c.a.sasaran); }; titikku();
+      const maju = (o) => { let q = o.tamat ? T0 : 0; if (!o.tamat) { for (let i = o.k; i < o.J.length; i++) q += i === o.k ? hypot(o.J[i][0] - o.x, o.J[i][1] - o.z) : hypot(o.J[i][0] - o.J[i - 1][0], o.J[i][1] - o.J[i - 1][1]); q = T0 - q; } return q; };
+      await c.tunggu((dt) => {
+        t += dt; const aku = maju({ J: J0, k, x: P.pos.x, z: P.pos.z }); if (P.onBike) throw { gagal: 'Naik kendaraan waktu lomba? Didiskualifikasi.' };
+        if (hypot(P.pos.x - J0[k][0], P.pos.z - J0[k][1]) > 90) throw { gagal: 'Kamu keluar dari lintasan.' };
+        for (const o of R) { if (o.tamat) { o.v = 0; continue; }
+          const mau = (o.u.laju || (air ? 2.3 : 7.6)) * (1 + sin(t * 0.35 + o.f) * 0.09) * (maju(o) - aku > (air ? 9 : 22) ? 0.9 : 1); o.v += (mau - o.v) * min(1, dt * 2.5); let sisa = o.v * dt; // yang unggul jauh sedikit mengendur
+          while (sisa > 0 && !o.tamat) { const [x, z] = o.J[o.k], D = hypot(x - o.x, z - o.z); if (D <= sisa) { o.x = x; o.z = z; sisa -= D; if (++o.k >= o.J.length) { o.tamat = ++tiba; toast(`${o.nama} sampai duluan!`, 1500); } } else { o.x += (x - o.x) / D * sisa; o.z += (z - o.z) / D * sisa; sisa = 0; } }
+          if (!o.tamat) { let a = (arah([o.x, o.z], o.J[o.k]) - o.h) % (2 * PI); if (a > PI) a -= 2 * PI; if (a < -PI) a += 2 * PI; o.h += a * min(1, dt * 5); }
+        }
+        if (hypot(P.pos.x - J0[k][0], P.pos.z - J0[k][1]) < (air ? 1.5 : 3.2)) { if (++k >= J0.length) return true; sfx('buy', 0.4); titikku(); }
+        const pos = 1 + R.filter((o) => o.tamat || maju(o) > aku).length; c.teks(`Posisi ${pos} dari ${n}. ${air ? `Lintasan ${k} dari ${J0.length - 1}` : `Sisa ${Math.max(0, Math.round(T0 - aku))} m`}`); return false;
+      });
+      c.a.sasaran = null; TOKO.guide(null); const juara = tiba + 1; Object.assign(c.v, { juara, n, detik: Math.round(t) }); big(juara === 1 ? 'JUARA!' : `Juara ${juara}`, `${Math.round(t)} detik`, false, 2600); await c.tidur(1.6);
+      for (const o of R) { o.v = 0; if (air) { o.naik = false; } }
+      if (juara > (s.juara || 1)) c.gagal(isi(s.gagal || 'Finis nomor {juara} dari {n}. Coba lagi, ya.', c.v));
+    },
+    /* adu penalti. bola = titik putih [x, z], gawang = tengah garis gawang [x, z] */
+    async penalti(c, s) {
+      const [bx, bz] = s.bola, [gx, gz] = s.gawang, D = hypot(gx - bx, gz - bz), fx = (gx - bx) / D, fz = (gz - bz) / D, sx = -fz, sz = fx, n = s.jumlah || 5, perlu = min(n, s.minimal ?? 3), LEBAR = 3.3, y0 = d.groundY(bx, bz); let gol = 0;
+      const bola = c.benda(mesh([[G.ball(0.13, 14), '#fbfbf7', 0, 0, 0], ...[[0, 1, 0], [0, -1, 0], [0.89, 0.45, 0], [0.28, 0.45, 0.85], [-0.72, 0.45, 0.53], [-0.72, 0.45, -0.53], [0.28, 0.45, -0.85], [0.72, -0.45, 0.53], [-0.28, -0.45, 0.85], [-0.89, -0.45, 0], [-0.28, -0.45, -0.85], [0.72, -0.45, -0.53]].map((q) => [G.ball(0.05, 8), '#22242a', q[0] * 0.088, q[1] * 0.088, q[2] * 0.088])]), bx, 0.14, bz), panah = c.benda(new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 4).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd24a' })), bx, 0.35, bz);
+      const K = Object.assign(c.orang(s.kiper || pick(WARGA_LUCU), gx, gz), { liar: true, h: Math.atan2(-fx, -fz) }); let lompatK = 0, sisi = 0, jatuh = 0;
+      c.a.tiapLomba = (dt) => { const q = lompatK; K.c.group.position.set(gx + sx * sisi * q * 2.1, d.groundY(gx, gz) + sin(min(1, q) * PI) * 0.5 + q * 0.18, gz + sz * sisi * q * 2.1); K.c.group.rotation.set(0, K.h, 0); K.c.gerak(dt, 0); if (q) { K.c.group.rotation.z = sisi * q * 1.35; for (const S of ['L', 'R']) K.c.parts['arm' + S].rotation.x = -2.9 * min(1, q * 2); } };
+      const diri = { x: bx - fx * 2.2, z: bz - fz * 2.2, name: 'Titik penalti', m: true };
+      for (let i = 0; i < n; i++) {
+        bola.position.set(bx, y0 + 0.14, bz); panah.visible = false; lompatK = 0; c.a.sasaran = diri; TOKO.guide(diri); Object.assign(c.v, { i: i + 1, n, gol });
+        await c.tunggu(() => { c.teks(`Tendangan ${i + 1} dari ${n}, gol ${gol}. ${P.onBike ? 'Turun dulu' : 'Berdiri di belakang bola'}`); return !P.onBike && jarak(diri) < 1.3 && laju() < 0.4; }); c.a.sasaran = null; TOKO.guide(null);
+        let t = random() * 6, bidik = 0; const cepat = 1.7 + i * 0.22; panah.visible = true; c.a.tombol = 'Tendang'; c.a.ditekan = false; c.teks(`Tendangan ${i + 1} dari ${n}, gol ${gol}. Tekan Tendang waktu panahnya pas`);
+        await c.tunggu((dt) => { t += dt * cepat; bidik = sin(t) * 1.25; const h = Math.atan2(fx * D + sx * bidik * LEBAR, fz * D + sz * bidik * LEBAR); panah.position.set(bx + sin(h) * 1.1, y0 + 0.3, bz + cos(h) * 1.1); panah.rotation.y = h; P.heading = Math.atan2(fx, fz); d.cam.yaw += Math.atan2(sin(P.heading - d.cam.yaw), cos(P.heading - d.cam.yaw)) * min(1, dt * 4); d.cam.pitch += (0.3 - d.cam.pitch) * min(1, dt * 3); if (jarak(diri) > 2.6) { P.pos.x = diri.x; P.pos.z = diri.z; } return c.a.ditekan; });
+        c.a.tombol = null; c.a.ditekan = false; panah.visible = false; player.tendang = 0.5; c.teks('Bolanya melaju…'); sfx('whoosh', 0.8);
+        const tujuan = bidik * LEBAR, tinggi1 = 0.5 + random() * 1.1, tebak = random() < 0.35 + i * 0.05 ? Math.sign(tujuan) || 1 : pick([-1, 1, 0]), luar = abs(tujuan) > LEBAR + 0.25, kena = !luar && (tebak === 0 ? abs(tujuan) < 0.9 : Math.sign(tujuan) === tebak && abs(tujuan) < 2.35); sisi = tebak; let u = 0; // sudut jauh tidak terjangkau kiper
+        await c.tunggu((dt) => { u += dt / 0.55; const q = min(u, kena ? 0.94 : 1.12); lompatK = tebak ? min(1, max(0, u - 0.15) * 1.5) : 0; bola.position.set(bx + fx * D * q + sx * tujuan * q, y0 + 0.14 + sin(min(1, q) * PI * 0.6) * tinggi1, bz + fz * D * q + sz * tujuan * q); bola.rotation.x += dt * 20; return u >= 1.5; });
+        if (!kena && !luar) { gol++; sfx('buy', 0.7); } big(luar ? 'Melenceng!' : kena ? 'Ditepis!' : 'GOL!', luar ? 'Panahnya terlalu ke pinggir' : kena ? pick(daftar(s.ejek || 'Kipernya sudah baca arahmu.')) : `${gol} dari ${i + 1}`, false, 1300); await c.tidur(1.3);
+        const sisaT = n - i - 1; if (gol + sisaT < perlu || gol >= perlu && s.cukup) break;
+      }
+      c.v.gol = gol; c.v.n = n; c.buangBenda(bola); c.buangBenda(panah); c.a.tiapLomba = null; if (gol < perlu) c.gagal(isi(s.gagal || 'Gol {gol} dari {n}. Coba lagi, ya.', c.v)); c.lepasOrang(K);
     },
     waktu: (c, s) => { if (s.detik > 0) c.waktu(s.detik, s.gagal); else c.stopWaktu(); },
     tunggu: (c, s) => c.tidur(s.detik),
@@ -267,7 +322,7 @@ export function createMisi(d) {
   const cacat = (m) => {
     if (!m?.id || !m.judul || !m.nama || !Array.isArray(m.buka) || !m.buka.length || !Array.isArray(m.langkah) || !m.langkah.length) return 'judul, nama, buka atau langkah kosong';
     if (!letak(m.pos)) return 'pos tidak dikenal';
-    for (const s of m.langkah.flatMap((s) => [s, ...(s?.do === 'bergilir' ? (Array.isArray(s.daftar) && s.daftar.length ? s.daftar.flat() : [null]) : [])])) { if (!Object.hasOwn(LANGKAH, s?.do)) return `langkah "${s?.do}" belum ada di versi game ini`; if (s.kendaraan && s.kendaraan !== 'darat' && !Object.hasOwn(JENIS, s.kendaraan)) return `kendaraan "${s.kendaraan}" belum ada di versi game ini`; if (s.do === 'ke' && s.tempat !== 'pemberi' && !letak(s.tempat)) return `tempat "${s.tempat}" tidak dikenal`; }
+    for (const s of m.langkah.flatMap((s) => [s, ...(s?.do === 'bergilir' ? (Array.isArray(s.daftar) && s.daftar.length ? s.daftar.flat() : [null]) : [])])) { if (!Object.hasOwn(LANGKAH, s?.do)) return `langkah "${s?.do}" belum ada di versi game ini`; if (s.kendaraan && s.kendaraan !== 'darat' && !Object.hasOwn(JENIS, s.kendaraan)) return `kendaraan "${s.kendaraan}" belum ada di versi game ini`; if (s.do === 'ke' && s.tempat !== 'pemberi' && !letak(s.tempat)) return `tempat "${s.tempat}" tidak dikenal`; if (s.do === 'lomba' && typeof s.lintas === 'string' && !d.kolamId(s.lintas) || s.kolam && !d.kolamId(s.kolam)) return `kolam "${s.kolam || s.lintas}" tidak dikenal`; }
     return null;
   };
 
@@ -296,7 +351,7 @@ export function createMisi(d) {
       console.warn('misi dari database belum bisa dibaca:', e?.message || e);
       if (e?.kode !== 'server_belum' && ulang < 4) setTimeout(muat, 4000 * 3 ** ulang++); // koneksi putus sebentar: coba lagi setelah 4, 12, 36, 108 detik
     }
-    if (!j && !TOKOH.length) { try { j = await (await fetch('assets/misi.json?v=1.11.0')).json(); sumber = 'cadangan'; } catch (e) { console.warn('misi cadangan', e); } }
+    if (!j && !TOKOH.length) { try { j = await (await fetch('assets/misi.json?v=1.13.0')).json(); sumber = 'cadangan'; } catch (e) { console.warn('misi cadangan', e); } }
     if (j) { pasang(j); if (M.open) M.buka(); }
   }
   M.muat = muat; muat(); setInterval(() => { if (!document.hidden) muat(); }, 300000); // event baru muncul tanpa muat ulang halaman
@@ -389,15 +444,15 @@ export function createMisi(d) {
 
   /* ---------- jalannya misi ---------- */
   async function mulai(m, o, cerita) {
-    if (A) return; const a = { m, o, orang: [], benda: [], teks: '', mulai: Date.now() }; A = a;
-    try { a.tiket = await AKUN.mulai(m); } catch (e) { A = null; toast(NET ? NET.errText(e) : 'Misi belum bisa dimulai.', 3500); if (e?.kode === 'misi_tutup' || e?.kode === 'misi_tak_ada') muat(); return; }
+    if (A || !(await AKUN.wajib()) || A) return; const a = { m, o, orang: [], benda: [], teks: '', mulai: Date.now() }; A = a;
+    try { a.tiket = await AKUN.mulai(m); } catch (e) { A = null; if (e?.kode === 'sesi_habis') return mulai(m, o, cerita); toast(NET ? NET.errText(e) : 'Misi belum bisa dimulai.', 3500); if (e?.kode === 'misi_tutup' || e?.kode === 'misi_tak_ada') muat(); return; }
     try {
       a.siap = true; $('msJudul').textContent = m.id === 'ojek' ? `${o.r.nama} · tarikan ${(shift?.n || 0) + 1} dari 3` : m.judul; if (KERJA[m.id] && pk(m.id)) d.seragam([m.id, pk(m.id)]); const J = (await cerita(konteks(a))) || 0;
       a.selesai = true; a.sasaran = null; a.teks = 'Menghitung hadiah…';
       const kurang = m.detik + 1 - (Date.now() - a.tiket.t) / 1000; if (kurang > 0) await new Promise((ok) => setTimeout(ok, kurang * 1000));
       for (;;) {
         try { const h = await AKUN.selesai(a.tiket, J); a.dibayar = true; a.beres?.(h); catatHari(catat(m) ? 7200 : 3600); sfx('buy', 0.9); big(`+${fmt(h)} koin`, a.akhir || `${esc(m.judul)} beres!`, false, 3400); break; }
-        catch (e) { if (!(await ask('Hadiah belum terkirim', NET ? NET.errText(e) : 'Koneksi terputus.', 'Coba lagi', 'Lepas hadiahnya'))) break; }
+        catch (e) { if (e?.kode === 'sesi_habis' && await AKUN.wajib('Hadiah belum terkirim', 'Kamu keluar dari akun. Masuk lagi dengan akun yang sama supaya koinnya tersimpan.')) continue; if (!(await ask('Hadiah belum terkirim', NET ? NET.errText(e) : 'Koneksi terputus.', 'Coba lagi', 'Lepas hadiahnya'))) break; }
       }
     } catch (e) {
       if (e?.batal) toast('Misi dibatalkan. Bisa diulang kapan saja.', 2400); else if (e?.gagal) big('Yah, gagal', esc(e.gagal), true, 3600); else { console.error('misi', m.id, e); toast('Misinya bermasalah, dihentikan dulu.', 3000); }
@@ -435,7 +490,7 @@ export function createMisi(d) {
     if (!M.open && Date.now() - hariAmbil > 20000) muatHari(); // hitungan dan tanggalnya selalu dari server
     if (!M.tab || (M.tab === 'hari' && !HARI)) M.tab = HARI && !HARI.beres ? 'hari' : 'misi';
     M.open = true; releaseInput(); $('misiList').classList.remove('hidden');
-    $('mlInfo').textContent = A ? `Sedang jalan: ${A.m.id === 'ojek' ? `antar ${A.o.r.nama}` : A.m.judul}. Selesaikan dulu sebelum ambil yang lain.` : `${fmt(AKUN.beres())} misi beres. Koinnya bisa dibelanjakan di Dolan Mart.`;
+    $('mlInfo').textContent = A ? `Sedang jalan: ${A.m.id === 'ojek' ? `antar ${A.o.r.nama}` : A.m.judul}. Selesaikan dulu sebelum ambil yang lain.` : `${fmt(AKUN.beres())} misi beres. ${AKUN.me || !NET ? 'Koinnya bisa dibelanjakan di Dolan Mart.' : 'Ambil misi perlu akun, biar koinnya tersimpan.'}`;
     for (const b of $('mlTab').children) b.classList.toggle('on', b.dataset.t === M.tab), b.setAttribute('aria-pressed', b.dataset.t === M.tab);
     $('mlKerja').classList.toggle('hidden', M.tab !== 'kerja'); $('mlRows').classList.toggle('hidden', M.tab !== 'misi'); $('mlBuku').classList.toggle('hidden', M.tab !== 'buku'); $('mlHari').classList.toggle('hidden', M.tab !== 'hari'); $('mlMotor').classList.toggle('hidden', M.tab !== 'motor'); if (M.tab === 'motor') lukisMotor(); $('mlTab').querySelector('[data-t=hari]').classList.toggle('hidden', !HARI); lukisHari(); kartuKerja(); lukisBuku();
     $('mlEvent').innerHTML = EVENT.map((e) => `<div><b>${esc(e.judul)}</b>${e.info ? `<span>${esc(e.info)}</span>` : ''}<small>${[e.pengali > 1 ? `Semua hadiah ×${String(Number(e.pengali)).replace('.', ',')}` : '', e.sampai ? `Sampai ${new Date(e.sampai).toLocaleString('id-ID', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : ''].filter(Boolean).join(' · ')}</small></div>`).join('');
@@ -443,8 +498,9 @@ export function createMisi(d) {
     for (const o of TOKOH.slice().sort((a, b) => !!b.m.event - !!a.m.event || jarak(a) - jarak(b))) {
       const m = o.m, el = document.createElement('div'), s = AKUN.sisaJeda(m.id), kunci = m.rahasia && !save.kuda; el.className = 'mlRow' + (s > 0 || kunci ? ' jeda' : ''); const D = jarak(o);
       el.innerHTML = kunci ? `<b>Misi rahasia</b><span class="sp">Kata orang, ada suara ringkik kuda di hutan dekat Goa Selomangleng.</span><div class="hd"><span>???</span><i>◉ ${bonus(m.hadiah)}</i></div>`
-        : `${m.event ? `<em>${esc(EVENT.find((e) => e.id === m.event)?.judul || 'Event')}</em>` : ''}<b>${esc(m.judul)}</b><span class="sp">${esc(m.info)}</span><div class="hd"><span>${esc(m.nama)} · ${D < 1000 ? Math.round(D / 10) * 10 + ' m' : (D / 1000).toFixed(1).replace('.', ',') + ' km'}</span><i>◉ ${bonus(m.hadiah)}</i></div>${A ? '' : `<button>${s > 0 ? `Lagi istirahat ${lama(s)}` : 'Tunjukkan jalan'}</button>`}`;
-      const b = el.querySelector('button'); if (b) { b.disabled = s > 0; b.onclick = () => antarKe(o); }
+        : `${m.event ? `<em>${esc(EVENT.find((e) => e.id === m.event)?.judul || 'Event')}</em>` : ''}<b>${esc(m.judul)}</b><span class="sp">${esc(m.info)}</span><div class="hd"><span>${esc(m.nama)} · ${D < 1000 ? Math.round(D / 10) * 10 + ' m' : (D / 1000).toFixed(1).replace('.', ',') + ' km'}</span><i>◉ ${bonus(m.hadiah)}</i></div>${A ? '' : `<button>${s > 0 ? `Lagi istirahat ${lama(s)}` : 'Tunjukkan jalan'}</button>`}${d.admin() && !kunci ? '<button data-pindah class="ghost">Pindah ke sana</button>' : ''}`;
+      const b = el.querySelector('button:not([data-pindah])'); if (b) { b.disabled = s > 0; b.onclick = () => antarKe(o); }
+      const pd = el.querySelector('[data-pindah]'); if (pd) pd.onclick = () => { M.tutup(); d.pindahKe(o.x, o.z, m.judul); };
       box.appendChild(el);
     }
   };
@@ -496,15 +552,16 @@ export function createMisi(d) {
       if (o.m.rahasia && (!A || A.o !== o) && !o.pergi) { const p = posisi(o.m); if (p[0] !== o.ax) { [o.ax, o.az] = p; [o.x, o.z] = p; o.siap = false; } }
       if (boleh(o)) rawat(o, dt); else if (o.c) { o.c.group.visible = o.tanda.grp.visible = false; }
     }
-    if (!A && (cari -= dt) < 0) { cari = 3; if (TUNGGU.length < 3 && P.pos.y < 3) penumpangBaru(); }
+    if (!A && (cari -= dt) < 0) { cari = 3; if (TUNGGU.length < 3 && tinggi() < 3) penumpangBaru(); }
     for (let i = TUNGGU.length - 1; i >= 0; i--) { const o = TUNGGU[i]; if (rawat(o, dt) > (o.toko ? 420 : 240) && bicaraDgn !== o) { if (o.c) { buang(o.c); scene.remove(o.tanda.grp); } TUNGGU.splice(i, 1); } }
     for (let i = SISA.length - 1; i >= 0; i--) { const o = SISA[i]; o.umur -= dt; muka(o, dt); o.c.group.visible = true; o.c.group.position.set(o.x, d.groundY(o.x, o.z), o.z); o.c.group.rotation.set(0, o.h, 0); o.c.gerak(dt, 0); if (o.umur < 0 && jarak(o) > 18 || o.umur < -40) { buang(o.c); SISA.splice(i, 1); } }
 
     // siapa yang bisa diajak ngobrol
-    dekat = null; let bd = P.onBike ? 5 : 3; if (!A && !bicaraDgn && laju() < 4 && P.pos.y < 1.5) for (const o of [...TOKOH, ...TUNGGU]) { if (!o.c || !o.c.group.visible) continue; const D = jarak(o); if (D < bd) { bd = D; dekat = o; } }
+    dekat = null; let bd = P.onBike ? 5 : 3; if (!A && !bicaraDgn && laju() < 4 && tinggi() < 1.5) for (const o of [...TOKOH, ...TUNGGU]) { if (!o.c || !o.c.group.visible) continue; const D = jarak(o); if (D < bd) { bd = D; dekat = o; } }
     const lab = A?.tombol || (dekat ? (dekat.ojek ? `${dekat.r.titipan ? 'Ambil' : 'Ajak'} ${dekat.r.nama}` : `Ngobrol sama ${dekat.m.nama}`) : d.aksiLain?.()); $('btnAksi').classList.toggle('hidden', !lab); if (lab && lab !== M.lab) $('btnAksi').firstElementChild.textContent = lab; M.lab = lab;
 
     const a = A; if (!a?.siap) return;
+    a.tiapLomba?.(dt);
     for (const o of a.orang) if (!o.liar) { const D = jarak(o); o.c.group.visible = D < 120; if (D > 120) continue; muka(o, dt); o.c.group.position.set(o.x, d.groundY(o.x, o.z), o.z); o.c.group.rotation.set(0, o.h, 0); o.c.gerak(dt, 0); }
     if (a.ikut) penumpang(a.ikut, dt);
     try { a.tiap?.(dt); } catch (e) { putus(e); return; }

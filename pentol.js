@@ -3,7 +3,7 @@
    Pesanan tampil sebagai gambar; tekan isi yang cocok sebelum pembelinya pergi. Stok 12 tusuk.
    Hadiahnya misi "pentol" di supabase/dolan.sql: server yang menentukan koin.
    ========================================================= */
-import { bintang } from './kerja.js?v=1.11.0';
+import { bintang } from './kerja.js?v=1.13.0';
 
 export const MP = { id: 'pentol', judul: 'Tukang pentol', nama: 'Cak Mbul', hadiah: 35, detik: 25, jeda: 600 };
 // sabar = detik menunggu di depan gerobak; aneh = pesanan berupa kalimat, bukan gambar

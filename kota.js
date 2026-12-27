@@ -4,6 +4,7 @@
    starts; buildings come in 2 km packs. Around the player, 256 m tiles are turned into meshes + a collision grid
    and dropped again when far away, so a phone never holds the whole city.
    ========================================================= */
+import { bukit, rapat, angkat } from './bukit.js?v=1.13.0';
 export const TILE = 256;
 const VIEW = 175, DROP = 420;       // build tiles closer than VIEW (fog ends at 135 m), drop them beyond DROP
 
@@ -44,7 +45,7 @@ export function createKota(d) {
       }
     }
     for (const w of B.water) { const o = m(w.o), h = w.h.map(m), it = { o, h }; K.water.push(it); for (const [a, b] of tilesOf(o)) listAt(a, b).water.push(it); }
-    for (const [k, q] of B.green) { const p = m(q); for (const [a, b] of tilesOf(p)) listAt(a, b).green.push({ k, p }); }
+    K.green = []; for (const [k, q] of B.green) { const p = m(q); K.green.push({ k, p }); for (const [a, b] of tilesOf(p)) listAt(a, b).green.push({ k, p }); }
     const rel = B.rails.map(m); d.addRails(rel); // drawn by kereta.js; the tiles only need them for the map picture
     for (const p of rel) { for (let i = 0; i + 3 < p.length; i += 2) { const s = p.slice(i, i + 4), [a, b] = tileOf((s[0] + s[2]) / 2, (s[1] + s[3]) / 2); listAt(a, b).rails.push(s); } }
     for (const s of d.landmark?.solid || []) for (const [a, b] of tilesOf(s.p)) listAt(a, b).solid.push(s); // hand-built landmarks (landmark.js)
@@ -96,25 +97,31 @@ export function createKota(d) {
     const L = lists.get(tkey(i, j)), t = { i, j, grp: new THREE.Group(), occ: null, hgt: null, img: null }, key = tkey(i, j);
     K.tiles.set(key, t); if (!L) return t;
     const add = (buf, mat) => { if (!buf.n) return; const me = new THREE.Mesh(buf.geo(), mat); t.grp.add(me); };
-    const bf = {}; for (const k of ['side', 'major', 'minor', 'serv', 'dash', 'wall', 'roof', 'flat', 'bridge', 'gwall', 'gpart']) bf[k] = new GeoBuf();
-    for (const { rd, p } of L.runs) {
-      if (d.pavR(rd)) addStrip(bf.side, p, rd.w + 2 * d.pavR(rd), rd.c <= 3 ? 0.032 : 0.026);
+    const bf = {}; for (const k of ['side', 'tepi', 'major', 'minor', 'serv', 'dash', 'wall', 'roof', 'flat', 'bridge', 'gwall', 'gpart']) bf[k] = new GeoBuf();
+    for (const { rd, p: p0 } of L.runs) {
+      const p = rapat(p0); // di lereng barat jalan dipecah pendek-pendek supaya mengikuti tanah
+      if (d.pavR(rd)) addStrip(bf.side, p, rd.w + 2 * d.pavR(rd), rd.c <= 3 ? 0.032 : 0.026); d.kansteen(bf.tepi, rd, p, (x, z) => onRoadIn(L, x, z, 0.02) || d.tanpaTepi(x, z));
       if (rd.c <= 3) { addStrip(bf.major, p, rd.w, 0.06 + (3 - rd.c) * 0.004); }
       else if (rd.c <= 6) addStrip(bf.minor, p, rd.w, 0.05); else addStrip(bf.serv, p, rd.w, 0.04);
       if (rd.c <= 2) for (let q = 0; q + 3 < p.length; q += 2) { const dx = p[q + 2] - p[q], dz = p[q + 3] - p[q + 1], D = Math.hypot(dx, dz); if (oneway(p[q] + dx / 2, p[q + 1] + dz / 2, dx, dz)) continue; for (let s = 0; s < D; s += 6) { const e = Math.min(D, s + 3); addStrip(bf.dash, [p[q] + dx * s / D, p[q + 1] + dz * s / D, p[q] + dx * e / D, p[q + 1] + dz * e / D], 0.22, 0.075, 1, false); } }
       if (rd.b && rd.c <= 6) for (const sg of [-1, 1]) { const q = offsetLine(p, sg * (rd.w / 2 + 0.15)), B = bf.bridge; for (let s = 0; s < q.length - 2; s += 2) { if (d.noRail?.((q[s] + q[s + 2]) / 2, (q[s + 1] + q[s + 3]) / 2)) continue; const a0 = B.v(q[s], 0, q[s + 1]), b0 = B.v(q[s + 2], 0, q[s + 3]), a1 = B.v(q[s], 1.1, q[s + 1]), b1 = B.v(q[s + 2], 1.1, q[s + 3]); B.idx.push(a0, b1, b0, a0, a1, b1); } }
     }
+    for (const k in bf) angkat(bf[k]);
+    // rumah berdiri tegak pada tinggi tanah di tengahnya; kaki temboknya turun sampai sudut yang paling rendah
+    const BADAN = [bf.wall, bf.roof, bf.flat, bf.gwall, bf.gpart];
+    const naikkan = (b, n0) => { const y = bukit(b.cx, b.cz); if (y < 0.01) return; let r = y; for (let q = 0; q < b.p.length; q += 2) r = Math.min(r, bukit(b.p[q], b.p[q + 1])); BADAN.forEach((B, k) => { for (let q = n0[k] * 3 + 1; q < B.pos.length; q += 3) B.pos[q] += B.pos[q] <= 0.01 ? r - 0.1 : y; }); };
     for (const b of L.bld) {
-      if (b.t !== key) continue; if (b.gd) { d.gedung.draw(bf, b, (x, z) => !onRoadIn(L, x, z, 0.2, true), d.isShop(b)); continue; } const p = b.p, n = p.length / 2, r = Math.abs(Math.sin(b.cx * 12.9898 + b.cz * 78.233) * 43758.5453) % 1, wc = WALLC[Math.floor(r * WALLC.length)]; let acc = 0;
+      const n0 = BADAN.map((B) => B.n);
+      if (b.t !== key) continue; if (b.gd) { d.gedung.draw(bf, b, (x, z) => !onRoadIn(L, x, z, 0.2, true), d.isShop(b)); naikkan(b, n0); continue; } const p = b.p, n = p.length / 2, r = Math.abs(Math.sin(b.cx * 12.9898 + b.cz * 78.233) * 43758.5453) % 1, wc = WALLC[Math.floor(r * WALLC.length)]; let acc = 0;
       for (let q = 0; q < n; q++) {
         const e = (q + 1) % n, ax = p[q * 2], az = p[q * 2 + 1], bx = p[e * 2], bz = p[e * 2 + 1], D = Math.hypot(bx - ax, bz - az), u0 = acc / 8, u1 = (acc += D) / 8, W = bf.wall;
         const a0 = W.v(ax, 0, az, u0, 0, wc), b0 = W.v(bx, 0, bz, u1, 0, wc), a1 = W.v(ax, b.h, az, u0, b.h / 7, wc), b1 = W.v(bx, b.h, bz, u1, b.h / 7, wc); W.idx.push(a0, b1, b0, a0, a1, b1);
       }
-      d.addRoof(bf.roof, bf.flat, b, b.k === 0, b.k === 0 ? TILEC[Math.floor(r * 97) % TILEC.length] : FLATC[Math.floor(r * 53) % FLATC.length]);
+      d.addRoof(bf.roof, bf.flat, b, b.k === 0, b.k === 0 ? TILEC[Math.floor(r * 97) % TILEC.length] : FLATC[Math.floor(r * 53) % FLATC.length]); naikkan(b, n0);
     }
-    add(bf.side, mats.side); add(bf.major, mats.major); add(bf.minor, mats.minor); add(bf.serv, mats.serv); add(bf.dash, mats.dash); add(bf.wall, mats.wall); add(bf.roof, mats.roof); add(bf.flat, mats.flat); add(bf.bridge, mats.bridge); if (d.gedung) { add(bf.gwall, d.gedung.wallMat); add(bf.gpart, d.gedung.partMat); }
+    add(bf.side, mats.side); add(bf.tepi, d.matTepi); add(bf.major, mats.major); add(bf.minor, mats.minor); add(bf.serv, mats.serv); add(bf.dash, mats.dash); add(bf.wall, mats.wall); add(bf.roof, mats.roof); add(bf.flat, mats.flat); add(bf.bridge, mats.bridge); if (d.gedung) { add(bf.gwall, d.gedung.wallMat); add(bf.gpart, d.gedung.partMat); }
     // fields are drawn whole (the water: sungai.js) by the first tile that needs them (shared, reference counted)
-    for (const f of L.green) hold(f, t, () => { const me = new THREE.Mesh(shapeGeo(f.p, [], 0.2), f.k === 2 ? mats.field : f.k ? mats.pitch : mats.grass); me.position.y = 0.012; return me; });
+    for (const f of L.green) if (f.p[0] > -3300) hold(f, t, () => { const me = new THREE.Mesh(shapeGeo(f.p, [], 0.2), f.k === 2 ? mats.field : f.k ? mats.pitch : mats.grass); me.position.y = 0.012; return me; });
     // grid
     const img = (paint) => { const c = document.createElement('canvas'); c.width = c.height = TILE; const g = c.getContext('2d', { willReadFrequently: !paint }); g.setTransform(new DOMMatrix([1, 0, 0, 1, -i * TILE, -j * TILE]).multiply(d.IMG_FROM_GAME)); g.lineCap = g.lineJoin = 'round'; return [c, g]; };
     const path = (g, p) => { g.moveTo(p[0], p[1]); for (let q = 2; q < p.length; q += 2) g.lineTo(p[q], p[q + 1]); g.closePath(); };
@@ -140,7 +147,7 @@ export function createKota(d) {
     }
     if (spots.length) {
       const tr = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length), lf = new THREE.InstancedMesh(leafGeo, mats.leaf, spots.length), M = new THREE.Matrix4();
-      spots.forEach(([x, z, s], q) => { tr.setMatrixAt(q, M.makeScale(s, s, s).setPosition(x, 1.5 * s, z)); lf.setMatrixAt(q, M.makeScale(1.25 * s, s, 1.25 * s).setPosition(x, 3.8 * s, z)); });
+      spots.forEach(([x, z, s], q) => { tr.setMatrixAt(q, M.makeScale(s, s, s).setPosition(x, bukit(x, z) + 1.5 * s, z)); lf.setMatrixAt(q, M.makeScale(1.25 * s, s, 1.25 * s).setPosition(x, bukit(x, z) + 3.8 * s, z)); });
       tr.computeBoundingSphere(); lf.computeBoundingSphere(); t.grp.add(tr, lf);
     }
     { // radar picture

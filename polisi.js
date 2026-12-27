@@ -112,7 +112,7 @@ export function createPolisi(d) {
       if (!K && !pergi && i !== ke && D > 180) { pos = null; ke = -1; sembunyi(); if (hypot(P.pos.x - RAZIA[i][1], P.pos.z - RAZIA[i][2]) < 330) pasang(i); } // rumah di sana baru dimuat saat pemain mendekat; kalau belum, dicoba lagi 4 detik kemudian
       if (papan) papan.visible = !!pos && hypot(P.pos.x - pos.x, P.pos.z - pos.z) < 260; }
     if (O?.kaki != null) lari(dt); else if (O && !O.naik) O.v = 0;
-    if (P.pos.y < 2 && !P.onBike) for (const [x, z, r] of [pos && [pos.x, pos.z, 0.9], O?.ada && [O.x, O.z, 0.62], O?.ada && [O.mx, O.mz, 0.75]].filter(Boolean)) { const dx = P.pos.x - x, dz = P.pos.z - z, D = hypot(dx, dz); if (D < r && D > 1e-3) { P.pos.x = x + dx / D * r; P.pos.z = z + dz / D * r; } }
+    if (P.pos.y - groundY(P.pos.x, P.pos.z) < 2 && !P.onBike) for (const [x, z, r] of [pos && [pos.x, pos.z, 0.9], O?.ada && [O.x, O.z, 0.62], O?.ada && [O.mx, O.mz, 0.75]].filter(Boolean)) { const dx = P.pos.x - x, dz = P.pos.z - z, D = hypot(dx, dz); if (D < r && D > 1e-3) { P.pos.x = x + dx / D * r; P.pos.z = z + dz / D * r; } }
     if (K) gerakKejar(dt);
     else if (pergi > 0) { pergi = max(0, pergi - dt); if (O && O.v > 0) O.v = max(0, O.v - 9 * dt); if (pergi < 26 && O?.ada && hypot(O.x - P.pos.x, O.z - P.pos.z) > 70) pergi = 0; if (!pergi) { if (O?.ada && hypot(O.x - P.pos.x, O.z - P.pos.z) < 60) pergi = 5; else { sembunyi(); parkir(); } } }
     else if (pos) razia(dt);

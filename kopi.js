@@ -3,7 +3,7 @@
    Pesanan diambil dari menu kedai itu sendiri. Latihan satu pesanan = misi "kopi", shift empat pesanan = misi "barista"
    di supabase/dolan.sql: server yang menentukan koin.
    ========================================================= */
-import { labelPangkat, pangkat, bintang as gambarBintang, KERJA, BATAS } from './kerja.js?v=1.11.0';
+import { labelPangkat, pangkat, bintang as gambarBintang, KERJA, BATAS } from './kerja.js?v=1.13.0';
 
 export function createKopi(d) {
   const { $, esc, fmt, toast, sfx, AKUN } = d, K = {}, KEDAI = new Set(['texture', 'tropis', 'lastay']);
@@ -38,11 +38,13 @@ export function createKopi(d) {
     g.r = a ? new Set(a[2]) : resep(p.name); g.kata = g.m === MB ? (a ? a[1] : g.kataSisa.pop()) : ''; g.nilai = []; $('kpJudul').textContent = `${g.m === MB ? `${g.ke + 1} dari ${N}: ` : 'Pesanan: '}${nama}`; racik(g);
   }
   K.mulai = async (s, m) => {
+    if (m === MB && !(await AKUN.wajib())) return;
     cancelAnimationFrame(raf); const g = G = { s, m, ke: 0, aneh: 1 + Math.floor(Math.random() * (N - 1)), sudah: new Set(), kataSisa: acak(KATA), semua: [], nilai: [] };
     $('kpJudul').textContent = m.judul; isi('Menyiapkan bar…', '');
     if (m === MB) { const pk = pangkat(AKUN.hitung(MB.id)); if (pk) d.seragam?.(['barista', pk]); }
     const sisa = AKUN.sisaJeda(m.id);
-    if (sisa > 0) g.info = `Koin berikutnya bisa didapat ${Math.ceil(sisa / 60)} menit lagi. Sekarang latihan dulu.`;
+    if (d.NET && !AKUN.me) g.info = 'Latihan tanpa koin. Masuk akun supaya dapat koin.';
+    else if (sisa > 0) g.info = `Koin berikutnya bisa didapat ${Math.ceil(sisa / 60)} menit lagi. Sekarang latihan dulu.`;
     else try { g.tiket = await AKUN.mulai(m); } catch (e) { g.info = e?.kode === 'jeda' ? 'Koinnya sudah diambil barusan. Sekarang latihan dulu.' : 'Hadiah koin belum tersedia. Sekarang latihan dulu.'; }
     if (terbuka(g)) pesanan(g);
   };
@@ -74,7 +76,8 @@ export function createKopi(d) {
     else if (g.tiket) {
       const kurang = g.m.detik + 1 - (Date.now() - g.tiket.t) / 1000; if (kurang > 0) await new Promise((ok) => setTimeout(ok, kurang * 1000));
       if (!terbuka(g)) return;
-      try { teks = `+${fmt(await AKUN.selesai(g.tiket))} koin`; const k = g.m === MB ? AKUN.hitung(MB.id) : 0; if (BATAS.includes(k)) teks += `. Naik pangkat: ${KERJA.barista.pangkat[pangkat(k)]}!`; } catch { teks = 'Koinnya gagal dikirim. Coba bikin lagi nanti.'; }
+      const kirim = () => AKUN.selesai(g.tiket).catch(async (e) => { if (e?.kode === 'sesi_habis' && await AKUN.wajib('Hadiah belum terkirim', 'Kamu keluar dari akun. Masuk lagi dengan akun yang sama supaya koinnya tersimpan.')) return kirim(); throw e; });
+      try { teks = `+${fmt(await kirim())} koin`; const k = g.m === MB ? AKUN.hitung(MB.id) : 0; if (BATAS.includes(k)) teks += `. Naik pangkat: ${KERJA.barista.pangkat[pangkat(k)]}!`; } catch { teks = 'Koinnya gagal dikirim. Coba bikin lagi nanti.'; }
       if (!terbuka(g)) return;
     }
     if (g.m === MB) { d.seragam?.(null); $('kpJudul').textContent = g.s.name; } isi(g.m === MB ? 'Shift selesai' : 'Kopi jadi', `<p class="kpNilai">${gambarBintang(bintang)}</p><p>${bintang > 4 ? 'Pelanggan minta tambah!' : bintang > 2 ? 'Pelanggan suka.' : 'Pelanggan meringis, tapi tetap dihabiskan.'}</p><p><b>${esc(teks)}</b></p><button id="kpLagi" class="full">${g.m === MB ? 'Kembali ke bar' : 'Bikin lagi'}</button>`);

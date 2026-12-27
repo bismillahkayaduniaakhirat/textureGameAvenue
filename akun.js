@@ -4,8 +4,8 @@
    Masuk: koin, barang dan misi disimpan server (supabase/dolan.sql).
    Akun ini milik Dolan Kediri sendiri, bukan akun Tex Avenue.
    ========================================================= */
-import { bersih } from './busana.js?v=1.11.0';
-import { bersihRupa, RUPA0 } from './rupa.js?v=1.11.0';
+import { bersih } from './busana.js?v=1.13.0';
+import { bersihRupa, RUPA0 } from './rupa.js?v=1.13.0';
 
 export function createAkun(d) {
   const { $, NET, save, persist, esc, fmt, toast, ask } = d;
@@ -46,7 +46,7 @@ export function createAkun(d) {
   A.tawarRupa = async () => { if (A.me) await urusRupa(); else if (!sesi) await d.pilihRupa?.(); };
   A.muat = async () => {
     try { A.me = NET?.punyaSesi() ? await NET.saya() : null; } catch (e) { console.warn('akun', e?.message || e); A.me = null; if (NET) toast(NET.errText(e), 3500); }
-    A.siap = true; berubah(); cekGaji(); return A.me;
+    if (A.me) { save.pernahMasuk = 1; persist(); } A.siap = true; berubah(); cekGaji(); return A.me;
   };
 
   /* ---------- misi ---------- */
@@ -61,28 +61,30 @@ export function createAkun(d) {
   };
   A.selesai = async (tiket, jarak = 0) => {
     const { m } = tiket; A.bonus = []; // bonus titipan harian dan ajakan dari server, ditampilkan misi.js
-    if (tiket.jalan && A.me) {
-      const r = await NET.misiSelesai(tiket.jalan, jarak);
+    if (tiket.jalan) { // dimulai dengan akun: hadiahnya tidak pernah pindah ke dompet tamu
+      if (!A.me) throw Object.assign(new Error('sesi_habis'), { kode: 'sesi_habis' });
+      let r; try { r = await NET.misiSelesai(tiket.jalan, jarak); } catch (e) { if (e.kode === 'sesi_habis') { A.me = null; berubah(); } throw e; }
       A.me = r.akun; A.bonus = r.bonus || []; for (const b of A.bonus) if (b.sebab === 'ajak') { const l = save.gajiAjak ||= {}; l[A.me.nama] = (l[A.me.nama] || 0) + b.koin; } // sudah dikabarkan sebagai bonus misi
       catatJeda(m.id, m.jeda); berubah(); cekGaji(); return r.hadiah;
     }
     const h = Math.floor((m.id === 'ojek' ? 10 + Math.floor(Math.min(jarak, 4000) / 40) : m.hadiah) * A.kali);
-    if (tamu.koin <= 100 && tamu.koin + h > 100) setTimeout(() => toast('Koin tamu yang bisa dibawa ke akun paling banyak 100. Bikin akun sekarang biar koin berikutnya aman.', 5000), 3600);
-    tamu.koin += h; tamu.total += h; tamu.beres++; tamu.selesai[m.id] = (tamu.selesai[m.id] || 0) + 1; catatJeda(m.id, m.jeda); berubah(); if (tamu.beres === 1) setTimeout(ajakSimpan, 4200); return h;
+    tamu.koin += h; tamu.total += h; tamu.beres++; tamu.selesai[m.id] = (tamu.selesai[m.id] || 0) + 1; catatJeda(m.id, m.jeda); berubah(); return h;
   };
 
-  // sesudah misi pertama tamu: sekali saja, dan tidak memotong obrolan atau layar lain
-  async function ajakSimpan() {
-    if (A.me || !NET) return; if (d.sibuk?.()) { setTimeout(ajakSimpan, 1500); return; }
-    if (await ask(`Mau simpan ${fmt(tamu.koin)} koin ini?`, 'Bikin akun, cukup nama dan password. Penampilanmu ikut tersimpan.', 'Bikin akun', 'Nanti saja')) A.buka('daftar');
-  }
+  // misi butuh akun supaya koinnya tersimpan: true = sudah masuk (atau game dibuka tanpa server), false = pemain menolak
+  A.wajib = async (judul = 'Masuk dulu, ya', teks = 'Misi perlu akun Dolan Kediri, biar koinnya tersimpan. Gratis, cukup nama dan password.') => {
+    if (A.me || !NET) return true;
+    if (!(await ask(judul, teks, 'Bikin akun / masuk', 'Nanti saja'))) return false;
+    await new Promise((ok) => { A.buka(save.pernahMasuk ? 'masuk' : 'daftar', ok); batalCb = ok; });
+    return !!A.me;
+  };
 
   /* ---------- belanja (wajib masuk) ---------- */
   A.beli = async (id) => { A.me = await NET.beli(id); berubah(); };
   A.setPakai = async (slot, id) => { A.me = await NET.pakai(slot, id); berubah(); };
 
   /* ---------- layar ---------- */
-  let mode = 'masuk', selesaiCb = null, sibuk = false;
+  let mode = 'masuk', selesaiCb = null, batalCb = null, sibuk = false;
   const JUDUL = {
     daftar: ['Bikin akun Dolan', 'Cukup nama dan password. Tidak perlu email atau nomor HP. Nama tampil di papan juara.', 'Daftar'],
     masuk: ['Masuk', 'Pakai akun Dolan Kediri kamu.', 'Masuk'],
@@ -103,7 +105,7 @@ export function createAkun(d) {
   }
   A.buka = (m = 'masuk', cb = null) => {
     if (!NET) return toast('Masuk butuh koneksi internet.', 3000);
-    selesaiCb = cb; d.releaseInput?.(); ganti(m); $('auth').classList.remove('hidden');
+    selesaiCb = cb; batalCb = null; d.releaseInput?.(); ganti(m); $('auth').classList.remove('hidden');
     if (!d.isTouch) setTimeout(() => $('akNama').focus(), 50);
   };
   A.terbuka = () => !$('auth').classList.contains('hidden') || !$('papan').classList.contains('hidden') || !$('dompet').classList.contains('hidden') || !$('ajak').classList.contains('hidden');
@@ -122,7 +124,7 @@ export function createAkun(d) {
       const r = mode === 'daftar' ? await NET.daftar(nama, sandi, bawa) : mode === 'lupa' ? await NET.pulihkan(nama, $('akKode').value.trim(), sandi) : await NET.masuk(nama, sandi);
       A.me = r.akun;
       if (mode === 'daftar') Object.assign(tamu, { koin: 0, total: 0, beres: 0, selesai: {} }); // koin tamu sudah pindah ke akun (maks. 100)
-      tamu.jeda = {}; persist(); d.onMasuk?.(); berubah(); $('akSandi').value = '';
+      tamu.jeda = {}; save.pernahMasuk = 1; persist(); d.onMasuk?.(); berubah(); $('akSandi').value = '';
       if (sesi && !A.me.rupa) await A.setRupa(sesi).catch(() => {}); // simpan sekarang: halaman bisa ditutup sebelum kode dicatat. Gagal = dicoba lagi di urusRupa
       let dari = ''; if (mode === 'daftar' && save.ajak) dari = await pasangAjak(save.ajak).catch((e) => { console.warn('ajakan', e?.message || e); return ''; }); // gagal: masih bisa diisi di layar Ajak teman
       cekGaji();
@@ -132,7 +134,7 @@ export function createAkun(d) {
     sibuk = false; $('akGo').disabled = false;
   }
   $('akGo').onclick = kirim;
-  $('akBatal').onclick = () => { selesaiCb = null; tutup(); };
+  $('akBatal').onclick = () => { const cb = batalCb; selesaiCb = batalCb = null; tutup(); cb?.(); };
   for (const b of $('akTabs').children) b.onclick = () => ganti(b.dataset.m);
   $('akLupa').onclick = () => ganti('lupa'); $('akBalik').onclick = () => ganti('masuk');
   $('akMata').onclick = () => { const i = $('akSandi'), on = i.type === 'password'; i.type = on ? 'text' : 'password'; $('akMata').textContent = on ? 'Tutup' : 'Lihat'; };

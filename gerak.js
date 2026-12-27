@@ -4,6 +4,7 @@
    tinggi panggul mengikuti kaki yang menapak. Duduk memakai IK: tangan sampai ke stang, telapak sampai ke pijakan.
    ========================================================= */
 import * as THREE from 'three';
+import { mentas } from './renang.js?v=1.13.0';
 const { PI, sin, cos, min, max, abs, sqrt, floor, exp } = Math, R = PI / 180, T2 = PI * 2;
 const clamp = (v, a, b) => max(a, min(b, v)), mix = (a, b, t) => a + (b - a) * t, halus = (t) => t * t * (3 - 2 * t);
 
@@ -176,7 +177,7 @@ function pegangBarang(c, setir) {
 
 /* c = orang, v = kecepatan, mode 'walk' atau 'ride'; duduk = { pos, geser } untuk kendaraan yang dinaiki */
 export function animChar(c, v, dt, mode = 'walk', duduk = null, fase = 0, setang = null, tumpu = 0) { // tumpu 0..1: seberapa jauh kaki kiri sudah turun
-  const p = c.parts;
+  const p = c.parts; if (c.air) mentas(c);
   if (mode !== 'ride') { if (c.duduk) { c.duduk = null; c.kepal = null; c.arah = null; p.pelvis.position.set(p.pelvis0?.x || 0, p.pelvisY, p.pelvis0?.z || 0); } langkah(c, v, dt, p); pegangBarang(c, false); return; }
   if (!c.duduk) { p.pelvis0 = { x: 0, z: p.pelvis.position.z }; c.laju = 0; c.py = null; }
   if (!c.bones || !c.D?.genggam || !duduk) { // sosok cadangan (bentuk.js)

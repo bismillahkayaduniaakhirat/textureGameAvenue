@@ -3,6 +3,7 @@
    Overture Maps): a name board on the wall, dots + names on the map, search, and a card with a Google Maps link.
    These are listings only. Shops that joined the game (toko.js) can be entered and ordered from.
    ========================================================= */
+import { bukit } from './bukit.js?v=1.13.0';
 export const CAT = { // label, colour, text colour, icon, extra search words
   makan: ['Makanan', '#b3262a', '#fff', '🍜', 'makan kuliner restoran resto warung depot'], kopi: ['Kopi & kafe', '#4a2c1a', '#ffe2b0', '☕', 'kopi ngopi cafe kafe coffee warkop nongkrong'],
   belanja: ['Toko', '#e8b32a', '#231a10', '🛍️', 'toko belanja pasar'], swalayan: ['Swalayan', '#1f5fa8', '#fff', '🛒', 'swalayan minimarket supermarket mall sembako'],
@@ -18,7 +19,7 @@ export function createTempat(d) {
   const { THREE, scene, P, wallAt, taken } = d, T = { list: [], ready: false, near: null, cells: new Map() }, grid = new Map();
   const ck = (i, j) => i * 4096 + j, at = (x, z) => [Math.floor(x / CELL), Math.floor(z / CELL)];
   T.load = async () => {
-    const r = await fetch('assets/kota/tempat.json?v=1.11.0'); if (!r.ok) throw new Error('tempat ' + r.status); const B = await r.json();
+    const r = await fetch('assets/kota/tempat.json?v=1.13.0'); if (!r.ok) throw new Error('tempat ' + r.status); const B = await r.json();
     for (const [name, c, detail, x, z, street, src, sign, sure = 1, lapak = null] of B.p) {
       const cat = B.cats[c], p = { name, cat, detail, gx: x, gz: z, street, src, sign, sure, x, z };
       if (lapak) { const [a, b, nx, nz] = lapak; p.lapak = lapak; p.sign = [a + nx * 1.36, b + nz * 1.36, nx, nz, 3, 2.02]; } // street food: a tent at the kerb (hidup.js) with its name on the banner
@@ -35,7 +36,8 @@ export function createTempat(d) {
     if (!items.length) { T.cells.set(k, null); return; }
     const rows = Math.ceil(items.length / COLS), cv = document.createElement('canvas'); cv.width = COLS * CW * Q; cv.height = rows * CH * Q; const g = cv.getContext('2d'); g.scale(Q, Q);
     const pos = [], uv = [], idx = []; g.textBaseline = 'middle';
-    items.forEach(([p, [x, z, nx, nz, w, y]], n) => {
+    items.forEach(([p, [x, z, nx, nz, w, y0]], n) => {
+      const y = y0 + bukit(x - nx * 4, z - nz * 4); // papan ikut tinggi rumahnya
       const cx = (n % COLS) * CW, cy = Math.floor(n / COLS) * CH, [, bg, fg, ic] = CAT[p.cat], h = w * CH / CW * 1.02;
       g.fillStyle = bg; g.fillRect(cx, cy, CW, CH); g.strokeStyle = fg; g.globalAlpha = 0.7; g.lineWidth = 2; g.strokeRect(cx + 3, cy + 3, CW - 6, CH - 6); g.globalAlpha = 1;
       g.textAlign = 'center'; g.fillStyle = fg; g.font = '26px sans-serif'; g.fillText(ic, cx + 25, cy + CH / 2 + 2);

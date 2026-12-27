@@ -6,7 +6,7 @@
    Semua aturan dijaga server (supabase/mall.sql). Tombol admin di sini hanya tampilan:
    akun yang bukan admin tetap ditolak server walau tombolnya dipaksa muncul.
    ========================================================= */
-import { kodeUnit } from './mall.js?v=1.11.0';
+import { kodeUnit } from './mall.js?v=1.13.0';
 
 export function createLapak(d) {
   const { $, NET, AKUN, MALL, TOKO, esc, fmt, toast, ask } = d, L = { admin: false, antre: 0, data: null };

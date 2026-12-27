@@ -26,7 +26,7 @@ tahu tokonya di mana. Dolan Kediri mempertemukan mereka:
 
 ---
 
-## 2. Status terakhir — v1.11.0 (2026-12-26)
+## 2. Status terakhir — v1.13.0 (2026-12-27)
 
 Versi dicatat di tiga tempat yang harus selalu seiring: `VERSION`, `GAME_VERSION` di
 `main.js`, dan tag `?v=` di `index.html` serta impor antar-modul. Riwayat lengkap ada
@@ -177,6 +177,10 @@ di [CHANGELOG.md](CHANGELOG.md).
 | `busana.js` | Bentuk 3D barang yang dijual. Id dan harga harus sama dengan `supabase/dolan.sql`. |
 | `rupa.js` | Layar pilih karakter, daftar pilihan penampilan, dan kode penampilan untuk pemain lain. Batas pilihannya harus sama dengan `dolan_rupa` di `supabase/dolan.sql`. |
 | `akun.js` | Daftar, masuk, pemulihan, koin tamu dan koin akun. |
+| `bukit.js` | Ketinggian tanah: lereng Gunung Klotok di barat kota. `bukit(x, z)` = tinggi tanah dalam meter. |
+| `selomangleng.js` | Kompleks Goa Selomangleng: taman, gerbang, parkir, museum, panggung, goa. |
+| `joyoboyo.js`, `stadion.js`, `kolam.js`, `ldii.js`, `stasiun.js`, `kodim.js` | Landmark besar, satu berkas per tempat; dipasang lewat `MODUL` di `landmark.js`. |
+| `renang.js` | Berenang di kolam: gerakan, laju, dan napas. |
 | `wahana.js` | Semua kendaraan, parkir keliling, bandara, kereta kuda. |
 | `net.js` | Panggilan ke Supabase: akun Dolan Kediri, toko, main bareng. |
 

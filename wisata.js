@@ -3,9 +3,9 @@
    Depan = +z, meter. Titik genggam, jok dan pijakan sama dengan DUDUK di motor.js. Rancangan sendiri, tanpa merek.
    ========================================================= */
 import * as THREE from 'three';
-import { pipa, busur } from './lengkung.js?v=1.11.0';
-import { mobil3d, matMobil, bulat, tandai } from './mobil.js?v=1.11.0';
-import { G, loft, kilau, DUDUK, karet, hitam, besi, krom, lampu, merah } from './motor.js?v=1.11.0';
+import { pipa, busur } from './lengkung.js?v=1.13.0';
+import { mobil3d, matMobil, bulat, tandai } from './mobil.js?v=1.13.0';
+import { G, loft, kilau, DUDUK, karet, hitam, besi, krom, lampu, merah } from './motor.js?v=1.13.0';
 const { PI, sin, cos, min, max, abs, hypot, atan2 } = Math, kuning = '#e8b21c', sein = '#f0962e';
 const jala = (p, c = '#ffffff') => { const m = new THREE.Mesh(kilau(p, c), matMobil); m.castShadow = true; return m; };
 const E = (S, e) => S.map((q) => [...q.slice(0, 4), e, q[4] || 0]);

@@ -3,8 +3,8 @@
    buatKucing(corak) -> { group, gerak(dt, v, duduk 0..1, tengok) }; dipakai kucing jalanan (hidup.js) dan tokoh misi (misi.js).
    ========================================================= */
 import * as THREE from 'three';
-import { G, merge, propMat } from './bentuk.js?v=1.11.0';
-import { loft, pipa } from './lengkung.js?v=1.11.0';
+import { G, merge, propMat } from './bentuk.js?v=1.13.0';
+import { loft, pipa } from './lengkung.js?v=1.13.0';
 const { sin, cos, PI, max, min, abs, exp } = Math, bahan = propMat(); bahan.userData.solid = true;
 const campur = (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), max(0, min(1, t))).getHexString();
 /* corak: dasar, loreng (garis), putih (dada, perut, kaki), mata */

@@ -4,7 +4,7 @@
    melewati garis yang tertutup, dan `zona` (rel di perlintasan) tidak pernah menjadi tempat berhenti.
    ========================================================= */
 import * as THREE from 'three';
-import { G, merge, propMat } from './bentuk.js?v=1.11.0';
+import { G, merge, propMat } from './bentuk.js?v=1.13.0';
 const { PI, abs, hypot, max, min, sqrt, sin, cos, atan2, floor } = Math;
 
 const SIMPANG = [[[-705, -610]], [[-480, -614]], [[-1116, -744], [-1104, -747]]]; // simpul simpang berlampu: dua ujung Jembatan Brawijaya, simpang SMAN 1

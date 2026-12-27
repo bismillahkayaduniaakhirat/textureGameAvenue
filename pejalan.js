@@ -75,14 +75,20 @@ export function createPejalan(d) {
       for (let k = 0; k < 4; k++) { // very short links inside a junction hold no pavement: look past them
         const pts = path(q, f, n.side, n.own, n.q);
         while (pts.length > 1 && hypot(pts[1][0] - n.x, pts[1][1] - n.z) < hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) + 0.3) pts.shift(); // inside of a bend: skip what is already behind
-        if (pts.length) { if (!reach(n, pts[0])) break; n.e = q; n.from = f; n.pts = pts; n.i = 0; return true; }
+        if (pts.length) { if (!reach(n, pts[0])) break; n.lama = { e: n.e, from: n.from, side: n.side, pts: n.pts }; n.e = q; n.from = f; n.pts = pts; n.i = 0; return true; }
         if (q.L > 12) break; const h = { e: q, from: f, side: n.side }, c = choices(h); if (!c.list.length) break; f = c.node; q = c.list[0];
       }
     }
     return false;
   }
   function back(n) { // same pavement, other way
+    const L = n.lama; n.wait = 0;
+    if (!n.i && L) { // still before (or on) the crossing to a new street: back along the pavement they came from
+      n.e = L.e; n.from = L.e.a === L.from ? L.e.b : L.e.a; n.side = -L.side; n.pts = L.pts.slice().reverse(); n.lama = null; n.turns = (n.turns || 0) + 1; n.rest = 0;
+      if (n.over) n.over = n.pts[0]; return; // turned round on the asphalt: the traffic keeps the way back free
+    }
     n.from = n.e.a === n.from ? n.e.b : n.e.a; n.side = -n.side; n.pts = n.pts.slice(0, n.i).reverse(); n.i = min(1, max(0, n.pts.length - 1)); n.turns = (n.turns || 0) + 1; n.rest = 1.2 + random() * 1.5; // stops, looks around, turns back
+    if (n.over) { n.rest = 0; n.over = n.pts[n.i] || null; if (!n.over) W.nyebrang.delete(n); }
     if (n.turns > 2) { n.rest = 6 + random() * 6; n.turns = 0; if (!terlihat(n.x, n.z)) n.x = null; }
   }
 
@@ -106,11 +112,28 @@ export function createPejalan(d) {
   };
 
   const potong = (n, p) => { const k = ceil(hypot(p[0] - n.x, p[1] - n.z)); for (let i = 1; i < k; i++) if (onStreet(n.x + (p[0] - n.x) * i / k, n.z + (p[1] - n.z) * i / k, 5, null, -0.8)) return true; return false; }; // cuts a corner over the asphalt: that is a crossing too
-  const terhalang = (n) => { // a vehicle right in front of the feet: wait for it to pass
+  const terhalang = (n, tepi = 0.3) => { // a vehicle right in front of the feet: wait for it to pass
     const x = n.x + sin(n.h) * 0.8, z = n.z + cos(n.h) * 0.8;
-    for (const o of lalin()) { if (o.x == null || abs(o.x - x) > 4 || abs(o.z - z) > 4) continue; const dx = x - o.x, dz = z - o.z, s = sin(o.h), c = cos(o.h); if (abs(dx * s + dz * c) < o.hl + 0.3 && abs(dx * c - dz * s) < o.hw + 0.3) return true; }
+    for (const o of lalin()) { if (o.x == null || abs(o.x - x) > 4 || abs(o.z - z) > 4) continue; const dx = x - o.x, dz = z - o.z, s = sin(o.h), c = cos(o.h); if (abs(dx * s + dz * c) < o.hl + tepi && abs(dx * c - dz * s) < max(o.hw, o.bw || 0) + tepi) return true; }
     return false;
   };
+
+  // someone standing so close to a vehicle's line that it has to stop: one or two steps back, away from it. True while stepping
+  function minggir(n, dt) {
+    let bx = 0, bz = 0, bd = 9;
+    for (const o of lalin()) {
+      if (!o.P || o.x == null || abs(o.x - n.x) > 25 || abs(o.z - n.z) > 25) continue; const W = max(o.hw, o.bw || 0), R = W + 0.45;
+      for (let i = max(0, o.i0), S = o.s + o.hl + 8; i < o.P.length && o.P[i].d < S; i++) { const dx = n.x - o.P[i].x, dz = n.z - o.P[i].z; if (abs(dx) > R || abs(dz) > R) continue; const D = hypot(dx, dz); if (D < R && D - W < bd) { bd = D - W; bx = dx / (D || 1); bz = dz / (D || 1); } }
+    }
+    if (bd > 8) { n.dempet = 0; return false; }
+    n.dempet = (n.dempet || 0) + dt; const q = 0.9 * dt, diAspal = onStreet(n.x, n.z, 5, null, 0);
+    for (const t of [0, 0.7, -0.7, 1.3, -1.3]) { // straight back, else slantwise
+      const x = n.x + (bx * cos(t) + bz * sin(t)) * q, z = n.z + (bz * cos(t) - bx * sin(t)) * q;
+      if (!freeAt(x, z, 0.2) || !diAspal && onStreet(x, z, 5, null, 0)) continue; if (n.dempet < 4 && !longgar(n, x, z)) continue; // boxed in for a while: squeezes past the others
+      n.x = x; n.z = z; return true;
+    }
+    return false;
+  }
 
   /* ---------- people are solid ----------
      W.orang = everyone on foot this frame: { x, z, r, v, h, diam, n } (diam = never moves: vendors, mission characters; n = the walker itself). */
@@ -135,7 +158,7 @@ export function createPejalan(d) {
   W.pisah = (dt) => {
     const L = W.orang; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i], b = L[j]; if (!a.n && !b.n) continue; let dx = b.x - a.x, dz = b.z - a.z; const m = a.r + b.r; if (abs(dx) > m || abs(dz) > m) continue; let D = hypot(dx, dz); if (D >= m) continue; if (D < 0.01) { dx = 0.01; dz = 0.006; D = 0.0117; }
-      const dorong = (o, k, w) => { if (!o.n) return false; const q = min((m - D) * w, max(3, o.dorong || 0) * dt), x = o.x + dx / D * k * q, z = o.z + dz / D * k * q; if (!freeAt(x, z, 0.28) && freeAt(o.x, o.z, 0.28)) return false; o.x = o.n.x = x; o.z = o.n.z = z; return true; };
+      const dorong = (o, k, w) => { if (!o.n) return false; const q = min((m - D) * w, max(3, o.dorong || 0) * dt), x = o.x + dx / D * k * q, z = o.z + dz / D * k * q; if (!freeAt(x, z, 0.28) && freeAt(o.x, o.z, 0.28)) return false; if (!o.n.over && onStreet(x, z, 5, null, 0) && !onStreet(o.x, o.z, 5, null, 0)) return false; /* nobody is shoved off the kerb */ o.x = o.n.x = x; o.z = o.n.z = z; return true; };
       const w = a.n && b.n ? 0.5 : 1; const pa = dorong(a, -1, w), pb = dorong(b, 1, w); if (w < 1 && pa !== pb) { D = hypot(b.x - a.x, b.z - a.z); dx = b.x - a.x; dz = b.z - a.z; pa ? dorong(a, -1, 1) : dorong(b, 1, 1); }
     }
   };
@@ -144,6 +167,7 @@ export function createPejalan(d) {
   W.step = (n, dt) => {
     n.look = 0;
     if (n.rest > 0 && d.rambu?.()?.zona(n.x, n.z, 0.4, true)) n.rest = 0; // never lingers on the rails
+    if (!n.over && (n.v || 0) < 0.1 && minggir(n, dt)) { n.v = 0; n.look = 0.4; if (n.wait) n.wait += dt; return 0.6; }
     if (n.rest > 0) { n.rest -= dt; n.v = 0; n.look = sin(n.rest * 1.1) * 0.5; return 0; }
     const palang = d.rambu?.()?.pejalan(n.x, n.z, n.h) || 0; if (palang === 1) { n.v = 0; n.tahan = n.macet = 0; n.look = sin((n.lihat = (n.lihat || 0) + dt) * 0.9) * 0.8; return 0; } // the barrier is down: wait for the train
     let p = n.pts[n.i];
@@ -155,14 +179,20 @@ export function createPejalan(d) {
       p = n.pts[n.i]; if (!p) { n.x = null; return 0; }
       const c = crossing(n.x, n.z, p[0], p[1]);
       if (n.i && (!boleh(c) || hypot(p[0] - n.x, p[1] - n.z) > 24)) { back(n); p = n.pts[n.i]; if (!p) { n.x = null; return 0; } }
-      else if (c.n || potong(n, p)) n.wait = 0.001;
+      else if (c.n || potong(n, p)) {
+        let r = 0; for (const o of W.orang) if (o.n && o.n !== n && o.n.wait > 0 && hypot(o.x - n.x, o.z - n.z) < 3.5) r++;
+        if (r > 2) { back(n); return 0; } // already full at this kerb: another way round
+        n.wait = 0.001; n.sabar = 16 + random() * 10;
+      }
     }
     const want = atan2(p[0] - n.x, p[1] - n.z); n.h = angLerp(n.h, want, min(1, 7 * dt));
     if (n.wait > 0) { // at the kerb
       n.wait += dt; n.v = 0; n.look = sin(n.wait * 2.6) * 0.95;
       if (n.wait > 1.3 && bebas(n.x, n.z, p[0], p[1]) && (n.wait > 9 || clear(n, p))) { n.wait = 0; n.over = p; W.nyebrang.add(n); }
+      else if (n.wait > n.sabar) back(n); // nobody lets them pass: gives up and walks back
       return 0;
     }
+    if (n.over && terhalang(n, 0.05)) { n.v = 0; n.tahan = (n.tahan || 0) + dt; if (n.tahan > 4) { n.tahan = 0; back(n); } return 0; } // never into the side of a vehicle
     if (!n.over && terhalang(n)) { n.v = 0; n.tahan = (n.tahan || 0) + dt; if (n.tahan > 2) { n.tahan = 0; back(n); n.rest = 0; } return 0; } // still blocked: turn round, so neither waits for the other
     n.tahan = 0;
     const [geser, laju] = hindar(n); n.sesak = geser ? 0.6 : max(0, (n.sesak || 0) - dt); n.balik = max(0, (n.balik || 0) - dt); n.ge = (n.ge || 0) + (geser - (n.ge || 0)) * min(1, 6 * dt);

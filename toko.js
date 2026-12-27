@@ -3,6 +3,7 @@
    per-shop promos/missions, and the search across every shop. Data: supabase/toko.sql.
    If the server has no shop tables yet, or misses a shop, assets/toko_demo.json fills in (Indo Perdana is marked CONTOH on screen).
    ========================================================= */
+import { bukit } from './bukit.js?v=1.13.0';
 export function createToko(d) {
   const { THREE, $, scene, renderer, P, cam, keys, stick, player, save, persist, esc, fmt, toast, sfx, lam, canvasTex, merge, G } = d;
   const FONT = '"Baloo 2", sans-serif', shopMat = d.propMat();
@@ -25,11 +26,11 @@ export function createToko(d) {
     try { rows = await d.NET?.shops(); } catch (e) { console.warn('toko: server belum punya tabel toko, pakai data contoh', e?.message || e); }
     T.demo = !rows; rows = rows || [];
     // bundled shops fill in for every shop the server does not have (matched by slug); Indo Perdana stays first: it is the starting point
-    try { const ada = new Set(rows.map((r) => r.slug)); rows = [...rows, ...(await (await fetch('assets/toko_demo.json?v=1.11.0')).json()).filter((r) => !ada.has(r.slug)).map((r) => ({ ...r, lokal: true }))]; } catch (e) { console.warn('toko bawaan', e); }
+    try { const ada = new Set(rows.map((r) => r.slug)); rows = [...rows, ...(await (await fetch('assets/toko_demo.json?v=1.13.0')).json()).filter((r) => !ada.has(r.slug)).map((r) => ({ ...r, lokal: true }))]; } catch (e) { console.warn('toko bawaan', e); }
     rows.sort((a, b) => (b.slug === 'indo-perdana') - (a.slug === 'indo-perdana'));
     for (const r of rows) {
       const [gx, gz] = d.latLonToGame(r.lat, r.lon), [x, z] = d.kerbFront(gx, gz);
-      const m = d.makeMarker('T', '#ffcf3a'); m.grp.position.set(x, 0, z); m.icon.visible = false; scene.add(m.grp);
+      const m = d.makeMarker('T', '#ffcf3a'); m.grp.position.set(x, bukit(x, z), z); m.icon.visible = false; scene.add(m.grp);
       T.shops.push({ ...r, gx, gz, x, z, m, front: null });
     }
   };
@@ -71,7 +72,7 @@ export function createToko(d) {
       if ((s.x - mx) * nx + (s.z - mz) * nz > 0 && (!best || D < best.D)) best = { D, nx, nz, mx, mz, L };
     }
     if (!best) return false;
-    const { nx, nz, mx, mz } = best, W = Math.min(best.L * 0.96, 9), g = new THREE.Group(); g.position.set(mx, 0, mz); g.rotation.y = Math.atan2(nx, nz);
+    const { nx, nz, mx, mz } = best, W = Math.min(best.L * 0.96, 9), g = new THREE.Group(); g.position.set(mx, bukit(mx, mz), mz); g.rotation.y = Math.atan2(nx, nz);
     const at = (x, z) => [mx + nz * x + nx * z, mz - nx * x + nz * z], room = (s.x - mx) * nx + (s.z - mz) * nz; // local -> game; distance to the kerb
     const Lf = [], depth = Math.max(1.3, Math.min(4.8, room - 0.6)), aw = Math.min(1.9, depth), tech = gadget(s), Q = [], wood = '#b9713f', dark = '#8a5230';
     const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
@@ -105,7 +106,7 @@ export function createToko(d) {
     s.keeper = man({ shirt: s.color, apron: '#f2b53c', hair: '#2a1c16', skin: '#c98b5c', build: { h: 0.96, w: 1.02 }, hat: 'cap', hatCol: s.color }, cx + cw * 0.05, 0.68, 0);
     if (depth > 2.4) { man({ style: 'hijab', scarf: '#f0c9a8', shirt: '#c9586a', sleeve: 'long', bottom: 'skirt', pants: '#7a4f5a', shoes: 'sandal', skin: '#d9a070', build: { h: 0.9, w: 0.98 } }, cx - cw * 0.22, 1.95, Math.PI + 0.2); if (W > 4.6) man({ shirt: '#3f9b52', sleeve: 'long', pants: '#3d4658', hat: 'helmet', hatCol: '#3f9b52', shoes: '#3a3f4a', build: { h: 0.95, w: 1.04 } }, cx + cw * 0.3, 2.02, Math.PI - 0.25); }
     scene.add(g); s.front = g; s.h = Math.atan2(nx, nz);
-    for (const [x, z] of [[dx, Math.min(depth - 0.4, 2.75)], [dx, 1.7], [0, 2.4], [0, 1.6]]) { const [a, c] = at(x, z); if (d.freeAt(a, c, 0.45)) { s.x = a; s.z = c; s.m.grp.position.set(a, 0.06, c); break; } } // marker in front of the door
+    for (const [x, z] of [[dx, Math.min(depth - 0.4, 2.75)], [dx, 1.7], [0, 2.4], [0, 1.6]]) { const [a, c] = at(x, z); if (d.freeAt(a, c, 0.45)) { s.x = a; s.z = c; s.m.grp.position.set(a, bukit(a, c) + 0.06, c); break; } } // marker in front of the door
     return true;
   }
   T.front = (s) => { if (!s.front && !s.noFront) s.noFront = !storefront(s); };
@@ -208,7 +209,7 @@ export function createToko(d) {
   async function enter(s) {
     if (busy || T.inside) return; busy = true;
     try { await detail(s); } catch (e) { toast(d.NET?.errText(e) || 'Toko tidak bisa dibuka.', 3000); sup = s; busy = false; T.kabar?.('gagal', s); return; }
-    if (P.onBike) { P.pos.set(s.x, 0, s.z); } // park at the door
+    if (P.onBike) { P.pos.set(s.x, bukit(s.x, s.z), s.z); } // park at the door
     R = room(s); T.inside = s; sup = s; busy = false; if (T.target === s) guide(null);
     d.releaseInput(); R.old = [cam.pitch, cam.dist]; cam.yaw = 0; cam.pitch = 0.6; cam.dist = 13.5; document.body.classList.add('inShop'); show('tokoHud');
     $('tkName').textContent = s.name; show('tkDemo', !!(s.demo || s.catatan)); $('tkDemo').textContent = s.catatan || 'CONTOH: barang & harga bukan data asli'; show('btnPromo', !!s.promos?.length); for (const id of ['btnList', 'btnCart', 'btnAsk']) show(id, !s.belum); show('tkDaftar', !!s.belum); show('btnKopi', d.kopi().bisa(s)); $('btnList').textContent = /kopi|coffee|makan/i.test(s.category || '') ? 'Daftar menu' : 'Daftar barang'; if (s.belum) { $('tkDemo').textContent = 'Toko ini belum masuk game, jadi barang dan harganya belum ada'; } refresh(); sfx('whoosh', 0.5);

@@ -3,9 +3,9 @@
    Rel Kediri yang asli tidak berlistrik; rangkaian ini hiburan game, bergantian dengan kereta diesel. Tanpa logo atau nomor asli.
    ========================================================= */
 import * as THREE from 'three';
-import { G, merge } from './bentuk.js?v=1.11.0';
-import { mat, tarikZ, tarikX, cermin, bogie } from './kereta.js?v=1.11.0';
-import { pipa } from './lengkung.js?v=1.11.0';
+import { G, merge } from './bentuk.js?v=1.13.0';
+import { mat, tarikZ, tarikX, cermin, bogie } from './kereta.js?v=1.13.0';
+import { pipa } from './lengkung.js?v=1.13.0';
 const { PI } = Math, BAJA = '#c9cdd0', RUSUK = '#b3b8bc', MERAH = '#c4202a', KELABU = '#5a6068', GELAP = '#1d2026', KACA = '#232d36', KUNING = '#f0c02c', PINTU = '#d9dcde';
 const L = 14.4;
 

@@ -1,42 +1,45 @@
 import * as THREE from 'three';
-import { makePerson, randomPerson, vehicle, crownGeo, merge, G, propMat } from './bentuk.js?v=1.11.0';
-import { buatOrang, muatOrang, rombak } from './orang.js?v=1.11.0';
-import { createRupa, opsi, kunci, kode, dariKode } from './rupa.js?v=1.11.0';
-import { createPejalan } from './pejalan.js?v=1.11.0';
-import { createLalin } from './lalin.js?v=1.11.0';
-import { createRel, lokomotif, gerbong, sambung } from './kereta.js?v=1.11.0';
-import { rangkaianKRL } from './krl.js?v=1.11.0';
-import { animChar, lambai, lompat, MIRING } from './gerak.js?v=1.11.0';
-import { PAV, pavR, koridor, pangkas } from './jalan.js?v=1.11.0';
-import { createSungai, MUKA } from './sungai.js?v=1.11.0';
-import { createKota } from './kota.js?v=1.11.0';
-import { createLandmark, PINTU_MALL } from './landmark.js?v=1.11.0';
-import { createGedung } from './gedung.js?v=1.11.0';
-import { createPasang } from './pasang.js?v=1.11.0';
-import { createToko } from './toko.js?v=1.11.0';
-import { createKopi } from './kopi.js?v=1.11.0';
-import { createHidup } from './hidup.js?v=1.11.0';
-import { createTempat, CAT } from './tempat.js?v=1.11.0';
-import { createAkun } from './akun.js?v=1.11.0';
-import { createPolisi } from './polisi.js?v=1.11.0';
-import { createBusana, HELM, bersih, sandang } from './busana.js?v=1.11.0';
-import { createMart } from './mart.js?v=1.11.0';
-import { JENIS, KODE, BANDARA, landasan, buatLalin, createWahana } from './wahana.js?v=1.11.0';
-import { jalankan, MALAM } from './mobil.js?v=1.11.0';
-import { createSorot } from './sorot.js?v=1.11.0';
-import { createRambu } from './rambu.js?v=1.11.0';
-import { createMall } from './mall.js?v=1.11.0';
-import { createRumah } from './rumah.js?v=1.11.0';
-import { createAcara } from './acara.js?v=1.11.0';
-import { createLapak } from './lapak.js?v=1.11.0';
-import { createMisi } from './misi.js?v=1.11.0';
+import { makePerson, randomPerson, vehicle, crownGeo, merge, G, propMat } from './bentuk.js?v=1.13.0';
+import { buatOrang, muatOrang, rombak } from './orang.js?v=1.13.0';
+import { createRupa, opsi, kunci, kode, dariKode } from './rupa.js?v=1.13.0';
+import { createPejalan } from './pejalan.js?v=1.13.0';
+import { createLalin } from './lalin.js?v=1.13.0';
+import { createRel, lokomotif, gerbong, sambung } from './kereta.js?v=1.13.0';
+import { rangkaianKRL } from './krl.js?v=1.13.0';
+import { animChar, lambai, lompat, MIRING } from './gerak.js?v=1.13.0';
+import { createRenang, renang } from './renang.js?v=1.13.0';
+import { PAV, pavR, koridor, pangkas, kansteen, gambarKansteen } from './jalan.js?v=1.13.0';
+import { createSungai, MUKA } from './sungai.js?v=1.13.0';
+import { createKota } from './kota.js?v=1.13.0';
+import { bukit, miring, sandar, createBukit } from './bukit.js?v=1.13.0';
+import { createLandmark, PINTU_MALL } from './landmark.js?v=1.13.0';
+import { AREA_STASIUN } from './stasiun.js?v=1.13.0';
+import { createGedung } from './gedung.js?v=1.13.0';
+import { createPasang } from './pasang.js?v=1.13.0';
+import { createToko } from './toko.js?v=1.13.0';
+import { createKopi } from './kopi.js?v=1.13.0';
+import { createHidup } from './hidup.js?v=1.13.0';
+import { createTempat, CAT } from './tempat.js?v=1.13.0';
+import { createAkun } from './akun.js?v=1.13.0';
+import { createPolisi } from './polisi.js?v=1.13.0';
+import { createBusana, HELM, bersih, sandang } from './busana.js?v=1.13.0';
+import { createMart } from './mart.js?v=1.13.0';
+import { JENIS, KODE, BANDARA, landasan, buatLalin, createWahana } from './wahana.js?v=1.13.0';
+import { jalankan, MALAM } from './mobil.js?v=1.13.0';
+import { createSorot } from './sorot.js?v=1.13.0';
+import { createRambu } from './rambu.js?v=1.13.0';
+import { createMall } from './mall.js?v=1.13.0';
+import { createRumah } from './rumah.js?v=1.13.0';
+import { createAcara } from './acara.js?v=1.13.0';
+import { createLapak } from './lapak.js?v=1.13.0';
+import { createMisi } from './misi.js?v=1.13.0';
 const orangSiap = muatOrang().then(() => true, (e) => { console.warn('orang', e); return false; }); // starts now, the city is built meanwhile
 
 /* =========================================================
    Dolan Kediri - jalan-jalan keliling Kota Kediri (gaya 3D kartun yang hangat, kamera dari atas)
    Misi: misi.js. Akun dan koin: akun.js. Belanja: mart.js dan busana.js. Kendaraan dan bandara: wahana.js.
    ========================================================= */
-export const GAME_VERSION = '1.11.0'; // keep in step with VERSION and CHANGELOG.md
+export const GAME_VERSION = '1.13.0'; // keep in step with VERSION and CHANGELOG.md
 window.__dolanVersion = GAME_VERSION;
 const fmt = (n) => Number(n || 0).toLocaleString('id-ID');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -54,7 +57,7 @@ function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save));
 // If the online layer cannot load (offline, blocked CDN), the game keeps the
 // progress in this browser so it still plays.
 let NET = null;
-try { NET = await import('./net.js?v=1.11.0'); } catch (e) { console.warn('online layer unavailable', e); }
+try { NET = await import('./net.js?v=1.13.0'); } catch (e) { console.warn('online layer unavailable', e); }
 /* ---------------- dom ---------------- */
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -75,7 +78,7 @@ function applyMute() { $('btnMute').textContent = save.muted ? '✕' : '♪'; if
 /* ---------------- map data (real Kota Kediri, © OpenStreetMap contributors) ---------------- */
 await Promise.race([Promise.all(['600', '800'].map((w) => document.fonts?.load(`${w} 24px "Baloo 2"`))), new Promise((ok) => setTimeout(ok, 2500))]).catch(() => {}); // sign lettering
 const MAP = await (await fetch('assets/kediri.json')).json();
-const ONEWAY = await fetch('assets/oneway.json?v=1.11.0').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const ONEWAY = await fetch('assets/oneway.json?v=1.13.0').then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const XF = MAP.xf; const [CX0, CX1, CZ0, CZ1] = MAP.crop;
 const GW = Math.round(CX1 - CX0), GH = Math.round(CZ1 - CZ0); // 1 px = 1 m, OSM frame (north up)
 const toOsm = (gx, gz) => [(gx - 20) * XF.nz + gz * XF.nx + XF.fx, -(gx - 20) * XF.nx + gz * XF.nz + XF.fz];
@@ -196,7 +199,7 @@ function tembus(m) {
   scene.add = (...a) => { for (const o of a) o.traverse?.(prep); return add(...a); }; }
 const SUN = new THREE.Vector3(0.62, 0.72, -0.42).normalize();
 dir.castShadow = true; dir.shadow.mapSize.setScalar(matchMedia('(pointer:coarse)').matches ? 1024 : 2048); Object.assign(dir.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 150 }); dir.shadow.bias = -0.0006; dir.shadow.normalBias = 0.05; dir.shadow.radius = 4; scene.add(dir.target);
-function sunAt(x, z) { const q = 64 / dir.shadow.mapSize.x * 4; x = Math.round(x / q) * q; z = Math.round(z / q) * q; dir.target.position.set(x, 0, z); dir.position.set(x, 0, z).addScaledVector(SUN, 80); }
+function sunAt(x, z) { const q = 64 / dir.shadow.mapSize.x * 4; x = Math.round(x / q) * q; z = Math.round(z / q) * q; const y = bukit(x, z); dir.target.position.set(x, y, z); dir.position.set(x, y, z).addScaledVector(SUN, 80); }
 
 /* ---------------- textures ---------------- */
 const T = {};
@@ -229,7 +232,8 @@ const CAFE = { x: 20, z: 20 };
 const CAFE_LOT = { x0: 4, x1: 36, z0: 5, z1: 30 };
 let LANDMARK = null; // landmark.js
 let tinggiJalan = () => 0; // muka aspal, trotoar dan landasan; diisi setelah jaringan jalan siap
-function groundY(x, z) { return x > CAFE_LOT.x0 && x < CAFE_LOT.x1 && z > CAFE_LOT.z0 && z < CAFE_LOT.z1 ? 0.25 : Math.max(LANDMARK ? LANDMARK.tinggi(x, z) : 0, tinggiJalan(x, z)); }
+function groundY(x, z) { return x > CAFE_LOT.x0 && x < CAFE_LOT.x1 && z > CAFE_LOT.z0 && z < CAFE_LOT.z1 ? 0.25 : bukit(x, z) + Math.max(LANDMARK ? LANDMARK.tinggi(x, z) : 0, tinggiJalan(x, z)); }
+const diAtasTanah = (p) => p.y - bukit(p.x, p.z); // tinggi di atas tanah setempat, bukan di atas dataran kota
 const CLS_W = [12, 11, 9, 7.5, 6, 5, 3.6, 3.5, 4];
 
 // ---- occupancy / height grid (1 m cells, OSM frame, drawn with a 2D canvas) ----
@@ -509,12 +513,12 @@ await GEDUNG.load().catch((e) => console.warn('gedung', e)); // without it every
 // landmark buildings: nearest footprint to each OSM landmark point
 const LM = {}; for (const l of MAP.lm) LM[l.id] = l;
 const LM_BLD = {};
-for (const id of ['masjid', 'klenteng', 'stasiun', 'mall', 'plaza']) {
+for (const id of ['masjid', 'klenteng', 'mall', 'plaza']) {
   const l = LM[id]; if (!l) continue; let best = null, bd = 45;
   for (const b of BLD) { const d = Math.hypot(b.cx - l.x, b.cz - l.z); if (d < bd) { bd = d; best = b; } }
   if (best) { LM_BLD[id] = best; best.lmk = id; }
 }
-const LM_STYLE = { masjid: { wall: '#eeeae0', roof: '#2f7a4a', h: 9 }, klenteng: { wall: '#b3262a', roof: '#c8552a', h: 7 }, stasiun: { wall: '#ecebe3', roof: '#5a524c', h: 5.5, hx: 5.5 }, mall: { wall: '#cfcac0', roof: '#77706a', h: 16 }, plaza: { wall: '#d8d4cc', roof: '#77706a', h: 14 } };
+const LM_STYLE = { masjid: { wall: '#eeeae0', roof: '#2f7a4a', h: 9 }, klenteng: { wall: '#b3262a', roof: '#c8552a', h: 7 }, mall: { wall: '#cfcac0', roof: '#77706a', h: 16 }, plaza: { wall: '#d8d4cc', roof: '#77706a', h: 14 } };
 // client-named buildings (brief): the OSM footprint under each Google Maps pin gets its own colours,
 // a painted facade on the side that faces the road and a name board. Everything else stays a plain house/ruko.
 const NAMED = [
@@ -540,9 +544,9 @@ const NAMED = [
     if (!best) { let bd = 25; for (const b of BLD) { const d = Math.hypot(b.cx - x, b.cz - z); if (!b.nm && !b.lmk && d < bd) { bd = d; best = b; } } }
     if (best) { best.nm = nb; nb.b = best; }
   }
-  if (LM_BLD.stasiun) NAMED.push({ id: 'stasiun', name: 'STASIUN KEDIRI', kind: 'station', accent: '#1a2a6a', fg: '#fff', wall: LM_STYLE.stasiun.wall, b: LM_BLD.stasiun });
 }
 for (const b of BLD) if (b.nm || b.lmk) b.cut = false; // a building with a name always stays, even when its footprint could not be cut back
+for (const b of BLD) if (b.l === 'stasiun') b.cut = true; // Stasiun Kediri is modelled by stasiun.js
 // Mako Polres Kediri Kota: hand-built compound on Jl. Brawijaya (the OSM data here is only plain kampung ruko, no police complex).
 // Gate faces Jl. Brawijaya (-z); behind it a parade ground, then the HQ block with two flagpoles. Clear the generic footprints under it.
 const MAKO = { x0: -164, x1: -128, z0: -610, z1: -576 };
@@ -609,6 +613,8 @@ tinggiJalan = (x, z) => {
   }
   return y;
 };
+const matTepi = lam({ map: (() => { const t = canvasTex(64, 16, gambarKansteen); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; })() }); // kansteen hitam-putih: pusat kota digambar di bawah, sisanya oleh kota.js
+const tanpaTepi = (x, z) => LANDMARK.tanpaTepi(x, z) || REL.di(x, z, 1.2);
 // Nearest spot where someone (or a parked vehicle of radius r) can stand: free, off every street and off the bridges. null = none within R
 function tepiAman(x, z, r = 0.45, R = 18) {
   for (let k = 0; k <= R; k += 0.8) for (let i = 0, n = k ? 12 : 1; i < n; i++) { const a = i * Math.PI / 6 + k * 0.4, u = x + Math.sin(a) * k, v = z + Math.cos(a) * k; if (freeAt(u, v, r) && !onRoad(u, v, r + 0.15) && !REL.di(u, v, r + 0.6) && !bridgeHalfWidth(u, v)) return [u, v]; }
@@ -864,7 +870,7 @@ function bigTree(x, z, s) { // beringin (banyan)
     for (let i = 0; i < kb.p.length; i += 2) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), lantern); const dx = kb.cx - kb.p[i], dz = kb.cz - kb.p[i + 1], dl = Math.hypot(dx, dz) || 1; l.position.set(kb.p[i] - dx / dl * 0.6, kb.hh - 1, kb.p[i + 1] - dz / dl * 0.6); l.scale.y = 1.2; scene.add(l); }
     label3D('KLENTENG TJOE HWIE KIONG', kb.cx, kb.hh + 5, kb.cz, '#b3262a', '#ffd24a');
   } else if (LM.klenteng) label3D('KLENTENG TJOE HWIE KIONG', LM.klenteng.x, 10, LM.klenteng.z, '#b3262a', '#ffd24a');
-  if (LM.stasiun) { const b = LM_BLD.stasiun; label3D('STASIUN KEDIRI', b ? b.cx : LM.stasiun.x, (b ? b.hh : 6) + 5, b ? b.cz : LM.stasiun.z, '#f2f2f2', '#1a2a6a'); }
+  if (LM.stasiun) { const b = LM_BLD.stasiun; label3D('STASIUN KEDIRI', b ? b.cx : LM.stasiun.x, b ? b.hh + 5 : 14.5, b ? b.cz : LM.stasiun.z, '#f2f2f2', '#1a2a6a'); }
   if (LM.mall) { const b = LM_BLD.mall; label3D('MALL', b ? b.cx : LM.mall.x, (b ? b.hh : 14) + 5, b ? b.cz : LM.mall.z, '#b3262a', '#fff', 1.6); }
   if (LM.plaza) { const b = LM_BLD.plaza; label3D('PLAZA', b ? b.cx : LM.plaza.x, (b ? b.hh : 12) + 5, b ? b.cz : LM.plaza.z, '#2a3c8a', '#ffcf3a', 1.4); }
   if (LM.jembatan) label3D('SUNGAI BRANTAS', LM.jembatan.x, 6, LM.jembatan.z, '#3f6470', '#fff');
@@ -1121,27 +1127,6 @@ const FACADE = {
     R(0, 0, L, 0.15, '#9a927e');
   },
   // colonial station hall: white walls, red dado, arched doors with fanlights, corrugated roof, KEDIRI on the gable
-  stasiun(p) {
-    const { L, h, R, speck, T, fit, g, sx, sy, Y } = p;
-    const rt = 0; // gable roof + porch are 3D (buildFrontProps)
-    R(0, 0, L, h, '#ecebe3'); speck(0, 0, L, h, ['#e0dfd6', '#f4f3ec'], 200);
-    R(0, 0, L, 1.1, '#a5332c'); R(0, 1.1, L, 0.08, '#7a2420');
-    R(0, h - 0.3, L, 0.3, '#d6d3c8'); // cornice
-    // arched bays
-    for (const x of bays(L, 4)) {
-      const cx = x + 2, dw = 1.6, top = Math.min(h - rt - 1.4, 2.8);
-      R(cx - dw / 2 - 0.2, 0, dw + 0.4, top + 0.2, '#d4d1c6');
-      R(cx - dw / 2, 0, dw, top, '#3f5263'); R(cx - 0.04, 0, 0.08, top, '#2a3644'); // door leaves
-      R(cx - dw / 2 + 0.15, top * 0.45, dw / 2 - 0.25, top * 0.4, '#8fb0c4'); R(cx + 0.1, top * 0.45, dw / 2 - 0.25, top * 0.4, '#8fb0c4');
-      // fanlight
-      g.fillStyle = '#d4d1c6'; g.beginPath(); g.arc(cx * sx, Y(top), (dw / 2 + 0.2) * sx, Math.PI, 0); g.fill();
-      g.fillStyle = '#cfe0ea'; g.beginPath(); g.arc(cx * sx, Y(top), (dw / 2) * sx, Math.PI, 0); g.fill();
-      g.strokeStyle = '#6a7a86'; g.lineWidth = 1.5; for (let a = 1; a < 8; a++) { const t = Math.PI + a * Math.PI / 8; g.beginPath(); g.moveTo(cx * sx, Y(top)); g.lineTo((cx + Math.cos(t) * dw / 2) * sx, Y(top - Math.sin(t) * dw / 2)); g.stroke(); }
-    }
-    // lamp + sign
-    R(L / 2 - 0.15, h - rt - 0.9, 0.3, 0.3, '#fff4c0'); R(L / 2 - 1.2, h - rt - 1.4, 2.4, 0.35, '#e8c23a'); R(L / 2 - 1.1, h - rt - 1.33, 2.2, 0.2, '#1a2a6a');
-    R(0, 0, L, 0.15, '#7d7a72');
-  },
 };
 function facadeTex(nb, L, h) {
   const ppm = 24, W = Math.min(512, Math.max(64, Math.round(L * ppm))), H = Math.min(512, Math.max(64, Math.round(h * ppm))); const sx = W / L, sy = H / h;
@@ -1260,37 +1245,10 @@ function buildFrontProps(nb, f) {
     bx(L + 0.4, 0.5, 1.6, white, 0, 3.35, 0.8); bx(L + 0.4, 0.08, 1.6, grey, 0, 3.08, 0.8);
     const board = (txt, x, w) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.42), new THREE.MeshBasicMaterial({ map: canvasTex(128, 24, (c, W, Hh) => { c.fillStyle = '#fbfbf8'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#c8102e'; c.fillRect(W * 0.72, 0, W * 0.28, Hh); c.fillStyle = '#c8102e'; c.font = 'bold 15px "Baloo 2", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, W * 0.36, Hh / 2 + 1); }, false) })); m.position.set(x, 3.35, 1.61); g.add(m); };
     board('ARIES', -L * 0.22, 2.8); board('SERVIS', L * 0.3, 2.6);
-    // kerb painted black/white, the corner's signature look
     let kz = 1.5; for (; kz < 9; kz += 0.25) { const [wx, wz] = world(0, kz); if (onRoad(wx, wz)) break; }
-    const blk = lam({ color: '#1e1e1e' });
-    for (let x = -L / 2, i = 0; x < L / 2; x += 0.9, i++) bx(0.9, 0.22, 0.3, i % 2 ? white : blk, x + 0.45, 0.11, kz - 0.15);
     // potted plant by the door
     const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.28, 0.6, 8), lam({ color: '#3a3532' })); pot.position.set(L * 0.2, 0.3, kz - 1.2); g.add(pot); solid(L * 0.2, kz - 1.2, 0.7, 0.7);
     const bush = new THREE.Mesh(new THREE.SphereGeometry(0.5, 7, 5), lam({ color: '#4e7a32' })); bush.position.set(L * 0.2, 0.95, kz - 1.2); g.add(bush);
-  }
-  if (nb.id === 'stasiun') {
-    const corrTex = canvasTex(32, 32, (c, W, Hh) => { c.fillStyle = '#5c5550'; c.fillRect(0, 0, W, Hh); for (let x = 0; x < W; x += 4) { c.fillStyle = '#463f3a'; c.fillRect(x, 0, 2, Hh); } });
-    corrTex.wrapS = corrTex.wrapT = THREE.RepeatWrapping; corrTex.repeat.set(4, 4);
-    const corr = lam({ map: corrTex, side: THREE.DoubleSide }), white = lam({ color: '#eceae2' }), trim = lam({ color: '#4a433e' });
-    const gw = Math.min(L + 1.2, 16), rise = 3.4, D = 10, z0 = 0.6;
-    // gable roof: ridge runs back from the facade, white front triangle carries the KEDIRI board
-    const sh = new THREE.Shape(); sh.moveTo(-gw / 2, 0); sh.lineTo(gw / 2, 0); sh.lineTo(0, rise); sh.closePath();
-    const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: D, bevelEnabled: false }), [white, corr]); roof.position.set(0, H, z0 - D); g.add(roof);
-    const fas = new THREE.Mesh(new THREE.PlaneGeometry(gw * 0.5, 0.9), new THREE.MeshBasicMaterial({ map: canvasTex(128, 24, (c, W, Hh) => { c.fillStyle = '#efede6'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#2a2a2a'; c.font = 'bold 18px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('KEDIRI', W / 2, Hh / 2 + 1); }, false) }));
-    fas.position.set(0, H + 1.0, z0 + 0.02); g.add(fas);
-    const ang = Math.atan2(rise, gw / 2), hyp = Math.hypot(rise, gw / 2);
-    for (const sgn of [-1, 1]) { const b = bx(hyp + 0.4, 0.22, 0.25, trim, sgn * gw / 4, H + rise / 2, z0 + 0.06); b.rotation.z = -sgn * ang; } // barge boards
-    // porch roof along the whole front, on thin brackets
-    const porch = bx(L + 1, 0.12, 2.0, corr, 0, H - 1.3, 1.0); porch.rotation.x = 0.18;
-    for (const x of [-L * 0.4, 0, L * 0.4]) { const br = bx(0.08, 0.08, 2.2, trim, x, H - 1.7, 0.9); br.rotation.x = -0.5; }
-    bx(0.4, 0.4, 0.2, lam({ color: '#fff4c0', emissive: '#ffe08a' }), 0, H - 1.9, 0.15); // lamp
-    // woven yellow planters with palms
-    const weave = lam({ map: canvasTex(16, 16, (c, W, Hh) => { c.fillStyle = '#d6a23a'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#a87a22'; for (let y = 0; y < Hh; y += 4) for (let x = (y / 4) % 2 ? 0 : 2; x < W; x += 4) c.fillRect(x, y, 2, 2); }) });
-    const leaf = lam({ color: '#4a8a3a' });
-    for (const x of [-2.4, 0, 2.4]) {
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.42, 0.9, 10), weave); pot.position.set(x, 0.45, 5); g.add(pot); solid(x, 5, 1.1, 1.1);
-      for (let i = 0; i < 6; i++) { const fr = bx(0.12, 1.8, 0.12, leaf, x, 1.7, 5); fr.rotation.set(Math.cos(i) * 0.5, 0, Math.sin(i * 1.7) * 0.5); }
-    }
   }
 }
 // Grand Surya: low podium (OSM footprint) + white tower set back on the left with the sun crown and spire,
@@ -1362,7 +1320,7 @@ for (const nb of NAMED) {
   f.position.set(best.mx + best.nx * 0.06, h / 2, best.mz + best.nz * 0.06); f.rotation.y = Math.atan2(best.nx, best.nz); scene.add(f);
   nb.front = best;
   const extra = nb.id === 'surya' ? buildSurya(nb, best) : null;
-  if (['tropis', 'stasiun', 'aries', 'rukunwarga', 'st18'].includes(nb.id)) buildFrontProps(nb, best);
+  if (['tropis', 'aries', 'rukunwarga', 'st18'].includes(nb.id)) buildFrontProps(nb, best);
   if (nb.kind !== 'station') { if (extra || nb.kind === 'hotel') label3D(nb.name, b.cx, extra ? extra.tower + 3 : h + 4, b.cz, nb.accent, nb.fg, 0.8); else roofBoard(nb, best, h); }
   if (nb.kind === 'hotel' && !extra) { // rooftop billboard
     const grey = lam({ color: '#333' }), face = textSign(nb.name, nb.accent, nb.fg, 256, 56, 34);
@@ -1400,6 +1358,8 @@ for (const nb of NAMED) {
   }
 }
 
+// the station (stasiun.js) is built after this grid: reserve its site so no tree, pole or parked vehicle lands there
+gctx.fillStyle = 'rgb(255,4,0)'; for (const a of AREA_STASIUN) { gctx.beginPath(); polyPath(gctx, a.p); gctx.fill(); }
 finishGrid();
 
 // ---- power lines: concrete poles along the main roads, cables hang from pole to pole (instanced poles, one line mesh) ----
@@ -1481,7 +1441,8 @@ for (let k = 0; k < OCC.length; k++) if ((ROADM[k] & 2) && OCC[k] && HGT[k] === 
 
 // ---- distant mountains (follow the camera like the sky): Klotok + Wilis to the west, Kelud to the east ----
 {
-  const mtn = (dirx, dirz, dist, side, r, h, col, top = 0.01) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(top, r, h, 28, 1), new THREE.MeshBasicMaterial({ color: col, fog: false })); m.position.set(dirx * dist - dirz * side, h / 2 - 4, dirz * dist + dirx * side); skyGroup.add(m); };
+  const dekat = new THREE.Group(); skyGroup.add(dekat); skyGroup.userData.dekat = dekat; // bukit tiruan yang dekat; di lereng barat tanah aslinya yang tampak
+  const mtn = (dirx, dirz, dist, side, r, h, col, top = 0.01) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(top, r, h, 28, 1), new THREE.MeshBasicMaterial({ color: col, fog: false })); m.position.set(dirx * dist - dirz * side, h / 2 - 4, dirz * dist + dirx * side); (dist < 300 ? dekat : skyGroup).add(m); };
   const [wx, wz] = WEST;
   mtn(wx, wz, 380, 120, 190, 120, '#9cc4c9'); mtn(wx, wz, 350, -60, 150, 95, '#a9cdcf');
   mtn(wx, wz, 250, -30, 55, 48, '#86b5a4'); mtn(wx, wz, 260, 30, 40, 34, '#90bcaa');
@@ -1490,7 +1451,7 @@ for (let k = 0; k < OCC.length; k++) if ((ROADM[k] & 2) && OCC[k] && HGT[k] === 
 
 // ---- collision: prop AABBs + the building/water grid ----
 function collide(p, r) {
-  let hit = RAMBU?.block(p, r) || false; HIDUP?.block(p, r);
+  let hit = RAMBU?.block(p, r) || false; HIDUP?.block(p, r); BUKIT?.collide(p, r);
   for (const b of solids) {
     if (p.x + r < b.x0 || p.x - r > b.x1 || p.z + r < b.z0 || p.z - r > b.z1) continue;
     const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1);
@@ -1633,9 +1594,9 @@ const bulatan = (x, z, h, u, v, out) => { const n = Math.max(1, Math.ceil(u.hl /
 const ekor = (b, out) => { for (const m of b.group.userData.ekor || []) { m.getWorldPosition(EK); const h = b.heading + m.rotation.y; for (const f of [-0.1, 0.9]) out.push({ x: EK.x + Math.sin(h) * f, z: EK.z + Math.cos(h) * f, r: 0.85, v: b === bike && P.onBike ? Math.abs(b.speed) : 0 }); } }, EK = new THREE.Vector3(); // the trailers of the little road train
 function penghalang() { // what the traffic must drive around or stop for: the player, every parked vehicle, the other players
   const o = [], dekat = (x, z) => Math.hypot(x - P.pos.x, z - P.pos.z) < 200;
-  if (!P.onBike && P.pos.y < 3) o.push({ x: P.pos.x, z: P.pos.z, r: 0.4, v: P.speed || 0 });
-  for (const b of bikes) if (!b.kosong && !JENIS[b.k].air && b.pos.y < 3 && dekat(b.pos.x, b.pos.z)) bulatan(b.pos.x, b.pos.z, b.heading, b.u, b === bike && P.onBike ? Math.abs(b.speed) : 0, o), ekor(b, o);
-  for (const p of MP.peers.values()) if (p.y < 3 && dekat(p.x, p.z)) { if (p.onBike) bulatan(p.x, p.z, p.h, UKUR(p.k), p.spd, o); else o.push({ x: p.x, z: p.z, r: 0.4, v: p.spd }); }
+  if (!P.onBike && diAtasTanah(P.pos) < 3) o.push({ x: P.pos.x, z: P.pos.z, r: 0.4, v: P.speed || 0 });
+  for (const b of bikes) if (!b.kosong && !JENIS[b.k].air && diAtasTanah(b.pos) < 3 && dekat(b.pos.x, b.pos.z)) bulatan(b.pos.x, b.pos.z, b.heading, b.u, b === bike && P.onBike ? Math.abs(b.speed) : 0, o), ekor(b, o);
+  for (const p of MP.peers.values()) if (diAtasTanah(p) < 3 && dekat(p.x, p.z)) { if (p.onBike) bulatan(p.x, p.z, p.h, UKUR(p.k), p.spd, o); else o.push({ x: p.x, z: p.z, r: 0.4, v: p.spd }); }
   return o;
 }
 const bebasParkir = (x, z, r) => freeAt(x, z, r) && !bikes.some((b) => { if (b.kosong) return false; const dx = x - b.pos.x, dz = z - b.pos.z; if (Math.abs(dx) > 9 || Math.abs(dz) > 9) return false; const s = Math.sin(b.heading), c = Math.cos(b.heading), m = dx * s + dz * c, u = b.u; return m < u.mid + u.hl + r && m > Math.min(u.mid - u.hl, u.ekor) - r && Math.abs(dx * c - dz * s) < b.u.hw + r; }); // walkers go around parked vehicles
@@ -1753,7 +1714,7 @@ function mapPins() { // resolved once: [name, x, z]
   for (const [name, src] of MAP_PINS) {
     if (!src) continue;
     let x, z;
-    if (typeof src === 'string') { const nb = NAMED.find((n) => n.id === src); if (!nb) continue; if (nb.b) { x = nb.b.cx; z = nb.b.cz; } else [x, z] = latLonToGame(nb.ll[0], nb.ll[1]); }
+    if (typeof src === 'string') { const nb = NAMED.find((n) => n.id === src); if (!nb) { if (LM[src]) PIN_POS.push([name, LM[src].x, LM[src].z]); continue; } if (nb.b) { x = nb.b.cx; z = nb.b.cz; } else [x, z] = latLonToGame(nb.ll[0], nb.ll[1]); }
     else [x, z] = latLonToGame(src[0], src[1]);
     PIN_POS.push([name, x, z]);
   }
@@ -1964,14 +1925,14 @@ const cam = { yaw: 0, pitch: 0.66, dist: 21, lastDrag: -10 }; // looks down on t
     if (pts.size === 2) { const d = gap(); if (pinch > 10 && d > 10) zoom(pinch / d); pinch = d; cam.lastDrag = clock.elapsedTime; return; }
     if (e.pointerId !== id) return;
     const k = isTouch ? 0.008 : 0.005;
-    cam.yaw -= (e.clientX - lx) * k; cam.pitch = clamp(cam.pitch + (e.clientY - ly) * k * 0.7, 0.3, 1.15);
+    cam.yaw -= (e.clientX - lx) * k; cam.pitch = clamp(cam.pitch + (e.clientY - ly) * k * 0.7, -0.45, 1.15);
     lx = e.clientX; ly = e.clientY; cam.lastDrag = clock.elapsedTime;
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(clamp(e.deltaY, -60, 60) * 0.0025)); }, { passive: false });
   const up = (e) => { pts.delete(e.pointerId); if (e.pointerId === id) id = null; };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 }
-function jump() { if (!DLG.on && !P.onBike && P.grounded) { P.vy = 5.4; P.grounded = false; } }
+function jump() { if (!DLG.on && !P.onBike && !RENANG.di && P.grounded) { P.vy = 5.4; P.grounded = false; } }
 function aksi() { if (paused() || DLG.on) return; if (MISI.aksi()) return; if (!P.onBike && RUMAH.aksi()) return; if (!P.onBike && !nearestBike(3) && masukTempat()) return; toggleBike(); }
 const terbangKah = () => P.onBike && JENIS[bike.k].terbang;
 const diAir = () => P.onBike && JENIS[bike.k].air;
@@ -1992,6 +1953,7 @@ const pakaiHelm = () => P.onBike && JENIS[bike.k].ikon === 'M' && (HELM.has(AKUN
 let pesanHelm = false;
 function toggleBike() {
   if (paused() || DLG.on) return;
+  if (RENANG.di) { toast('Naik ke tepi kolam dulu.', 1800); return; }
   if (P.onBike) {
     if (bike.pos.y > groundY(bike.pos.x, bike.pos.z) + 0.6) { toast('Mendarat dulu di tanah yang lapang.', 2200); return; }
     const darat = diAir() && tepiDekat(bike.pos.x, bike.pos.z);
@@ -2041,11 +2003,11 @@ function berlayar(dt, ix, iy) {
 }
 // helicopter: lift with Space, sink with Shift; roofs carry it, walls stop it
 function terbang(dt, ix, iy) {
-  const V = JENIS[bike.k], b = bike, tanah = (x, z) => Math.max(groundY(x, z), heightAt(x, z)), up = (keys.Space || tahan.naik ? 1 : 0) - (keys.ShiftLeft || keys.ShiftRight || tahan.turun ? 1 : 0);
+  const V = JENIS[bike.k], b = bike, tanah = (x, z) => Math.max(groundY(x, z), bukit(x, z) + heightAt(x, z)), up = (keys.Space || tahan.naik ? 1 : 0) - (keys.ShiftLeft || keys.ShiftRight || tahan.turun ? 1 : 0);
   const atap = (x, z) => { let t = tanah(x, z); for (let i = 0; i < 8; i++) t = Math.max(t, tanah(x + Math.sin(i * Math.PI / 4) * V.r, z + Math.cos(i * Math.PI / 4) * V.r)); return t; };
   let lantai = atap(b.pos.x, b.pos.z); if (lantai > b.pos.y + 0.6) lantai = groundY(b.pos.x, b.pos.z);
   b.vy = lerp(b.vy || 0, up * 8, Math.min(1, 3 * dt)); b.pos.y += b.vy * dt;
-  if (b.pos.y <= lantai) { b.pos.y = lantai; b.vy = Math.max(0, b.vy); } if (b.pos.y > V.langit) { b.pos.y = V.langit; b.vy = Math.min(0, b.vy); }
+  if (b.pos.y <= lantai) { b.pos.y = lantai; b.vy = Math.max(0, b.vy); } const langit = V.langit + bukit(b.pos.x, b.pos.z); if (b.pos.y > langit) { b.pos.y = langit; b.vy = Math.min(0, b.vy); }
   const udara = b.pos.y > lantai + 0.35;
   if (udara) { if (iy) b.speed += iy * (iy > 0 || b.speed <= 0 ? V.acc : V.brake) * dt; b.speed -= b.speed * (iy ? 0.35 : 0.9) * dt; b.heading -= ix * V.turn * dt; } else b.speed *= Math.exp(-6 * dt);
   b.speed = clamp(b.speed, V.rev, V.max);
@@ -2083,7 +2045,23 @@ const TRAIN = (() => {
   for (const g of [...cars, ...krl]) { g.castShadow = true; g.visible = false; scene.add(g); }
   return { lain: krl, L, at, sSt, N, SP, LEN, cars, dir: 1, head: -30, v: 13, state: 'run', wait: 25, honk: 0 };
 })();
-let hornCtx = null;
+let hornCtx = null, jedaTin = 0;
+function tin() { // two short beeps of a car horn
+  if (save.muted || !started) return;
+  try {
+    hornCtx = hornCtx || new (window.AudioContext || window.webkitAudioContext)();
+    for (const s of [0, 0.22]) { const t = hornCtx.currentTime + s, g = hornCtx.createGain(); g.connect(hornCtx.destination); g.gain.setValueAtTime(0.035, t); g.gain.setValueAtTime(0.035, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0004, t + 0.16);
+      for (const f of [420, 510]) { const o = hornCtx.createOscillator(); o.type = 'square'; o.frequency.value = f; o.connect(g); o.start(t); o.stop(t + 0.17); } }
+  } catch (e) {}
+}
+function mintaJalan(dt) { // traffic cannot drive around a player who stands right in front of it: the driver asks for room
+  if ((jedaTin -= dt) > 0) return; jedaTin = 0.5;
+  for (const a of [...cars, ...riders]) {
+    if (a.x == null || !((a.sabar || 0) > 3)) continue; const x = P.pos.x - a.x, z = P.pos.z - a.z, s = Math.sin(a.h), c = Math.cos(a.h), depan = x * s + z * c;
+    if (depan < 0 || depan > a.hl + 6 || Math.abs(x * c - z * s) > a.hw + 1.2) continue;
+    tin(); toast('Kamu menghalangi jalan. Geser sedikit, ya.', 3000); jedaTin = 9; return;
+  }
+}
 function horn() { // two-tone train horn (WebAudio, no asset needed)
   if (save.muted) return;
   try {
@@ -2224,7 +2202,7 @@ const mapCv = $('mapCanvas'), mctx = mapCv.getContext('2d');
 const mapOpen = () => !$('mapView').classList.contains('hidden');
 function openMap() {
   const [u, v] = toImg(P.pos.x, P.pos.z); MV.cx = u; MV.cy = v; MV.zoom = 1.2;
-  $('mapView').classList.remove('hidden'); for (const k in keys) keys[k] = false; drawMap();
+  $('mapAdmin').classList.toggle('hidden', !LAPAK?.admin); $('mapView').classList.remove('hidden'); for (const k in keys) keys[k] = false; drawMap();
 }
 function closeMap() { $('mapView').classList.add('hidden'); }
 function mapZoom(k, sx, sy) { // zoom around a screen point
@@ -2303,6 +2281,21 @@ function drawMap() {
   // scale bar
   const m100 = 100 * z; g.fillStyle = '#000'; g.fillRect(12, H - 18, m100 + 4, 8); g.fillStyle = '#f2e8d2'; g.fillRect(14, H - 16, m100, 4); g.textAlign = 'left'; label('100 m', 14 + m100 / 2, H - 24, '#3b2a20', 10);
 }
+// admins: a click on the map jumps there, to the place under the pointer if there is one
+async function pindahKe(x, z, nama = '') {
+  closeMap(); toast('Pindah…', 6000); await KOTA.settle(x, z); let t = [x, z];
+  cari: for (let r = 0; r <= 150; r++) for (let i = 0, n = r ? r * 6 : 1; i < n; i++) { const a = i / n * 2 * Math.PI, u = x + Math.sin(a) * r, v = z + Math.cos(a) * r; if (freeAt(u, v, 0.5) && !airAt(u, v)) { t = [u, v]; break cari; } } // never inside a wall or the river
+  await teleport(t[0], t[1], Math.hypot(x - t[0], z - t[1]) > 0.5 ? Math.atan2(x - t[0], z - t[1]) : P.heading); toast(`Sampai di ${nama || roadNameAt(t[0], t[1]) || 'tujuan'}.`, 2500);
+}
+async function klikPeta(sx, sy) {
+  const z = MV.zoom, u = MV.cx + (sx - mapCv.clientWidth / 2) / z, v = MV.cy + (sy - mapCv.clientHeight / 2) / z, [gx, gz] = toGame(u + CX0, v + CZ0);
+  const titik = [...MISI.titik().map(([x, y, , , n]) => [n, x, y]), ...TOKO.shops.map((s) => [s.name, s.x, s.z]), ...PLACES.map((p) => [p.name, p.x, p.z]), ...mapPins(), ['Dolan Mart', ...SPOT.mart], ['Mall Alun-Alun', ...PINTU_MALL], ['Griya Panji Asri', ...RUMAH.pusat], ['Bandara', BX, BZ], ...(z >= 0.7 && TEMPAT.ready ? TEMPAT.around(gx, gz, 14 / z).map((p) => [p.name, p.x, p.z]) : [])];
+  let t = ['', gx, gz], dekat = 14 / z; for (const q of titik) { const D = Math.hypot(q[1] - gx, q[2] - gz); if (D < dekat) { dekat = D; t = q; } }
+  if (await ask('Pindah ke sini?', t[0] || roadNameAt(gx, gz) || 'Titik yang kamu klik.', 'Pindah')) pindahKe(t[1], t[2], t[0]);
+}
+let klikAwal = null;
+mapCv.addEventListener('pointerdown', (e) => { klikAwal = MV.ptrs.size ? null : [e.offsetX, e.offsetY]; });
+mapCv.addEventListener('pointerup', (e) => { if (LAPAK?.admin && klikAwal && Math.hypot(e.offsetX - klikAwal[0], e.offsetY - klikAwal[1]) < 6) klikPeta(e.offsetX, e.offsetY); klikAwal = null; });
 mapCv.addEventListener('pointerdown', (e) => { mapCv.setPointerCapture(e.pointerId); MV.ptrs.set(e.pointerId, [e.offsetX, e.offsetY]); MV.pinch = 0; });
 mapCv.addEventListener('pointermove', (e) => {
   const prev = MV.ptrs.get(e.pointerId); if (!prev) return;
@@ -2388,7 +2381,7 @@ function cineUpdate(dt) {
     const a = base + lerp(0.62, 0.28, e), d = lerp(17, 12.5, e);
     camera.position.set(fx + Math.sin(a) * d, lerp(4.6, 3.6, e), fz + Math.cos(a) * d); camera.lookAt(fx - Math.sin(base) * 1.6, 1.75, fz - Math.cos(base) * 1.6);
   } else if (CINE.shot === 3) { // place() already glides toward the game view; start close to the player
-    const d = lerp(6.5, cam.dist, e), p = lerp(0.2, cam.pitch, e), y = hh + (Math.PI - 0.35) * (1 - e);
+    const d = lerp(6.5, cam.dist, e), p = lerp(0.2, Math.max(0.2, cam.pitch), e), y = hh + (Math.PI - 0.35) * (1 - e);
     camera.position.set(hx - Math.sin(y) * d * Math.cos(p), 1.2 + Math.sin(p) * d, hz - Math.cos(y) * d * Math.cos(p)); camera.lookAt(hx, 1.2, hz);
   } else { camera.position.set(fx + Math.sin(base) * 30, 14, fz + Math.cos(base) * 30); camera.lookAt(fx, 1.5, fz); }
   if (CINE.t >= s.len) { if (CINE.shot + 1 < CINE_SHOTS.length) cineShot(CINE.shot + 1); else cineEnd(); }
@@ -2558,6 +2551,7 @@ function mpUpdate(dt) {
       if (!far) animChar(pr.c, 0, dt, 'ride', JENIS[pr.k].naik?.supir, pr.bike?.userData.fase, pr.bike?.userData.jalan, kk);
     } else {
       if (pr.bike) { scene.remove(pr.bike); pr.bike = null; }
+      const air = LANDMARK.kolam(pr.x, pr.z); if (!far && air && pr.y < air.y + 0.06) { renang(pr.c, pr.x, air.y, pr.z, pr.h, pr.spd, dt); continue; }
       g.position.set(pr.x, pr.y, pr.z); g.rotation.set(0, pr.h, 0);
       if (!far) animChar(pr.c, pr.spd, dt);
     }
@@ -2575,17 +2569,25 @@ $('btnSapa').addEventListener('pointerdown', (e) => { e.stopPropagation(); sapa(
 
 /* ---------------- the rest of the city + shops ---------------- */
 LANDMARK = createLandmark({ wallMat: wallMatV, scene, canvasTex, lam, trunkGeo, leafGeo, trunkMat, leafMats, roads: () => MAP.roads });
-KOTA = createKota({ landmark: LANDMARK, THREE, scene, GeoBuf, addStrip, offsetLine, shapeGeo, lam, toOsm, toGame, crop: MAP.crop, IMG_FROM_GAME, CLS_W, trunkGeo, leafGeo, trunkMat, WALLC, TILEC: TILE, FLATC: FLAT, PAV, pavR, koridor, pangkas, addRoof, gedung: GEDUNG, isShop, cleared: CLEAR, noRail, onewayHit,
+{ // walls of a hand-built landmark inside the core (kota.js only draws them into its own tiles): blue = site, red = wall
+  gctx.fillStyle = '#000'; gctx.fillRect(-1e4, -1e4, 2e4, 2e4); gctx.fillStyle = '#00f'; for (const a of AREA_STASIUN) { gctx.beginPath(); polyPath(gctx, a.p); gctx.fill(); }
+  for (const { p, h } of LANDMARK.solid) if (AREA_STASIUN.some((a) => p[0] > a.x0 - 2 && p[0] < a.x1 + 2 && p[1] > a.z0 - 2 && p[1] < a.z1 + 2)) { gctx.fillStyle = `rgb(255,${Math.min(255, Math.round(h * 4))},0)`; gctx.beginPath(); polyPath(gctx, p); gctx.fill(); }
+  const d = gctx.getImageData(0, 0, GW, GH).data;
+  for (let i = 0; i < OCC.length; i++) { const r = d[i * 4]; if (r + d[i * 4 + 2] < 128) continue; OCC[i] = r >= 128 ? 1 : 0; HGT[i] = r >= 128 ? Math.min(255, Math.round(d[i * 4 + 1] * 255 / r)) : 0; }
+}
+{ const B = new GeoBuf(); for (const r of MAP.roads) kansteen(B, r, r.p, (x, z) => onRoad(x, z, 0.02) || tanpaTepi(x, z)); B.mesh(matTepi); }
+KOTA = createKota({ landmark: LANDMARK, kansteen, matTepi, tanpaTepi, THREE, scene, GeoBuf, addStrip, offsetLine, shapeGeo, lam, toOsm, toGame, crop: MAP.crop, IMG_FROM_GAME, CLS_W, trunkGeo, leafGeo, trunkMat, WALLC, TILEC: TILE, FLATC: FLAT, PAV, pavR, koridor, pangkas, addRoof, gedung: GEDUNG, isShop, cleared: CLEAR, noRail, onewayHit,
   mats: { side: sideMat, serv: lam({ map: T.side, color: '#f0e4cc' }), minor: lam({ map: T.asphalt, color: '#fff2e0' }), major: lam({ map: T.asphalt }), dash: lam({ color: '#fff6dc' }), ballast: lam({ color: '#6a625a' }), rail: lam({ color: '#a0a0a0' }),
     bridge: lam({ color: '#d8d2c4', side: THREE.DoubleSide }), wall: wallMatV, roof: roofMatV, flat: flatMatV, grass: grassMat, pitch: lam({ map: T.grass, color: '#c8ffb0' }), field: lam({ map: T.grass, color: '#d6ff9a' }), leaf: leafMats[1], water: lam({ map: riverTex, emissive: '#10262a' }) },
   addRails: (list) => { REL.tambah(list); REL.gambar(); MAP.rails.push(...list); if (TRAIN) { const [x, z] = TRAIN.at(TRAIN.head), q = jalurKereta(sambung(MAP.train, list)); Object.assign(TRAIN, q); let bd = 1e9; for (let s = 0; s < q.L; s += 2) { const [a, b] = q.at(s), D = Math.hypot(a - x, b - z); if (D < bd) { bd = D; TRAIN.head = s; } } } }, diRel: REL.di, addRoads: (roads, names) => { MAP.core = MAP.roads.slice(); MAP.edge = MAP.core.filter((r) => { if (r.c >= 8) return false; for (let i = 0; i < r.p.length; i += 2) if (cellOf(r.p[i], r.p[i + 1]) < 0) return true; return false; }); MAP.names = names; for (const r of roads) { MAP.roads.push(r); hashRoad(r); } if (KOTA.base.river.length) MAP.river = KOTA.base.river; },
   addGraph: (v, e) => { for (const q of v) GV.push(q); addEdges(e); } });
+const BUKIT = createBukit({ scene, map: T.ground, lam: (o) => SUNGAI.lubang(lam(o)), trunkGeo, trunkMat, leafGeo, leafMat: leafMats[2], hijau: () => KOTA.green, freeAt, onRoad, larang: (x, z) => !LANDMARK.hutan(x, z) });
 // jump to a place far away: wait for its buildings first, so nobody lands inside a wall
 async function teleport(x, z, h = 0) {
   if (diAir()) { P.onBike = false; bike.speed = 0; bike.vx = bike.vz = 0; $('enterTxt').textContent = 'Naik'; } // no bank needed when leaving by teleport
   if (P.onBike) toggleBike();
   await KOTA.settle(x, z);
-  P.pos.set(x, 0, z); collide(P.pos, 0.4); P.heading = cam.yaw = h; P.kx = P.kz = P.vy = 0; P.last = null; MP.last = ''; releaseInput();
+  P.pos.set(x, bukit(x, z), z); collide(P.pos, 0.4); P.heading = cam.yaw = h; P.kx = P.kz = P.vy = 0; P.last = null; MP.last = ''; releaseInput();
 }
 function findBld(x, z) { // core footprint, else a streamed one
   const [u, v] = toImg(x, z); if (u < 0 || v < 0 || u >= GW || v >= GH) return KOTA.bldAt(x, z);
@@ -2614,7 +2616,7 @@ const TEMPAT = createTempat({ depan: LANDMARK.depan, THREE, scene, P, wallAt, fr
 const TOKO = createToko({ mall: () => MALL, kopi: () => KOPI, daftar: (p) => PASANG.open(p, 'klaim'), tempat: TEMPAT, CAT, THREE, $, NET, scene, renderer, camera, P, cam, keys, stick, player, save, persist, esc, fmt, toast, say, sfx, lam, canvasTex, makeChar, animChar, applyLook, makeMarker, box, arrow, addBike, freeAt, groundY,
   latLonToGame, kerbFront, findBld, teleport, releaseInput, openMap, isTouch, running: () => runToggle, look: () => AKUN.pakai(), playerName: () => AKUN.nama(), cityReady: () => KOTA.ready, roadNameAt, merge, G, propMat, randomPerson, showEmote, emotePose, addSolid, WARGA });
 SHOPS = () => TOKO.shops;
-const KOPI = createKopi({ $, esc, fmt, toast, sfx, AKUN, seragam });
+const KOPI = createKopi({ NET, $, esc, fmt, toast, sfx, AKUN, seragam });
 const PASANG = createPasang({ AKUN, NET, onKirim: () => LAPAK?.cek(true), $, P, save, persist, toast, CAT, tempat: TEMPAT, latLonToGame, roadNameAt, teleport, releaseInput, inCity: (x, z) => KOTA.inCity(x, z),
   gameToLatLon: (x, z) => { const [ox, oz] = toOsm(x, z); return [GEO.lat0 - oz / GEO.kz, GEO.lon0 + ox / GEO.kx]; },
   buildings: (x, z, R) => [...BLD.filter((b) => !b.cut && Math.hypot(b.cx - x, b.cz - z) < R), ...(KOTA.ready ? KOTA.near(x, z, R).bld.filter((b) => Math.hypot(b.cx - x, b.cz - z) < R + 40) : [])] });
@@ -2647,7 +2649,8 @@ const POLISI = createPolisi({ THREE, scene, P, JENIS, G, mesh: (p) => new THREE.
 const gantiRupa = (cb) => RUPA.buka({ cb });
 const RUPA = createRupa({ TEMBUS, THREE, $, AKUN, BUSANA, NET, toast, sfx, animChar, renderer, applyLook, makeChar: () => makeChar(WARGA), releaseInput });
 const MART = createMart({ applyLook, gantiRupa, TEMBUS, THREE, $, AKUN, BUSANA, NET, esc, fmt, toast, sfx, ask, animChar, renderer, makeChar: (o) => makeChar({ ...WARGA, ...o }), releaseInput, onTutup: () => { martSkip = true; } });
-const MISI = createMisi({ isTouch, polisi: () => POLISI, panggil, collide, depan: LANDMARK.depan, diRel: REL.di, canvasTex, cam, toggleBike, seragam, bridgeHalfWidth, THREE, scene, P, $, AKUN, TOKO, NET, BUSANA, makePerson: makeChar, animChar, randomPerson, emotePose, showEmote, makeMarker, player, say, ask, toast, big, sfx, fmt, esc, kerbFront, freeAt, onRoad, edgesNear, agentPos, advance, roadNameAt, merge, G, propMat, BANDARA, JENIS, save, releaseInput, groundY, siapkan, bike: () => bike, paused, aksi, cine: () => CINE.on, tenant: () => MALL.tenant, pintuMall: () => ({ x: PINTU_MALL[0], z: PINTU_MALL[1] }) });
+const RENANG = createRenang({ THREE, scene, P, sfx, toast, isTouch, kolam: (x, z) => LANDMARK?.kolam(x, z) });
+const MISI = createMisi({ admin: () => !!LAPAK?.admin, pindahKe, isTouch, polisi: () => POLISI, panggil, collide, depan: LANDMARK.depan, kolamId: LANDMARK.kolamId, berenang: () => !!RENANG.di, diRel: REL.di, canvasTex, cam, toggleBike, seragam, bridgeHalfWidth, THREE, scene, P, $, AKUN, TOKO, NET, BUSANA, makePerson: makeChar, animChar, randomPerson, emotePose, showEmote, makeMarker, player, say, ask, toast, big, sfx, fmt, esc, kerbFront, freeAt, onRoad, edgesNear, agentPos, advance, roadNameAt, merge, G, propMat, BANDARA, JENIS, save, releaseInput, groundY, siapkan, bike: () => bike, paused, aksi, cine: () => CINE.on, tenant: () => MALL.tenant, pintuMall: () => ({ x: PINTU_MALL[0], z: PINTU_MALL[1] }) });
 
 /* ---------------- update loop ---------------- */
 const clock = new THREE.Clock();
@@ -2657,20 +2660,20 @@ const tmpV = new THREE.Vector3();
 // lalu lintas dan pejalan kaki; juga jalan saat pemain melihat kota dari atap mall
 function jalanan(dt, hitTest) {
   const pindah = Math.hypot(P.pos.x - (npcs.px ?? 1e9), P.pos.z - (npcs.pz ?? 1e9)) > 40; npcs.px = P.pos.x; npcs.pz = P.pos.z; // teleported: the street there is already busy
-  RAMBU.update(dt); LALIN.update(dt, pindah);
+  RAMBU.update(dt); LALIN.update(dt, pindah); mintaJalan(dt);
   for (const c of cars) {
     c.g.visible = c.x != null; if (c.x == null) continue;
-    c.g.position.set(c.x, groundY(c.x, c.z) + (1 + Math.sin(clock.elapsedTime * 9 + c.spd * 9)) * 0.002 * Math.min(1, c.v / 4), c.z); c.ang = (c.ang ?? 0) + (clamp(-c.ac * 0.0055, -0.02, 0.025) - (c.ang ?? 0)) * Math.min(1, dt * 5); c.g.rotation.set(c.ang, c.h, 0); c.g.userData.gerak?.(dt, c.v, true); jalankan(c.g, dt, c.v, c.h);
+    c.g.position.set(c.x, groundY(c.x, c.z) + (1 + Math.sin(clock.elapsedTime * 9 + c.spd * 9)) * 0.002 * Math.min(1, c.v / 4), c.z); c.ang = (c.ang ?? 0) + (clamp(-c.ac * 0.0055, -0.02, 0.025) - (c.ang ?? 0)) * Math.min(1, dt * 5); c.g.rotation.set(0, c.h, 0); sandar(c.g, c.x, c.z, c.h, 1); c.g.rotateX(c.ang); c.g.userData.gerak?.(dt, c.v, true); jalankan(c.g, dt, c.v, c.h);
     hitTest(c.x, c.z, c.h, c.hl, c.bw, c.v, 'mobil');
   }
   for (const r of riders) {
     r.g.visible = r.x != null; if (r.x == null) { r.c.group.visible = false; continue; }
     const h = r.h;
-    r.g.position.set(r.x, groundY(r.x, r.z), r.z); r.g.rotation.set(0, h, 0); jalankan(r.g, dt, r.v, h); const kk = tumpu(r.g, r.k, r.v, dt); r.g.rotateZ(-MIRING * kk);
+    r.g.position.set(r.x, groundY(r.x, r.z), r.z); r.g.rotation.set(0, h, 0); sandar(r.g, r.x, r.z, h); jalankan(r.g, dt, r.v, h); const kk = tumpu(r.g, r.k, r.v, dt); r.g.rotateZ(-MIRING * kk);
     const far = Math.hypot(r.x - P.pos.x, r.z - P.pos.z) > 95 && !terlihat(r.x, r.z);
     r.c.group.visible = !far;
     if (!far) {
-      dudukkan(r.c.group, r.x, r.g.position.y, r.z, h, JENIS[r.k].duduk); r.c.group.rotateZ(-MIRING * kk);
+      dudukkan(r.c.group, r.x, r.g.position.y, r.z, h, JENIS[r.k].duduk); sandar(r.c.group, r.x, r.z, h); r.c.group.rotateZ(-MIRING * kk);
       r.g.userData.gerak?.(dt, r.v, true); animChar(r.c, 0, dt, 'ride', JENIS[r.k].naik.supir, r.g.userData.fase, r.g.userData.jalan, kk);
     }
     hitTest(r.x, r.z, h, r.hl, r.hw, r.v, 'motor');
@@ -2680,10 +2683,10 @@ function jalanan(dt, hitTest) {
   // everyone on foot, for giving way and not walking through each other (pejalan.js)
   const orang = PEJALAN.orang; orang.length = 0; for (const n of npcs) if (n.x != null) orang.push({ x: n.x, z: n.z, r: 0.33, v: n.v || 0, h: n.h || 0, n });
   if (!TOKO.inside) {
-    if (P.pos.y < 2) { if (!P.onBike) orang.push({ x: P.pos.x, z: P.pos.z, r: 0.33, v: P.speed || 0, h: P.heading, aku: true }); else if (!JENIS[bike.k].air) { const q = []; bulatan(bike.pos.x, bike.pos.z, bike.heading, bike.u, Math.abs(bike.speed), q); for (const o of q) orang.push({ x: o.x, z: o.z, r: o.r + 0.33, v: o.v, h: bike.heading, aku: true }); } }
+    if (diAtasTanah(P.pos) < 2) { if (!P.onBike) orang.push({ x: P.pos.x, z: P.pos.z, r: 0.33, v: P.speed || 0, h: P.heading, aku: true }); else if (!JENIS[bike.k].air) { const q = []; bulatan(bike.pos.x, bike.pos.z, bike.heading, bike.u, Math.abs(bike.speed), q); for (const o of q) orang.push({ x: o.x, z: o.z, r: o.r + 0.33, v: o.v, h: bike.heading, aku: true }); } }
     for (const o of MISI?.orang?.() || []) orang.push({ ...o, r: 0.33, v: 0, h: 0 });
     for (const o of HIDUP.crew) if (o.c.group.visible) orang.push({ x: o.c.group.position.x, z: o.c.group.position.z, r: 0.33, v: 0, h: 0 });
-    for (const p of MP.peers.values()) if (p.y < 2 && !p.onBike) orang.push({ x: p.x, z: p.z, r: 0.33, v: p.spd || 0, h: p.h });
+    for (const p of MP.peers.values()) if (diAtasTanah(p) < 2 && !p.onBike) orang.push({ x: p.x, z: p.z, r: 0.33, v: p.spd || 0, h: p.h });
   }
   PEJALAN.pisah(dt);
   if (pindah) for (const n of npcs) { n.coba = 0; n.pernah = false; }
@@ -2721,26 +2724,27 @@ function update(dt) {
     bike.lean = V.tutup || V.r > 1 ? 0 : lerp(bike.lean, -ix * clamp(bike.speed / 20, 0, 1) * 0.35, 6 * dt);
     bike.pos.x += Math.sin(bike.heading) * bike.speed * dt; bike.pos.z += Math.cos(bike.heading) * bike.speed * dt;
     if (P.kx || P.kz) { bike.pos.x += P.kx * dt; bike.pos.z += P.kz * dt; const k = Math.exp(-5 * dt); P.kx *= k; P.kz *= k; }
-    const kena = tabrakBadan(bike);
+    const kena = tabrakBadan(bike); if (LANDMARK.kolam(bike.pos.x + Math.sin(bike.heading) * bike.u.hl * Math.sign(bike.speed), bike.pos.z + Math.cos(bike.heading) * bike.u.hl * Math.sign(bike.speed))) { bike.pos.x = P.pos.x; bike.pos.z = P.pos.z; bike.speed = 0; } // kendaraan berhenti di bibir kolam
     if (kena === 2 && Math.abs(bike.speed) > 6) bike.speed *= -0.3; else if (kena) bike.speed *= Math.exp(-(kena === 2 ? 6 : 1.2) * dt);
-    bike.pos.y = lerp(bike.pos.y, groundY(bike.pos.x, bike.pos.z), 12 * dt);
+    { const y = bukit(bike.pos.x, bike.pos.z); if (Math.abs(bike.speed) > 1) bike.speed -= 9.8 * 0.45 * Math.sin(miring(bike.pos.x, bike.pos.z, bike.heading)) * dt; // tanjakan memperlambat, turunan mempercepat
+      bike.pos.y = y + lerp(bike.pos.y - (bike.dasar ?? y), groundY(bike.pos.x, bike.pos.z) - y, 12 * dt); bike.dasar = y; }
     P.pos.copy(bike.pos); P.heading = bike.heading;
     // camera trails behind bike
     if (clock.elapsedTime - cam.lastDrag > 1.2 && Math.abs(bike.speed) > 1) cam.yaw = angLerp(cam.yaw, bike.heading, 2.8 * dt);
   } else {
-    const run = keys.ShiftLeft || keys.ShiftRight || runToggle;
-    const spd = mag > 0.08 ? (run ? 8.5 : 4.2) * Math.max(mag, 0.5) : 0;
+    const run = keys.ShiftLeft || keys.ShiftRight || runToggle, air = RENANG.masuk();
+    const spd = air ? RENANG.laju(run, mag > 0.08, dt) * Math.max(mag, 0.5) : mag > 0.08 ? (run ? 8.5 : 4.2) * Math.max(mag, 0.5) : 0;
     if (spd > 0) {
       const f = [Math.sin(cam.yaw), Math.cos(cam.yaw)], r = [-Math.cos(cam.yaw), Math.sin(cam.yaw)];
       const mx = f[0] * iy + r[0] * ix, mz = f[1] * iy + r[1] * ix;
       const want = Math.atan2(mx, mz);
-      P.heading = angLerp(P.heading, want, 12 * dt);
+      P.heading = angLerp(P.heading, want, (air ? 4 : 12) * dt);
       P.pos.x += Math.sin(want) * spd * dt; P.pos.z += Math.cos(want) * spd * dt;
       if (clock.elapsedTime - cam.lastDrag > 2 && iy > 0.3) cam.yaw = angLerp(cam.yaw, P.heading, 0.9 * dt);
     }
-    P.speed = lerp(P.speed, spd, 10 * dt);
+    P.speed = lerp(P.speed, spd, (air ? 4 : 10) * dt);
     if (P.kx || P.kz) { P.pos.x += P.kx * dt; P.pos.z += P.kz * dt; const k = Math.exp(-(P.grounded ? 5 : 0.8) * dt); P.kx *= k; P.kz *= k; if (Math.hypot(P.kx, P.kz) < 0.05) P.kx = P.kz = 0; }
-    if (P.pos.y < 1.5) for (const o of PEJALAN.orang) { // people are solid: the player slides around them
+    if (diAtasTanah(P.pos) < 1.5) for (const o of PEJALAN.orang) { // people are solid: the player slides around them
       if (o.aku || o.ikut) continue; const dx = P.pos.x - o.x, dz = P.pos.z - o.z, D = Math.hypot(dx, dz), m = 0.66; if (D < m && D > 1e-4) { P.pos.x = o.x + dx / D * m; P.pos.z = o.z + dz / D * m; }
     }
     collide(P.pos, 0.4);
@@ -2750,6 +2754,7 @@ function update(dt) {
     if (!nearestBike(4)) P.bikeHint = false;
     { const t = motorku() && !nearestBike(3) ? 'Panggil' : 'Naik'; if ($('enterTxt').textContent !== t) $('enterTxt').textContent = t; }
     const gy = groundY(P.pos.x, P.pos.z);
+    if (P.grounded && P.vy <= 0 && P.pos.y - gy < 0.6) P.pos.y = gy; // menuruni lereng: kaki tetap di tanah
     P.vy -= 18 * dt; P.pos.y += P.vy * dt;
     if (P.pos.y <= gy) { P.pos.y = gy; P.vy = 0; P.grounded = true; }
   }
@@ -2757,7 +2762,7 @@ function update(dt) {
   // traffic: cars + motorbike riders follow the real street graph
   const tgt = P.onBike ? bike.pos : P.pos, tu = P.onBike ? { hl: bike.u.hl, hw: bike.u.bw } : { hl: 0.4, hw: 0.4 }, ox = P.onBike ? Math.sin(bike.heading) * bike.u.mid : 0, oz = P.onBike ? Math.cos(bike.heading) * bike.u.mid : 0; // ox, oz: from the vehicle's own point to its middle
   const hitTest = (cx, cz, h, hl, hw, spd, name) => { // vehicle-local box test (h = heading, hl/hw = half length/width)
-    if (tgt.y > 3 || diAir()) return; // flying above the traffic, or on the river below it
+    if (diAtasTanah(tgt) > 3 || diAir()) return; // flying above the traffic, or on the river below it
     const s = Math.sin(h), c = Math.cos(h), dx = tgt.x + ox - cx, dz = tgt.z + oz - cz;
     const ahead = dx * s + dz * c, side = dx * c - dz * s;                  // ahead > 0: in front of the vehicle
     const q = P.onBike ? h - bike.heading : 0, qs = Math.abs(Math.sin(q)), qc = Math.abs(Math.cos(q)), ta = tu.hl * qc + tu.hw * qs, tr = tu.hl * qs + tu.hw * qc; // the player's own size along and across this vehicle
@@ -2781,7 +2786,7 @@ function update(dt) {
   mallMarker.icon.position.y = 2.6 + Math.sin(clock.elapsedTime * 3 + 2) * 0.15; if (!DLG.on) MALL.update();
   mpUpdate(dt);
   updateTrain(dt, hitTest);
-  WAHANA.update(dt); MISI.update(dt); POLISI.update(dt);
+  RENANG.update(dt); WAHANA.update(dt); MISI.update(dt); POLISI.update(dt);
   TOKO.update(dt); RUMAH.update(dt);
 
   // clock
@@ -2811,17 +2816,19 @@ function place(dt) {
   playerMarker.rotation.y += dt * 2;
   player.group.visible = !(P.onBike && JENIS[bike.k].tutup);
   if (P.onBike) {
-    dudukkan(player.group, bike.pos.x, bike.pos.y, bike.pos.z, bike.heading, JENIS[bike.k].duduk || [0, 0]); const kk = tumpu(bike.group, bike.k, bike.speed, dt); player.group.rotateZ(bike.lean - MIRING * kk);
+    dudukkan(player.group, bike.pos.x, bike.pos.y, bike.pos.z, bike.heading, JENIS[bike.k].duduk || [0, 0]); if (!terbangKah()) sandar(player.group, bike.pos.x, bike.pos.z, bike.heading, JENIS[bike.k].r > 1 ? 1 : 0); const kk = tumpu(bike.group, bike.k, bike.speed, dt); player.group.rotateZ(bike.lean - MIRING * kk);
     animChar(player, 0, dt, 'ride', JENIS[bike.k].naik?.supir, bike.group.userData.fase, bike.group.userData.jalan, kk);
   } else {
-    player.group.rotation.set(0, P.heading, 0);
-    animChar(player, P.speed, P.grounded ? dt : 0); // the stride waits while airborne
-    lompat(player, dt, !P.grounded, P.vy, P.speed);
+    if (RENANG.di) renang(player, P.pos.x, RENANG.di.y, P.pos.z, P.heading, P.speed, dt);
+    else { player.group.rotation.set(0, P.heading, 0);
+      animChar(player, P.speed, P.grounded ? dt : 0); // the stride waits while airborne
+      lompat(player, dt, !P.grounded, P.vy, P.speed);
+      if (player.tendang > 0) { player.tendang -= dt; const q = 1 - player.tendang / 0.5; player.parts.legR.rotation.x = q < 0.3 ? q * 2.6 : -1.25 * Math.sin((q - 0.3) / 0.7 * Math.PI) + 0.78 * Math.max(0, 1 - (q - 0.3) * 6); } } // menendang bola: misi.js
   }
   emotePose(player, dt);
   BUSANA.update(dt, clock.elapsedTime);
   for (const b of bikes) {
-    if (b.kosong) continue; const dipakai = P.onBike && b === bike; if (!dipakai && b.jalanN !== jalanN && !JENIS[b.k].air && !JENIS[b.k].terbang) { b.pos.y = groundY(b.pos.x, b.pos.z); b.jalanN = jalanN; } b.group.position.copy(b.pos); b.group.rotation.set(0, b.heading, 0); if (b.angguk) b.group.rotateX(b.angguk); b.group.rotateZ(b.lean - (dipakai ? MIRING * (b.group.userData.tumpu || 0) : 0));
+    if (b.kosong) continue; const dipakai = P.onBike && b === bike; if (!dipakai && b.jalanN !== jalanN && !JENIS[b.k].air && !JENIS[b.k].terbang) { b.pos.y = groundY(b.pos.x, b.pos.z); b.jalanN = jalanN; } b.group.position.copy(b.pos); b.group.rotation.set(0, b.heading, 0); if (b.pos.y - bukit(b.pos.x, b.pos.z) < 0.6) sandar(b.group, b.pos.x, b.pos.z, b.heading, JENIS[b.k].r > 1 ? 1 : 0); if (b.angguk) b.group.rotateX(b.angguk); b.group.rotateZ(b.lean - (dipakai ? MIRING * (b.group.userData.tumpu || 0) : 0));
     if (b.group.userData.gerak && Math.hypot(b.pos.x - P.pos.x, b.pos.z - P.pos.z) < 170) b.group.userData.gerak(dt, b.speed, dipakai);
     if (dipakai || b.group.userData.jalan) jalankan(b.group, dt, b.speed, b.heading, { nyala: dipakai ? 1 : 0, setir: dipakai ? b.setir || 0 : 0 });
   }
@@ -2829,13 +2836,16 @@ function place(dt) {
   // camera
   let kolong = 0; if (diAir()) for (const s of [-14, -7, 0, 7, 14]) if (bridgeHalfWidth(P.pos.x + Math.sin(cam.yaw) * s, P.pos.z + Math.cos(cam.yaw) * s)) kolong = 1;
   cam.kolong = lerp(cam.kolong || 0, kolong, Math.min(1, 3 * dt)); // under a bridge the camera comes down to the water too
-  const dist = P.onBike ? lerp(Math.max(cam.dist, terbangKah() ? 34 : JENIS[bike.k].r > 1 ? 27 : 24), 10, cam.kolong) : cam.dist, tunduk = lerp(cam.pitch, 0.07, cam.kolong);
+  if (cam.pitch < 0.3 && P.speed > 1) cam.pitch = Math.min(0.3, cam.pitch + 0.9 * dt); // mulai jalan: pandangan turun lagi
+  const dongak = Math.max(0, 0.2 - cam.pitch); // digeser terus ke atas: kamera mendekat lalu menengadah, supaya menara dan gapura kelihatan utuh
+  const dist = (1 - 0.6 * Math.min(1, dongak / 0.4)) * (P.onBike ? lerp(Math.max(cam.dist, terbangKah() ? 34 : JENIS[bike.k].r > 1 ? 27 : 24), 10, cam.kolong) : cam.dist), tunduk = lerp(Math.max(0.2, cam.pitch), 0.07, cam.kolong);
   const target = tmpV.set(P.pos.x, P.pos.y + 1.2, P.pos.z), cp = Math.cos(tunduk);
   const want = new THREE.Vector3(target.x - Math.sin(cam.yaw) * dist * cp, target.y + Math.sin(tunduk) * dist, target.z - Math.cos(cam.yaw) * dist * cp);
+  if (P.pos.x < -3250) for (let i = 2; i <= 10; i++) { const t = i / 10, y = bukit(lerp(target.x, want.x, t), lerp(target.z, want.z, t)) + 0.9; if (lerp(target.y, want.y, t) < y) want.y = target.y + (y - target.y) / t; } // punggung bukit di belakang pemain: kamera naik
   camera.position.lerp(want, Math.min(1, 14 * dt));
-  camera.lookAt(target);
+  camera.lookAt(target); if (dongak) camera.rotateX(dongak * 1.1);
   { // wide hole only when a building really stands in between
-    let hid = false; for (let i = 1; i < 14 && !hid; i++) { const t = i / 14, x = lerp(target.x, camera.position.x, t), z = lerp(target.z, camera.position.z, t); if (heightAt(x, z) + 1.6 > lerp(target.y, camera.position.y, t)) hid = true; }
+    let hid = false; for (let i = 1; i < 14 && !hid; i++) { const t = i / 14, x = lerp(target.x, camera.position.x, t), z = lerp(target.z, camera.position.z, t); if (heightAt(x, z) + bukit(x, z) + 1.6 > lerp(target.y, camera.position.y, t)) hid = true; }
     HOLE = lerp(HOLE, hid ? 4.4 : 1.9, Math.min(1, 5 * dt)); TEMBUS.value.set(P.pos.x, P.pos.y + 1.1, P.pos.z, started && !CINE.on ? HOLE : 0);
   } sunAt(P.pos.x, P.pos.z);
 }
@@ -2872,7 +2882,7 @@ function loop() {
   if (P.last && KOTA.ready && !KOTA.inCity(P.pos.x, P.pos.z)) { // city limits
     if (P.onBike) { bike.pos.set(P.last[0], bike.pos.y, P.last[1]); bike.speed = 0; } P.pos.x = P.last[0]; P.pos.z = P.last[1]; toast('Ini batas Kota Kediri. Putar balik, ya.');
   } else P.last = [P.pos.x, P.pos.z];
-  groundMesh.position.set(Math.round(P.pos.x / 5) * 5 - groundMesh.userData.x, 0, Math.round(P.pos.z / 5) * 5 - groundMesh.userData.z);
+  groundMesh.position.set(Math.round(P.pos.x / 5) * 5 - groundMesh.userData.x, 0, Math.round(P.pos.z / 5) * 5 - groundMesh.userData.z); BUKIT.update(P.pos.x, P.pos.z, KOTA.ready, dt); groundMesh.visible = !BUKIT.aktif; skyGroup.userData.dekat.visible = P.pos.x > -3050; for (const [t, x, z] of SUNGAI.topeng || []) t.visible = Math.hypot(x - P.pos.x, z - P.pos.z) < 130; // topengnya tembus bukit, jadi hanya saat dekat
   if (!paused()) update(dt); else if (POLISI.dikejar() && (TOKO.inside || MALL.inside || MART.open)) POLISI.ngopi();
   if (AKUN.garasi().includes('kuda')) WAHANA.ingat();
   place(paused() && !CINE.on ? 0 : dt);
@@ -2882,7 +2892,7 @@ function loop() {
   if (MALL.diAtap) { jalanan(dt, () => {}); updateTrain(dt, () => {}); player.group.visible = playerMarker.visible = false; TEMBUS.value.w = 0; } // dari atap mall kota di bawah tetap hidup
   for (const c of CLOUDS) { const a = Math.atan2(c.position.z, c.position.x) + dt * 0.004; c.position.x = Math.cos(a) * 330; c.position.z = Math.sin(a) * 330; c.material.color.copy(skyMat.color); }
   riverTex.offset.y -= dt * 0.05; // Brantas flows north
-  skyGroup.position.set(camera.position.x, 0, camera.position.z);
+  skyGroup.position.set(camera.position.x, bukit(camera.position.x, camera.position.z), camera.position.z);
   if (mapOpen()) drawMap();
   if ((areaT -= dt) < 0) { areaT = 0.4; const a = areaName() + (KOORDINAT ? ` · [${P.pos.x.toFixed(1)}, ${P.pos.z.toFixed(1)}]` : ''); if (a !== areaLast) { areaLast = a; $('areaName').textContent = a; } }
   if (RUPA.open) RUPA.render(dt); // the character screen covers everything
@@ -2900,5 +2910,5 @@ camera.position.set(20, 14, -20); camera.lookAt(20, 2, 10);
 updateHUD();
 loop();
 // debug handle (handy for QA in a background tab)
-window.__dolan = { ACARA, RUMAH, POLISI, panggil, RUPA, rombak, opsi, kode, dariKode, RAMBU, groundY, MALL, LAPAK, PAV, onRoad, vx, vz, solids, BLD, JENIS, SUNGAI, REL, TRAIN, bridgeHalfWidth, tepiAman, kerbFront, airAt, wallAt, LANDMARK, GEDUNG, PASANG, BLD, HIDUP, setMin: (v) => { gameMin = v; }, DLG, TOKO_: TOKO, GFX, TEMBUS, CINE, camera, renderer, scene, homePos, MAP, get OCC() { return OCC; }, cellOf, EDGES, PLACES, TRAIN, NAMED, toGame, toOsm, heightAt, freeAt, openMap, cars, areaName, roadNameAt, P, get bike() { return bike; }, bikes, riders, npcs, cam, save, keys, playCutscene, toggleBike, AKUN, MART, MISI, WAHANA, BUSANA, siapkan, tahan, SPOT, applyLook, player, MP, say, KOTA, TOKO, TEMPAT, heightAt, collide, edgesNear, onRoad, PEJALAN, LALIN, UKUR, makeChar, randomPerson, animChar, WARGA,
+window.__dolan = { BUKIT, bukit, ACARA, RUMAH, POLISI, panggil, RUPA, rombak, opsi, kode, dariKode, RAMBU, groundY, MALL, LAPAK, PAV, onRoad, vx, vz, solids, BLD, JENIS, SUNGAI, REL, TRAIN, bridgeHalfWidth, tepiAman, kerbFront, airAt, wallAt, LANDMARK, GEDUNG, PASANG, BLD, HIDUP, setMin: (v) => { gameMin = v; }, DLG, TOKO_: TOKO, GFX, TEMBUS, CINE, camera, renderer, scene, homePos, MAP, get OCC() { return OCC; }, cellOf, EDGES, PLACES, TRAIN, NAMED, toGame, toOsm, heightAt, freeAt, openMap, cars, areaName, roadNameAt, P, get bike() { return bike; }, bikes, riders, npcs, cam, save, keys, playCutscene, toggleBike, AKUN, MART, MISI, WAHANA, BUSANA, siapkan, tahan, SPOT, applyLook, player, MP, say, KOTA, TOKO, TEMPAT, heightAt, collide, edgesNear, onRoad, PEJALAN, LALIN, UKUR, makeChar, randomPerson, animChar, WARGA,
   step(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) { if (!paused()) update(dt); place(dt); } renderer.render(scene, camera); drawRadar(); } };

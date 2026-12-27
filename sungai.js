@@ -4,6 +4,7 @@
    Tanah tetap satu bidang datar: bagian di atas air dilubangi memakai stencil (lihat S.lubang).
    ========================================================= */
 import * as THREE from 'three';
+import { bukit } from './bukit.js?v=1.13.0';
 const { hypot, min, max, ceil, abs, floor } = Math;
 export const MUKA = -4; // tinggi permukaan Kali Brantas
 const LANTAI = 0.75, LANDAI = 3; // tebal lantai jembatan, lebar talud
@@ -52,12 +53,14 @@ export function createSungai({ scene, lam, canvasTex, offsetLine, shapeGeo, airM
   S.bangun = (air, ruas) => {
     if (grup) { grup.removeFromParent(); grup.children.forEach((m) => m.geometry.dispose()); }
     grup = new THREE.Group(); S.pilar = []; daftar = air.map((w) => { let a = 1e9, b = -1e9, c = 1e9, e = -1e9; for (let i = 0; i < w.o.length; i += 2) { a = min(a, w.o[i]); b = max(b, w.o[i]); c = min(c, w.o[i + 1]); e = max(e, w.o[i + 1]); } return { w, a, b, c, e }; });
-    const T = buf(), D = buf();
+    const T = buf(), D = buf(); S.topeng = [];
     for (const w of air) {
       const y = abs(luas(w.o)) > 20000 ? MUKA : -0.9, g = shapeGeo(w.o, w.h, 0.08);
-      const m = new THREE.Mesh(g, airMat); m.position.y = y; m.receiveShadow = true; grup.add(m);
-      const t = new THREE.Mesh(g, topeng); t.position.y = 0; t.renderOrder = -1000; t.userData.noShadow = true; t.castShadow = false; grup.add(t);
+      const y0 = w.o[0] < -3300 ? bukit(w.o[0], w.o[1]) : 0, n0 = T.pos.length; // kolam di lereng barat
+      const m = new THREE.Mesh(g, airMat); m.position.y = y0 + y; m.receiveShadow = true; grup.add(m);
+      const t = new THREE.Mesh(g, topeng); t.position.y = y0; if (y0) S.topeng.push([t, w.o[0], w.o[1]]); t.renderOrder = -1000; t.userData.noShadow = true; t.castShadow = false; grup.add(t);
       for (const p of [w.o, ...w.h]) talud(T, p, y);
+      if (y0) for (let i = n0 + 1; i < T.pos.length; i += 3) T.pos[i] += y0;
     }
     const dekat = (p) => { let a = 1e9, b = -1e9, c = 1e9, e = -1e9; for (let i = 0; i < p.length; i += 2) { a = min(a, p[i]); b = max(b, p[i]); c = min(c, p[i + 1]); e = max(e, p[i + 1]); } return daftar.some((q) => a < q.b + 9 && b > q.a - 9 && c < q.e + 9 && e > q.c - 9); };
     for (const [p, w, tiang] of ruas) if (dekat(p)) lantai(D, p, w, tiang);

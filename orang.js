@@ -10,7 +10,7 @@ const INDUK = { spine: 'pelvis', head: 'spine', shoulder_L: 'spine', shoulder_R:
 const NAMA = ['kulit0', 'kulit1', 'kulit2', 'kulit3', 'kulit4', 'kulit5', 'kaos', 'panjang', 'kemeja', 'jaket', 'kaosW', 'blusW', 'rambut', 'kecil'];
 const MOTIF = ['kawung', 'parang', 'lurik', 'polkadot', 'kotak', 'garis', 'kain', 'ombak'], LAPIS = NAMA.length + MOTIF.length, POLA0 = NAMA.length;
 const RATA = [[211, 157, 128], [213, 157, 126], [190, 114, 79], [220, 169, 134], [217, 167, 136], [202, 140, 105]]; // mean face colour of each skin texture
-const V = '?v=1.11.0', bentuk = new Map(), dasar = new URL('./assets/orang/', import.meta.url).href;
+const V = '?v=1.13.0', bentuk = new Map(), dasar = new URL('./assets/orang/', import.meta.url).href;
 const hp = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches;
 
 /* ---------- patterns drawn here: batik kawung and parang, lurik, polka dots, sarong checks, stripes. White = shirt colour ---------- */

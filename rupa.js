@@ -4,7 +4,7 @@
    Batas tiap angka harus sama dengan dolan_rupa di supabase/dolan.sql.
    Semua di sini gratis; barang berbayar ada di busana.js (Dolan Mart).
    ========================================================= */
-import { GAYA as GAYA_BAJU, TEKAN_KOSTUM } from './busana.js?v=1.11.0';
+import { GAYA as GAYA_BAJU, TEKAN_KOSTUM } from './busana.js?v=1.13.0';
 export const BADAN = [['pm', 'Cowok muda'], ['pg', 'Cowok dewasa'], ['pt', 'Cowok tua'], ['wm', 'Cewek muda'], ['wg', 'Cewek dewasa'], ['wt', 'Cewek tua']];
 const KULIT = [['#f0c9a4', 'Kuning langsat'], ['#e2b085', 'Langsat'], ['#d59c6c', 'Kuning madu'], ['#c98b5c', 'Sawo muda'], ['#b57848', 'Sawo matang'], ['#99623a', 'Cokelat'], ['#7c4c2c', 'Cokelat tua'], ['#5e3823', 'Hitam manis']];
 const RAMBUT = [['#2a1c16', 'Hitam'], ['#4a2c1c', 'Cokelat tua'], ['#6e4526', 'Cokelat'], ['#9a6a38', 'Cokelat madu'], ['#7a2e1e', 'Merah bata'], ['#c8a060', 'Pirang'], ['#3a4a78', 'Biru dongker'], ['#8d8984', 'Uban']];

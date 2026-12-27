@@ -55,6 +55,13 @@ export function createLalin(d) {
     for (const n of penyeberang()) if (n.over && ruas(p.x, p.z, n.x, n.z, n.over[0], n.over[1]) < a.hw + 0.8) return true;
     return false;
   }
+  // traffic on a main road claims the junction so early that a side street would never get in: whoever has waited long asks for a turn, for a limited time
+  function minta(a, i) { if (a.macet % 20 < 8 || a.macet < 12) return; a.minta = []; for (let j = false; i < a.P.length && a.P[i].d < a.s + a.hl + 45 && (a.P[i].j || !j); i++) if (a.P[i].j) { j = true; a.minta.push(a.P[i]); } }
+  function dimintai(a, i, near) { // the way through this junction, from point i on, crosses one that is asked for
+    if (a.P[a.i1].j) return false; // already in it: drives on and clears it
+    for (const o of near) { if (!o.minta || o.macet <= a.macet) continue; const R = a.hw + o.hw + 0.6; for (let k = i; k < a.P.length && a.P[k].j; k++) for (const q of o.minta) if (abs(q.x - a.P[k].x) < R && hypot(q.x - a.P[k].x, q.z - a.P[k].z) < R) return true; }
+    return false;
+  }
   function tertahan(p, q) { // the step p -> q passes a closed stop line
     for (const s of garisHenti) { if (s.buka) continue; const u = (p.x - s.x) * s.dx + (p.z - s.z) * s.dz; if (u >= 0 || u < -3) continue; if ((q.x - s.x) * s.dx + (q.z - s.z) * s.dz >= 0 && abs((q.x - s.x) * s.dz - (q.z - s.z) * s.dx) < s.hw) return true; }
     return false;
@@ -105,9 +112,10 @@ export function createLalin(d) {
     while (a.P.at(-1).d < a.s + 80) sambung(a);
     if (a.P[0].d < a.s - a.hl - 12) { const k = cari(a, a.s - a.hl - 4); a.P.splice(0, k); a.i1 -= k; }
     a.i0 = cari(a, a.s - a.hl); sekitar = halang.filter((o) => abs(o.x - a.x) < 80 && abs(o.z - a.z) < 80);
-    const near = dekat(a, 75), ingin = a.s + a.hl + a.v * a.v / (2 * REM) + a.v * 0.6 + 3; let i = a.i1 + 1, akhir = a.i1, dalam = false, keluar = null; a.henti = false; // henti: waiting for a signal or a train, or behind someone who is
+    const near = dekat(a, 75), ingin = a.s + a.hl + a.v * a.v / (2 * REM) + a.v * 0.6 + 3; let i = a.i1 + 1, akhir = a.i1, dalam = false, keluar = null; const beri = a.sabar > 2; a.henti = false; a.minta = null; // henti: waiting for a signal or a train, or behind someone who is
+    if (beri) i = a.P.length, akhir = min(a.i1, cari(a, a.s + a.hl + 0.4)); // held up by people on foot: gives the way ahead back, so they can cross in front of it
     while (i < a.P.length && (a.P[i].d < ingin || dalam)) {
-      const p = a.P[i]; if (tertahan(a.P[i - 1], p)) { a.henti = true; break; } if (dipakai(a, p, near)) { a.henti = !!pemilik?.henti; break; }
+      const p = a.P[i]; if (tertahan(a.P[i - 1], p)) { a.henti = true; break; } if (dipakai(a, p, near)) { a.henti = !!pemilik?.henti; if (p.j || dalam) minta(a, akhir + 1); break; } if (p.j && !dalam && dimintai(a, i, near)) break;
       if (p.j) { dalam = true; keluar = null; } else if (dalam) { keluar ??= p.d; if (p.d - keluar >= 2 * a.hl + 0.8) { dalam = false; akhir = i; } } else akhir = i;
       i++;
     }
@@ -116,8 +124,8 @@ export function createLalin(d) {
     const depan = a.s + a.hl; let ruang = a.P[a.i1].d - depan - 0.3, orang = false;
     for (let k = cari(a, depan); k < a.P.length && a.P[k].d < depan + 26; k++) { // the player, and anyone on foot who is in the way
       const p = a.P[k]; let kena = false, jarak = 1; for (const o of sekitar) if (hypot(o.x - p.x, o.z - p.z) < a.hw + o.r + 0.35) { kena = true; if (o.v < 0.3) jarak = 4.5; } // room to pull out
-      if (!kena) for (const n of warga) if (n.x != null && abs(n.x - p.x) < 2 && hypot(n.x - p.x, n.z - p.z) < a.hw + (n.v > 0.05 || n.over ? 0.35 : 0.15)) kena = true; // someone standing still at the edge can be passed closely
-      if (kena) { ruang = min(ruang, a.P[k].d - depan - jarak); orang = true; break; }
+      if (!kena) for (const n of warga) if (n.x != null && abs(n.x - p.x) < 2 && hypot(n.x - p.x, n.z - p.z) < max(a.hw, a.bw) + (n.v > 0.05 || n.over ? 0.35 : 0.15)) kena = true; // someone standing still at the edge can be passed closely
+      if (kena) { ruang = min(ruang, a.P[k].d - depan - jarak); orang = a.P[k].d - depan < jarak + 2; break; } // only someone right in front counts as the reason for standing still
     }
     // the pedal: every reason to slow down gives a braking need in m/s2; between `lo` and `hi` the foot moves over gradually, so gas and brake never alternate
     const pedal = (b, lo, hi) => (b <= lo ? GAS : b >= hi ? -b : GAS + (-hi - GAS) * (b - lo) / (hi - lo));
@@ -128,7 +136,7 @@ export function createLalin(d) {
     const darurat = a.v * a.v / (2 * max(0.1, ruang)); a.ac = darurat > 4.4 ? -min(9, darurat) : a.ac + max(-14 * dt, min(8 * dt, mau - a.ac));
     const v0 = a.v; a.v = max(0, a.v + a.ac * dt); if (!a.v) a.ac = max(0, min(a.ac, mau)); const sisa = max(0, a.P[a.i1].d - depan); if (a.v * dt > sisa) a.v = min(a.v, max(0, v0 - 9 * dt)); a.s += min(a.v * dt, sisa);
     if (a.v < 0.05 && ruang < 0.3) a.v = 0;
-    a.macet = a.v < 0.3 && !orang && !a.henti ? a.macet + dt : 0; pose(a, dt);
+    a.sabar = orang && a.v < 0.05 ? (a.sabar || 0) + dt : 0; a.macet = a.v > 0.3 ? 0 : a.henti || orang && a.sabar < 2 ? max(0, a.macet - dt * 2) : a.macet + dt; pose(a, dt);
   }
 
   L.update = (dt, pindah) => {

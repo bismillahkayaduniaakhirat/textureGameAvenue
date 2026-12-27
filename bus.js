@@ -5,8 +5,8 @@
    Rancangan sendiri tanpa merek. Pintu penumpang di kiri (+x), pengemudi di kanan (-x).
    ========================================================= */
 import * as THREE from 'three';
-import { pipa } from './lengkung.js?v=1.11.0';
-import { G, kulit, gabung, roda, plat, bulat, KACA, HITAM, PLASTIK, KROM, LAMPU, REM, SEIN, KUSAM, PLAS, CAT, KILAT } from './mobil.js?v=1.11.0';
+import { pipa } from './lengkung.js?v=1.13.0';
+import { G, kulit, gabung, roda, plat, bulat, KACA, HITAM, PLASTIK, KROM, LAMPU, REM, SEIN, KUSAM, PLAS, CAT, KILAT } from './mobil.js?v=1.13.0';
 const { PI, sin, cos, abs, min, max, sqrt } = Math, mix = (a, b, t) => a + (b - a) * t;
 
 /* o = { baris: [y..], profil(y): [lebar/2, z depan, z belakang], sudut, sudutB, cembung, kolom: [z..], kolomX: [0..1], roda: [[z, r, jari ruang roda]], atap: [[naik, masuk, sempit]..],

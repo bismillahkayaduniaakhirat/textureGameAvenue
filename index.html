@@ -24,7 +24,7 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1.11.0">
+<link rel="stylesheet" href="style.css?v=1.13.0">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
@@ -334,7 +334,7 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
   <div class="mapCard">
     <canvas id="mapCanvas"></canvas>
     <div class="mapBar">
-      <div class="tag">PETA KOTA KEDIRI</div>
+      <div class="tag">PETA KOTA KEDIRI</div><div id="mapAdmin" class="tag hidden">Admin: klik tempat untuk pindah</div>
       <div class="mapBtns"><button id="mapMart" title="Dolan Mart">🛍️</button><button id="mapCenter" title="Posisi kamu">◎</button><button id="mapZoomOut">−</button><button id="mapZoomIn">+</button><button id="mapClose" class="close">Tutup</button></div>
     </div>
   </div>
@@ -380,6 +380,6 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
 </div>
 
 
-<script type="module" src="main.js?v=1.11.0"></script>
+<script type="module" src="main.js?v=1.13.0"></script>
 </body>
 </html>

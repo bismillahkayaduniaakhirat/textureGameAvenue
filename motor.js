@@ -4,9 +4,9 @@
    pinggul [y, z], condong badan, stang [x, y, z] tengah grip, pijak [x, y, z] mata kaki, lutut = arah buka lutut.
    ========================================================= */
 import * as THREE from 'three';
-import { G as G0 } from './bentuk.js?v=1.11.0';
-import { gabung, matMobil, tandai } from './mobil.js?v=1.11.0';
-import { loft as loft0, pipa, busur } from './lengkung.js?v=1.11.0';
+import { G as G0 } from './bentuk.js?v=1.13.0';
+import { gabung, matMobil, tandai } from './mobil.js?v=1.13.0';
+import { loft as loft0, pipa, busur } from './lengkung.js?v=1.13.0';
 // ban dan pelek dibuat bulat halus; bagian kecil memakai lebih sedikit segitiga karena jalan penuh motor
 export const G = { ...G0, box: (w, h, d, r) => (Math.max(w, h, d) < 0.2 ? new THREE.BoxGeometry(w, h, d) : G0.box(w, h, d, r)), ring: (r, t) => new THREE.TorusGeometry(r, t, r > 0.15 ? 8 : 5, r > 0.15 ? 40 : 18), caps: (r, l) => new THREE.CapsuleGeometry(r, l, r < 0.02 ? 1 : 3, r < 0.02 ? 6 : 10) };
 export const loft = (S, o = {}) => loft0(S, { sub: S.length > 20 ? 1 : 2, ...o });

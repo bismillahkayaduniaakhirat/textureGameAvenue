@@ -2,7 +2,7 @@
    Dolan Kediri - busana: isi Dolan Mart dan cara memakainya di badan karakter.
    id dan harga harus sama dengan dolan_barang di supabase/dolan.sql.
    ========================================================= */
-import { merge, G, propMat } from './bentuk.js?v=1.11.0';
+import { merge, G, propMat } from './bentuk.js?v=1.13.0';
 
 export const SLOT = [['kaos', 'Kaos'], ['kostum', 'Kostum'], ['topi', 'Topi'], ['kacamata', 'Kacamata'], ['punggung', 'Punggung'], ['tangan', 'Bawaan'], ['efek', 'Efek']];
 export const BARANG = [

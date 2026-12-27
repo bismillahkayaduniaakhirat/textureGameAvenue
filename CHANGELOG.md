@@ -3,6 +3,39 @@
 Dolan Kediri (formerly Grand Tex Avenue – Kediri Stories). Versions follow `MAJOR.MINOR.PATCH`.
 The version lives in `VERSION`, `GAME_VERSION` in `main.js` and the `main.js?v=` tag in `index.html`.
 
+## [1.13.0] - 2026-12-27
+
+### Added
+- Six places rebuilt from photographs, OpenStreetMap outlines and news sources, each in its own file:
+  - Hutan Joyoboyo (`joyoboyo.js`): cone gate, name wall, Panji Galuh corridor, amphitheatre, canopy walk that can be climbed, orchid garden, playground and a 519 m jogging loop.
+  - Stadion Brawijaya (`stadion.js`): red Gate F, white arcades, purple stands, orange running track, floodlights and pitch. The gates are open.
+  - Tirtoyoso and Pagora (`kolam.js`): two six-lane pools, splash pads, park, duck boats, stage and small zoo.
+  - Pondok Wali Barokah (`ldii.js`): mosque, courtyard and the 99 m Menara Asmaul Husna, visible from far away.
+  - Stasiun Kediri (`stasiun.js`): station front, hall, platforms and the C1140 locomotive monument.
+  - Kodim 0809 and the front of Yonif 521 (`kodim.js`). The Yonif compound stays closed, as in real life.
+- Swimming (`renang.js`): walk into a pool to swim. Shift swims faster and uses breath.
+- Drag further up to look up at tall buildings; the view comes down again when walking.
+- Black and white painted kerbs between road and pavement across the whole city.
+
+## [1.12.0] - 2026-12-27
+
+### Added
+- Hills (`bukit.js`). The west side of the city now rises towards Gunung Klotok, from SRTM elevation data: level by the river, about 23 m at the Selomangleng garden and 34 m at the cave. Roads, houses, poles, vendors, walkers, traffic, vehicles and missions follow the ground. The rest of the city stays flat.
+- The Goa Selomangleng complex (`selomangleng.js`), laid out from the OpenStreetMap map and photographs: the roadside garden with the "Selomangleng" letters, heart, white fence, split gate and golden dancer; the parking gate and stalls; the entrance corner with the name wall, three Panji panels, brick gate and ticket booth; Museum Airlangga; the round stage; food stalls and shelters.
+- The cave is an andesite outcrop with two openings, reached by a winding stone stairway. Both rooms can be entered and have reliefs and an altar.
+- Forest on the slope of Gunung Klotok.
+- Admins can jump to any place: click a spot or a pin on the map, or "Pindah ke sana" in the mission list. The landing spot is always free ground, never inside a building or in the river.
+
+### Changed
+- Missions and barista shifts now need an account, so the coins are always saved. Without one the player is asked to register or log in, and the mission starts right after. Practice coffee stays open to everyone, without coins. If the session ends during a mission, the player can log in again and still receive the reward.
+- The echo mission and the "Goa Selomangleng" destination moved from the roadside garden to the cave. The live database needs the two updates in `supabase/dolan.sql`; until then the mission still starts in the garden.
+
+### Fixed
+- Pedestrians and vehicles no longer wait for each other forever at junctions. A vehicle held up by people gives the way ahead back so they can cross; people step back from the road, and turn round after 16 to 26 seconds at the kerb.
+- At most three people wait at one kerb, and nobody is pushed onto the asphalt by the others.
+- Vehicles on side streets get a turn at busy junctions, and vehicles stop for people by their full body width.
+- A driver sounds the horn and a message appears when the player stands in the road and blocks traffic.
+
 ## [1.11.0] - 2026-12-27
 
 ### Added

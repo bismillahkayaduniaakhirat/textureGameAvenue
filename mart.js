@@ -2,8 +2,8 @@
    Dolan Kediri - Dolan Mart: belanja merchandise dengan koin misi.
    Siapa pun boleh melihat dan mencoba. Beli dan pakai wajib masuk akun.
    ========================================================= */
-import { BARANG, SLOT, GAYA, barang } from './busana.js?v=1.11.0';
-import { buatPanggung } from './rupa.js?v=1.11.0';
+import { BARANG, SLOT, GAYA, barang } from './busana.js?v=1.13.0';
+import { buatPanggung } from './rupa.js?v=1.13.0';
 
 export function createMart(d) {
   const { THREE, $, AKUN, BUSANA, NET, esc, fmt, toast, sfx, ask, animChar } = d;
