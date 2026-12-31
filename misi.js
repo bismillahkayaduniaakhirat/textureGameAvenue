@@ -4,6 +4,7 @@
    assets/misi.json hanya cadangan saat database tidak terjangkau. File ini mesinnya: tiap
    langkah cerita dijalankan LANGKAH, dan `konteks` menunggu pemain sampai, menangkap, melompat.
    ========================================================= */
+import { createBengkel } from './rakit.js?v=1.13.0';
 import { bukit } from './bukit.js?v=1.13.0';
 import { GUA } from './wahana.js?v=1.13.0';
 import { MUKA } from './sungai.js?v=1.13.0';
@@ -146,7 +147,7 @@ export function createMisi(d) {
   const titik = (c, s) => { if (s.tempat === 'pemberi') return { x: c.a.o.x, z: c.a.o.z, nama: c.a.m.nama, pas: true }; const t = letak(s.tempat), [x, z] = s.pas ? [t.x, t.z] : kerbFront(t.x, t.z); return { x, z, nama: s.nama || t.nama || 'Tujuan', pas: s.pas }; };
   const pusat = (c) => (jarak(c.a.o) < 30 ? c.a.o : { x: P.pos.x, z: P.pos.z }); // misi bisa saja sudah berpindah tempat
   const bendaCari = (j, w) => j === 'sandal' ? mesh([[G.box(0.3, 0.08, 0.7, 0.04), w, 0, 0.08, 0], [G.ring(0.13, 0.03), '#fff8ea', 0, 0.13, 0.08, 0.3, 0, 0], [G.cyl(0.02, 0.02, 0.1, 6), '#fff8ea', 0, 0.15, 0.2]])
-    : j === 'balon' ? mesh([[G.ball(0.34, 18), w, 0, 0, 0, 0, 0, 0, 1, 1.15, 1], [G.cyl(0.0, 0.05, 0.07, 8), w, 0, -0.41, 0], [G.cyl(0.006, 0.006, 0.9, 5), '#fff1d2', 0, -0.86, 0]])
+    : j === 'balon' ? mesh([[G.ball(0.34, 18), w, 0, 0, 0, 0, 0, 0, 1, 1.15, 1], [G.cyl(0.0, 0.05, 0.07, 8), w, 0, -0.41, 0], ...[0, 1, 2, 3, 4, 5].map((i) => [G.cyl(0.005, 0.005, 0.16, 5), '#fff1d2', Math.sin(i * 1.1) * 0.035, -0.5 - i * 0.15, Math.cos(i * 1.1) * 0.02, 0, 0, Math.cos(i * 1.1 + 0.55) * 0.23])])
       : makeMarker(j, w).icon; // emoji apa saja
   const WARNA = ['#e2583e', '#5b8fd0', '#f2b53c', '#7fb352', '#c86aa0', '#f08a4b', '#8d6cc0'];
   const LANGKAH = {
@@ -168,7 +169,8 @@ export function createMisi(d) {
     bonceng(c, s) { const r = s.tokoh || c.a.o.r; if (!s.tokoh) c.a.o.pergi = true; if (c.a.ikut) c.turun(); c.ikut({ ...r, nama: s.nama || c.a.m.nama, oceh: daftar(s.oceh) }); },
     turun: (c) => c.turun(),
     async naik(c, s) { // kendaraan tertentu disiapkan di tepi jalan dekat pemain kalau tidak ada di sekitar
-      const b = !P.onBike || !bolehNaik(s.kendaraan, d.bike().k) ? s.kendaraan !== 'darat' && !JENIS[s.kendaraan].terbang && !JENIS[s.kendaraan].air && d.siapkan(s.kendaraan, P.pos.x, P.pos.z) : null;
+      const k = s.kendaraan === 'darat' ? 'vespa' : s.kendaraan; // "darat": apa saja boleh, tetapi satu vespa tetap disiapkan
+      const b = !P.onBike || !bolehNaik(s.kendaraan, d.bike().k) ? !JENIS[k].terbang && !JENIS[k].air && d.siapkan(k, P.pos.x, P.pos.z) : null;
       if (b) { c.a.sasaran = { x: b.pos.x, z: b.pos.z, name: JENIS[b.k].nama, m: true }; TOKO.guide(c.a.sasaran); }
       await c.naik((q) => bolehNaik(s.kendaraan, q.k), s.teks || `Naik ${JENIS[s.kendaraan]?.nama || 'kendaraan darat'} dulu`);
       if (b) { if (TOKO.target === c.a.sasaran) TOKO.guide(null); c.a.sasaran = null; }
@@ -197,7 +199,7 @@ export function createMisi(d) {
       await c.tunggu((dt) => {
         let bd = 1e9;
         for (const m of B) {
-          if (!m.parent) continue; const u = m.userData; if (s.lompat) m.position.set(u.x + sin(T * 0.7 + u.f) * 0.8, bukit(u.x, u.z) + 3.15 + sin(T * 1.3 + u.f) * 0.2, u.z + cos(T * 0.6 + u.f) * 0.8); else { m.rotation.y += dt * 1.6; m.position.y = bukit(u.x, u.z) + (kol ? kol.y - 0.05 : 0) + (m.isSprite ? (kol ? 0.45 : 0.8) : 0.25) + sin(T * 3 + u.f) * 0.12; }
+          if (!m.parent) continue; const u = m.userData; if (s.lompat) m.position.set(u.x + sin(T * 0.7 + u.f) * 0.8, bukit(u.x, u.z) + 3.15 + sin(T * 1.3 + u.f) * 0.2, u.z + cos(T * 0.6 + u.f) * 0.8), m.rotation.set(-0.2 * sin(T * 0.6 + u.f), 0, -0.24 * cos(T * 0.7 + u.f)); /* condong ke arah hanyutnya */ else { m.rotation.y += dt * 1.6; m.position.y = bukit(u.x, u.z) + (kol ? kol.y - 0.05 : 0) + (m.isSprite ? (kol ? 0.45 : 0.8) : 0.25) + sin(T * 3 + u.f) * 0.12; }
           const D = hypot(m.position.x - P.pos.x, m.position.z - P.pos.z); if (s.lompat ? D < 1.25 && !P.onBike && tinggi() > 0.45 : D < 1.4) { c.buangBenda(m); dapat++; sfx('buy', 0.5); toast(pick(daftar(s.kata || 'Dapat!')), 1300); } else bd = min(bd, D);
         }
         Object.assign(c.v, { dapat, n }); c.teks(dapat < n ? isi(s.teks || 'Ketemu {dapat} dari {n}. Yang terdekat {dekat} m', { ...c.v, dekat: Math.round(bd) }) : ''); return dapat >= n;
@@ -280,7 +282,7 @@ export function createMisi(d) {
     pesan: (c, s) => toast(isi(s.teks, c.v), 3000),
     // masuk ke sebuah toko, lihat beberapa barang, lalu keluar. Toko yang gagal dibuka atau kosong dilewati
     async mampir(c, s) {
-      for (const t of pilihToko(s.jenis)) {
+      for (const t of pilihToko(s.jenis, s.toko)) {
         const q = c.a.mampir = { toko: t, mau: s.lihat || 3, butuh: s.lihat || 3, ada: new Set(), selesai: false, lewat: false };
         const mall = !!t.lantai, o = mall ? d.pintuMall() : t; Object.assign(c.v, { toko: t.name, butuh: q.butuh });
         c.a.sasaran = { x: o.x, z: o.z, name: t.name, m: true }; TOKO.guide(c.a.sasaran);
@@ -296,8 +298,8 @@ export function createMisi(d) {
      Kalau belum ada yang terdaftar, dipakai kafe asli di dalam game. Toko contoh dan toko tanpa daftar barang tidak pernah dipilih. */
   const KULINER = /kopi|coffee|kafe|cafe|eatery|makan|minum|kuliner|warung|resto|bakso|jajan|kue|roti/i;
   const acakNama = (t) => { let h = 2166136261; for (const k of t) h = Math.imul(h ^ k.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ h >>> 13) >>> 0; };
-  function pilihToko(jenis) {
-    const buka = [...TOKO.shops.filter((t) => !t.lokal), ...(d.tenant?.() || [])].filter((t) => !t.demo && !t.belum), cocok = (t) => jenis !== 'kuliner' || t.lantai === 5 || KULINER.test(`${t.category} ${t.name}`);
+  function pilihToko(jenis, id) { // id: misi sponsor, hanya toko itu
+    const buka = [...TOKO.shops.filter((t) => !t.lokal), ...(d.tenant?.() || [])].filter((t) => !t.demo && !t.belum); if (id != null) return buka.filter((t) => String(t.id) === String(id)); const cocok = (t) => jenis !== 'kuliner' || t.lantai === 5 || KULINER.test(`${t.category} ${t.name}`);
     let L = buka.filter(cocok); if (!L.length) L = TOKO.shops.filter((t) => KAFE.includes(t.slug) && !t.belum);
     const kunci = `${new Date().toLocaleDateString('en-CA')}|${AKUN.me?.nama || 'tamu'}|`; return L.map((t) => [acakNama(kunci + t.id), t]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
   }
@@ -334,7 +336,7 @@ export function createMisi(d) {
   function pasang(j) { // tokoh yang isinya tidak berubah dibiarkan, supaya tidak berkedip
     TEMPAT.splice(0, TEMPAT.length, ...(j.tempat || [])); OJEK.splice(0, OJEK.length, ...(j.penumpang || []).map((p) => ({ ...p, ...p.tokoh, oceh: daftar(p.oceh) })));
     const baru = (j.event || []).filter((e) => !EVENT.some((q) => q.id === e.id)); EVENT.splice(0, EVENT.length, ...(j.event || [])); if (baru.length) kabar = baru[0];
-    AKUN.kali = Number(j.kali) || 1; ojekBuka = j.ojek; if (j.ojek) MO.detik = j.ojek.detik;
+    AKUN.adaHp = !!j.hp; AKUN.kali = Number(j.kali) || 1; ojekBuka = j.ojek; if (j.ojek) MO.detik = j.ojek.detik;
     const lama = TOKOH.splice(0);
     for (const m of j.misi || []) {
       const e = cacat(m); if (e) { console.warn(`misi "${m?.id}" dilewati: ${e}`); continue; }
@@ -355,7 +357,7 @@ export function createMisi(d) {
     if (j) { pasang(j); if (M.open) M.buka(); }
   }
   M.muat = muat; muat(); setInterval(() => { if (!document.hidden) muat(); }, 300000); // event baru muncul tanpa muat ulang halaman
-  const mampirKe = (m) => m.langkah.find((s) => s.do === 'mampir'), adaToko = (m) => { const s = mampirKe(m); return !s || pilihToko(s.jenis).length > 0; };
+  const mampirKe = (m) => m.langkah.find((s) => s.do === 'mampir'), adaToko = (m) => { const s = mampirKe(m); return !s || pilihToko(s.jenis, s.toko).length > 0; };
   const boleh = (o) => (!o.m.rahasia || save.kuda || P.pos.x < -2500) && (o.toko ||= adaToko(o.m)), bonus = (h) => Math.floor(h * AKUN.kali);
   const lama = (s) => (s < 5400 ? `${Math.ceil(s / 60)} menit` : s < 172800 ? `${Math.round(s / 3600)} jam` : `${Math.round(s / 86400)} hari`);
 
@@ -493,7 +495,8 @@ export function createMisi(d) {
     $('mlInfo').textContent = A ? `Sedang jalan: ${A.m.id === 'ojek' ? `antar ${A.o.r.nama}` : A.m.judul}. Selesaikan dulu sebelum ambil yang lain.` : `${fmt(AKUN.beres())} misi beres. ${AKUN.me || !NET ? 'Koinnya bisa dibelanjakan di Dolan Mart.' : 'Ambil misi perlu akun, biar koinnya tersimpan.'}`;
     for (const b of $('mlTab').children) b.classList.toggle('on', b.dataset.t === M.tab), b.setAttribute('aria-pressed', b.dataset.t === M.tab);
     $('mlKerja').classList.toggle('hidden', M.tab !== 'kerja'); $('mlRows').classList.toggle('hidden', M.tab !== 'misi'); $('mlBuku').classList.toggle('hidden', M.tab !== 'buku'); $('mlHari').classList.toggle('hidden', M.tab !== 'hari'); $('mlMotor').classList.toggle('hidden', M.tab !== 'motor'); if (M.tab === 'motor') lukisMotor(); $('mlTab').querySelector('[data-t=hari]').classList.toggle('hidden', !HARI); lukisHari(); kartuKerja(); lukisBuku();
-    $('mlEvent').innerHTML = EVENT.map((e) => `<div><b>${esc(e.judul)}</b>${e.info ? `<span>${esc(e.info)}</span>` : ''}<small>${[e.pengali > 1 ? `Semua hadiah ×${String(Number(e.pengali)).replace('.', ',')}` : '', e.sampai ? `Sampai ${new Date(e.sampai).toLocaleString('id-ID', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : ''].filter(Boolean).join(' · ')}</small></div>`).join('');
+    $('mlEvent').innerHTML = EVENT.filter((e) => !e.id.startsWith('sponsor_')).map((e) => `<div><b>${esc(e.judul)}</b>${e.info ? `<span>${esc(e.info)}</span>` : ''}<small>${[e.pengali > 1 ? `Semua hadiah ×${String(Number(e.pengali)).replace('.', ',')}` : '', e.sampai ? `Sampai ${new Date(e.sampai).toLocaleString('id-ID', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : ''].filter(Boolean).join(' · ')}</small></div>`).join('');
+    { const b = d.bazar(); if (b) { $('mlEvent').insertAdjacentHTML('afterbegin', `<div><b>${esc(b.judul)}</b><span>${esc(b.info)}</span><small>${esc(b.waktu)}</small><button>Tunjukkan jalan</button></div>`); $('mlEvent').querySelector('button').onclick = () => { M.tutup(); d.keBazar(); }; } }
     const box = $('mlRows'); box.innerHTML = TOKOH.length ? '' : '<p class="muted">Belum ada misi. Coba lagi sebentar.</p>';
     for (const o of TOKOH.slice().sort((a, b) => !!b.m.event - !!a.m.event || jarak(a) - jarak(b))) {
       const m = o.m, el = document.createElement('div'), s = AKUN.sisaJeda(m.id), kunci = m.rahasia && !save.kuda; el.className = 'mlRow' + (s > 0 || kunci ? ' jeda' : ''); const D = jarak(o);
@@ -516,7 +519,7 @@ export function createMisi(d) {
   }
   /* ---------- Garasi: motor langka. Syarat dan hitungannya dari server ---------- */
   const MOTOR = { jago: 'Peninggalan Cak Kempling. Cepat, dan suaranya sampai duluan.', pakdhe: 'Paling nyaman sekota. Pelan, tapi sampainya bahagia.', kumpeni: 'Kendaraan paling pelan di Kediri. Gengsinya paling tinggi.' };
-  let gambarKe = 0;
+  let gambarKe = 0; const bengkel = createBengkel({ THREE, NET, AKUN, JENIS, TEMBUS: d.TEMBUS, ask, toast, fmt, esc, sfx, panggil: (k) => d.panggil(k), rakitUlang: d.rakitUlang, ulang: () => lukisMotor() });
   async function lukisMotor() {
     const box = $('mlMotor'), n = ++gambarKe; if (!box.children.length) box.innerHTML = '<p class="muted">Membuka pintu garasi…</p>';
     let r; try { if (!NET) throw new Error('Garasi butuh internet. Coba lagi sebentar.'); r = await NET.motor(); } catch (e) { if (n === gambarKe) box.innerHTML = `<p class="muted">${esc(e.kode ? e.message : 'Garasi belum bisa dibuka. Coba lagi sebentar.')}</p>`; return; }
@@ -532,6 +535,7 @@ export function createMisi(d) {
       };
       box.appendChild(el);
     }
+    await bengkel(box, () => M.tutup(), () => n === gambarKe);
   }
   function lukisBuku() {
     const nama = (id) => TOKOH.find((o) => o.m.id === id)?.m.judul || id, semua = BUKU.map(bab);
@@ -581,6 +585,6 @@ export function createMisi(d) {
     }
     if ((o.t -= dt) < 0 && o.oceh.length) { o.t = 11 + random() * 6; const t = o.oceh.shift(); o.oceh.push(t); toast(t.startsWith('Mbe') || t.startsWith('Blub') || t.startsWith('Meong') || t.startsWith('Prrr') ? t : `${o.nama}: "${t}"`, 3200); }
   }
-  Object.assign(M, { PENTOL, mulaiPentol, MANGKAL, tunjuk, pesananKafe, get shift() { return shift; }, TOKOH, TUNGGU, OJEK, EVENT, TEMPAT, LANGKAH, pasang, sapa, mulai, jalanOjek, penumpangBaru, putus, SISA });
+  Object.assign(M, { PENTOL, mulaiPentol, MANGKAL, tunjuk, pesananKafe, get shift() { return shift; }, get ikut() { return !!A?.ikut; }, TOKOH, TUNGGU, OJEK, EVENT, TEMPAT, LANGKAH, pasang, sapa, mulai, jalanOjek, penumpangBaru, putus, SISA });
   return M;
 }

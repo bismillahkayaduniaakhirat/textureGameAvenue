@@ -158,9 +158,20 @@ create index if not exists dolan_ajak_gaji_pengajak on public.dolan_ajak_gaji(pe
 -- milik pemain yang tidak dibeli di Dolan Mart: motor langka, kereta kuda yang ditemukan, dan stempel
 create table if not exists public.dolan_punya (
   akun  uuid not null references public.dolan_akun(id) on delete cascade,
-  apa   text not null check (apa in ('jago', 'pakdhe', 'kumpeni', 'kuda', 'teladan')),
+  apa   text not null check (apa in ('jago', 'pakdhe', 'kumpeni', 'kuda', 'teladan', 'rakitan', 'sepedaku')),
   waktu timestamptz not null default now(),
   primary key (akun, apa)
+);
+alter table public.dolan_punya drop constraint if exists dolan_punya_apa_check; -- database lama belum kenal kendaraan rakitan
+alter table public.dolan_punya add constraint dolan_punya_apa_check check (apa in ('jago', 'pakdhe', 'kumpeni', 'kuda', 'teladan', 'rakitan', 'sepedaku'));
+
+-- motor dan sepeda rakitan: bagian yang sudah dibeli, dan yang sedang terpasang (dolan_akun.rakit)
+alter table public.dolan_akun add column if not exists rakit jsonb not null default '{}'::jsonb;
+create table if not exists public.dolan_rakit_punya (
+  akun   uuid not null references public.dolan_akun(id) on delete cascade,
+  bagian text not null,
+  waktu  timestamptz not null default now(),
+  primary key (akun, bagian)
 );
 
 -- rumah pemain di Griya Panji Asri dan perabot game. Satu akun satu rumah; 24 kavling per blok, blok baru dibuka sendiri
@@ -180,6 +191,43 @@ create table if not exists public.dolan_perabot (
   jumlah int  not null default 1 check (jumlah between 1 and 20),
   primary key (akun, barang)
 );
+-- HP dalam game (hp.js): teman, blokir, ojek ke teman
+alter table public.dolan_akun
+  add column if not exists dewasa        boolean,                    -- kosong = belum ditanya. Tahun lahirnya tidak disimpan
+  add column if not exists umur_dicek    date,
+  add column if not exists jangan_ganggu boolean not null default false,
+  add column if not exists terlihat      timestamptz,                -- terakhir online
+  add column if not exists ruang         text;                       -- ruang siaran posisi, hanya diberikan ke teman
+create table if not exists public.dolan_teman ( -- satu baris per pasangan
+  a      uuid not null references public.dolan_akun(id) on delete cascade,
+  b      uuid not null references public.dolan_akun(id) on delete cascade,
+  dari   uuid not null,                         -- yang meminta
+  status text not null default 'minta' check (status in ('minta', 'teman', 'tolak')),
+  waktu  timestamptz not null default now(),
+  primary key (a, b), check (a < b)
+);
+create index if not exists dolan_teman_b on public.dolan_teman(b);
+create table if not exists public.dolan_blokir (
+  akun  uuid not null references public.dolan_akun(id) on delete cascade,
+  siapa uuid not null references public.dolan_akun(id) on delete cascade,
+  primary key (akun, siapa)
+);
+create table if not exists public.dolan_jemput ( -- minta ojek ke teman; titiknya hangus dalam 2 menit
+  id     bigint generated always as identity primary key,
+  dari   uuid not null references public.dolan_akun(id) on delete cascade,
+  ke     uuid not null references public.dolan_akun(id) on delete cascade,
+  status text not null default 'minta' check (status in ('minta', 'boleh', 'tolak')),
+  x      double precision,
+  z      double precision,
+  dibuat timestamptz not null default now(),
+  sampai timestamptz not null default now() + interval '2 minutes'
+);
+create index if not exists dolan_jemput_ke on public.dolan_jemput(ke);
+create index if not exists dolan_jemput_dari on public.dolan_jemput(dari);
+alter table public.dolan_teman    enable row level security;
+alter table public.dolan_blokir   enable row level security;
+alter table public.dolan_jemput   enable row level security;
+
 alter table public.dolan_rumah    enable row level security;
 alter table public.dolan_perabot  enable row level security;
 
@@ -196,12 +244,13 @@ alter table public.dolan_penumpang enable row level security;
 alter table public.dolan_barang   enable row level security;
 alter table public.dolan_jalan    enable row level security;
 alter table public.dolan_koin_log enable row level security;
+alter table public.dolan_rakit_punya enable row level security;
 alter table public.dolan_gagal    enable row level security;
 -- Sengaja tanpa policy: anon / authenticated tidak bisa baca atau tulis langsung.
 do $$
 declare t text; r text;
 begin
-  foreach t in array array['dolan_akun','dolan_sesi','dolan_misi','dolan_tempat','dolan_event','dolan_penumpang','dolan_barang','dolan_jalan','dolan_koin_log','dolan_gagal','dolan_harian','dolan_ajakan','dolan_ajak_gaji','dolan_punya','dolan_rumah','dolan_perabot'] loop
+  foreach t in array array['dolan_akun','dolan_sesi','dolan_misi','dolan_tempat','dolan_event','dolan_penumpang','dolan_barang','dolan_jalan','dolan_koin_log','dolan_gagal','dolan_harian','dolan_ajakan','dolan_ajak_gaji','dolan_punya','dolan_rumah','dolan_perabot','dolan_teman','dolan_blokir','dolan_jemput','dolan_rakit_punya'] loop
     execute format('revoke all on public.%I from public', t);
     foreach r in array array['anon','authenticated'] loop
       if exists (select 1 from pg_roles where rolname = r) then
@@ -302,11 +351,11 @@ select id, urut, judul, nama, info, buka, hadiah, detik, jeda, pos, rahasia, tok
   {"id":"pecel","urut":20,"judul":"Pecel sebelum melempem","nama":"Mbok Yem","info":"Antar pecel tumpang ke Alun-Alun sebelum kerupuknya melempem.","buka":["Pecel tumpang satu, tujuannya Alun-Alun. Pembelinya Pak Lurah, orangnya sabar, kerupuknya tidak.","Kalau kerupuk melempem, aku yang malu se-Kediri. Cepat, ya!"],"hadiah":30,"detik":12,"jeda":300,"pos":[92,-322],"rahasia":false,"tokoh":{"rupa":{"shirt":"#3f8f83","style":"bun","hair":"#b9b4ae","bottom":"sarong","pants":"#7a3f3a","shoes":"sandal","apron":"#f2b53c"},"barang":["caping"]},"langkah":[{"do":"ke","tempat":[80,735],"nama":"Pak Lurah, Alun-Alun","teks":"Antar pecel sebelum kerupuknya melempem","waktu":{"laju":8,"tambah":25,"gagal":"Kerupuknya melempem. Mbok Yem menghela napas panjang."},"orang":{"nama":"Pak Lurah","tokoh":{"rupa":{"shirt":"#c79a5e","sleeve":"long","pants":"#6b5238","moustache":true,"hat":"peci"}}},"kata":["Kriuk!","Masih bunyi! Ini baru namanya pelayanan publik."]}]},
   {"id":"kucing","urut":30,"judul":"Oyen kabur lagi","nama":"Dik Salma","info":"Kejar kucing oren yang kabur karena mau dimandikan.","buka":["Huaaa! Oyen kabur! Tadi cuma mau kumandikan!","Dia suka lari kalau didekati. Kejar sambil lari, ya, Kak. Jangan pakai motor, nanti dia tambah ngambek."],"hadiah":45,"detik":12,"jeda":600,"pos":[112,-585],"rahasia":false,"tokoh":{"rupa":{"shirt":"#e98a9c","style":"bun","bottom":"skirt","pants":"#5b8fd0","build":{"h":0.72,"w":0.95}},"barang":["kc_hati"]},"langkah":[{"do":"kejar","nama":"Oyen","tokoh":{"khusus":"kucing"},"teks":"Kejar Oyen! Lari pakai Shift","cepat":7.6,"lambat":4.6,"lelah":0.12,"takut":8,"radius":34,"kata":["Oyen ketangkap! Bawa pulang ke Dik Salma."],"bawa":{"oceh":["Meong. (Artinya: ini belum selesai.)","Prrr…"]}},{"do":"ke","tempat":"pemberi","teks":"Bawa Oyen pulang ke Dik Salma","kata":["Oyen! Kamu dari mana saja?","Meong. (Artinya: dari mana-mana, dan akan ke mana-mana lagi.)"]}]},
   {"id":"ayam","urut":40,"judul":"Lima jago lepas","nama":"Pak Jago","info":"Tangkap lima ayam jago yang lepas di Pasar Bandar.","buka":["Waduh, kandangku kebuka! Lima jago keluar semua, dan mereka punya dendam pribadi sama orang pasar.","Tangkap pakai tangan, jangan pakai motor. Mereka tersinggung kalau diklakson."],"hadiah":50,"detik":8,"jeda":600,"pos":[-742,-356],"rahasia":false,"tokoh":{"rupa":{"shirt":"#c0392b","bottom":"sarong","pants":"#24406b","moustache":true,"shoes":"sandal"},"barang":["blangkon"]},"langkah":[{"do":"kejar","nama":"Ayam jago","daftar":[{"khusus":"ayam","warna":"#c8502c"},{"khusus":"ayam","warna":"#fbf6ea"},{"khusus":"ayam","warna":"#3d4658"},{"khusus":"ayam","warna":"#8a5230"},{"khusus":"ayam","warna":"#e0982a"}],"teks":"Tangkap ayam: {dapat} dari {n}","cepat":5.4,"lelah":0,"takut":5.5,"radius":26,"kata":["Petok! Dapat!","Kena! Bulunya lembut, orangnya galak.","Satu lagi masuk kandang.","Petok petok! Dia protes."]},{"do":"bicara","teks":["Lengkap! Lima jago, lima masalah.","Yang putih itu namanya Kapten. Dia titip salam."]}]},
-  {"id":"sandal","urut":50,"judul":"Sandal yang tertukar","nama":"Mas Marbot","info":"Cari empat sandal jamaah yang tersebar di sekitar Masjid Agung.","buka":["Sandal jamaah hilang empat, dan semuanya sebelah kiri. Ini bukan pencuri, ini seniman.","Tolong carikan di sekitar sini. Makin dekat, angkanya makin kecil."],"hadiah":40,"detik":10,"jeda":600,"pos":[-36,802],"rahasia":false,"tokoh":{"rupa":{"shirt":"#fafafa","sleeve":"long","bottom":"sarong","pants":"#3f6b5a","hat":"peci","shoes":"sandal"}},"langkah":[{"do":"cari","benda":"sandal","jumlah":4,"warna":["#e2583e","#5b8fd0","#f2b53c","#7fb352"],"jarak":[9,42],"teks":"Sandal {dapat} dari {n}. Yang terdekat {dekat} m","kata":["Ketemu! Masih hangat.","Sandal kiri. Kanan sudah tua.","Ini sandal atau perahu?","Ukuran 47. Hebat."]},{"do":"ke","tempat":"pemberi","teks":"Kembalikan sandalnya ke Mas Marbot","kata":["Alhamdulillah, lengkap. Pelakunya ternyata kucing oren.","Katanya cuma pinjam."]}]},
+  {"id":"sandal","urut":50,"judul":"Sandal yang tertukar","nama":"Mas Marbot","info":"Cari empat sandal jamaah yang tersebar di sekitar Masjid Agung.","buka":["Sandal jamaah hilang empat, dan semuanya sebelah kiri. Ini bukan pencuri, ini seniman.","Tolong carikan di sekitar sini. Makin dekat, angkanya makin kecil."],"hadiah":40,"detik":10,"jeda":600,"pos":[-9,820],"rahasia":false,"tokoh":{"rupa":{"shirt":"#fafafa","sleeve":"long","bottom":"sarong","pants":"#3f6b5a","hat":"peci","shoes":"sandal"}},"langkah":[{"do":"cari","benda":"sandal","jumlah":4,"warna":["#e2583e","#5b8fd0","#f2b53c","#7fb352"],"jarak":[9,42],"teks":"Sandal {dapat} dari {n}. Yang terdekat {dekat} m","kata":["Ketemu! Masih hangat.","Sandal kiri. Kanan sudah tua.","Ini sandal atau perahu?","Ukuran 47. Hebat."]},{"do":"ke","tempat":"pemberi","teks":"Kembalikan sandalnya ke Mas Marbot","kata":["Alhamdulillah, lengkap. Pelakunya ternyata kucing oren.","Katanya cuma pinjam."]}]},
   {"id":"pocong","urut":60,"judul":"Pocong minta tumpangan","nama":"Pocong Mumun","info":"Mumun capek melompat dan mau pulang. Jangan panik.","buka":["Permisi… jangan lari dulu! Aku cuma mau numpang.","Lompat dari sini ke Pasar Bandar itu jauh, betisku pegal. Antar, ya? Aku ringan, kok."],"hadiah":60,"detik":12,"jeda":600,"pos":[-196,-262],"rahasia":false,"tokoh":{"khusus":"pocong"},"langkah":[{"do":"bonceng","nama":"Mumun","oceh":["Boing. Eh, di motor tidak usah lompat, ya? Enak.","Orang-orang kok pada lari? Aku kan sudah mandi.","Kalau ada tanjakan bilang. Aku tidak bisa pegangan.","Dingin, ya. Padahal aku sudah pakai selimut."]},{"do":"ke","tempat":[-752,-370],"nama":"Pohon beringin Mumun","teks":"Antar Mumun pulang. Dia ikut di belakangmu"},{"do":"turun"},{"do":"bicara","teks":["Boing! Sampai. Baru kali ini ada yang tidak teriak.","Kalau malam Jumat butuh teman ngobrol, panggil saja. Aku libur hari lain."]}]},
   {"id":"jaranan","urut":70,"judul":"Penari jaranan cadangan","nama":"Mbah Barong","info":"Ikuti gerakan Mbah Barong dengan tombol emote 1 sampai 4.","buka":["Penariku sakit perut kebanyakan sambal! Kamu gantikan, ya.","Lihat gerakan yang kusebut, lalu tekan emote yang sama: 1 👋, 2 👍, 3 😊, 4 💃. Enam benar dari delapan sudah kuanggap pro."],"hadiah":40,"detik":10,"jeda":600,"pos":[82,742],"rahasia":false,"tokoh":{"rupa":{"shirt":"#d63b2c","sleeve":"long","pants":"#2a2027","shoes":"sandal"},"barang":["barongan","kuda_lumping"]},"langkah":[{"do":"gerak","jumlah":8,"minimal":6,"gagal":"Benar {ok} dari {n}. Mbah Barong bilang: \"Besok latihan lagi.\""},{"do":"bicara","teks":["Benar {ok} dari {n}! Darah penari mengalir di betismu.","Besok kita pentas di hajatan. Bayarannya nasi kotak."]}]},
   {"id":"selfie","urut":80,"judul":"Juru foto dadakan","nama":"Mbak Selfi","info":"Temani Mbak Selfi berfoto di tiga tempat di sekitar Jalan Dhoho.","buka":["Kak, fotoin aku, dong! Tripod-ku patah, dan pacarku… ya, sama-sama patah.","Tiga tempat saja. Aku ikut Kakak."],"hadiah":30,"detik":10,"jeda":600,"pos":[296,-338],"rahasia":false,"tokoh":{"rupa":{"shirt":"#f08a4b","style":"long","bottom":"short","pants":"#4b6a94","bag":"#c86aa0"},"barang":["kc_hitam","fx_hati"]},"langkah":[{"do":"bonceng","nama":"Mbak Selfi","oceh":["Bajuku cocok sama aspalnya, tidak?","Fotonya jangan pas aku kedip.","Followers-ku naik satu! Oh, itu ibuku."]},{"do":"ke","tempat":[312,-345],"nama":"Stasiun Kediri","teks":"Foto 1 dari 3: Stasiun Kediri"},{"do":"aksi","tombol":"📸 Cekrek!","teks":"Tekan tombol Cekrek!","foto":true,"besar":"CEKREK!","kata":"Caption: \"Menunggu kereta, atau kepastian.\""},{"do":"ke","tempat":[120,-262],"nama":"Hotel Grand Surya","teks":"Foto 2 dari 3: Hotel Grand Surya"},{"do":"aksi","tombol":"📸 Cekrek!","teks":"Tekan tombol Cekrek!","foto":true,"besar":"CEKREK!","kata":"Caption: \"Checkout keranjang, bukan hotel.\""},{"do":"ke","tempat":[46.5,23.8],"nama":"Dolan Mart","teks":"Foto 3 dari 3: Dolan Mart"},{"do":"aksi","tombol":"📸 Cekrek!","teks":"Tekan tombol Cekrek!","foto":true,"besar":"CEKREK!","kata":"Caption: \"Kediri, I'm in love.\""},{"do":"turun"},{"do":"bicara","teks":["Hasilnya bagus semua! Jempol Kakak cuma masuk di dua foto.","Nanti aku tag, ya. Kalau ingat."]}]},
-  {"id":"manten","urut":90,"judul":"Manten kesiangan","nama":"Mas Bayu Manten","info":"Antar pengantin pria ke Masjid Agung sebelum penghulunya pulang.","buka":["Tolong! Hari ini aku nikah, dan aku ketiduran di hotel!","Penghulu sudah di Masjid Agung. Kalau aku telat, mertuaku mengganti aku sama kulkas. Naik kendaraan, ya, jangan jalan kaki!"],"hadiah":70,"detik":12,"jeda":600,"pos":[122,-236],"rahasia":false,"tokoh":{"rupa":{"shirt":"#2a2027","sleeve":"long","bottom":"sarong","pants":"#8a5230","trim":"#f2b53c"},"barang":["blangkon","fx_kembang"]},"langkah":[{"do":"bonceng","nama":"Mas Bayu","oceh":["Saya terima nikahnya… aduh, namanya siapa tadi?","Penghulunya sudah minum teh tiga gelas!","Mertua menelepon. Aku pura-pura sinyal jelek.","Kalau telat, aku pindah ke Blitar saja."]},{"do":"naik","kendaraan":"darat","teks":"Naik kendaraan dulu, Mas Bayu ikut"},{"do":"ke","tempat":[-30,800],"nama":"Masjid Agung","teks":"Ngebut ke Masjid Agung!","waktu":{"laju":9,"tambah":30,"gagal":"Penghulunya pulang. Mas Bayu pindah ke Blitar."}},{"do":"turun"},{"do":"bicara","teks":["Sah? Sah! Eh, belum. Tapi sudah sampai!","Kamu kuundang makan. Rendangnya jangan diambil semua."]}]},
+  {"id":"manten","urut":90,"judul":"Manten kesiangan","nama":"Mas Bayu Manten","info":"Antar pengantin pria ke Masjid Agung sebelum penghulunya pulang.","buka":["Tolong! Hari ini aku nikah, dan aku ketiduran di hotel!","Penghulu sudah di Masjid Agung. Kalau aku telat, mertuaku mengganti aku sama kulkas. Naik kendaraan, ya, jangan jalan kaki!"],"hadiah":70,"detik":12,"jeda":600,"pos":[122,-236],"rahasia":false,"tokoh":{"rupa":{"shirt":"#2a2027","sleeve":"long","bottom":"sarong","pants":"#8a5230","trim":"#f2b53c"},"barang":["blangkon","fx_kembang"]},"langkah":[{"do":"bonceng","nama":"Mas Bayu","oceh":["Saya terima nikahnya… aduh, namanya siapa tadi?","Penghulunya sudah minum teh tiga gelas!","Mertua menelepon. Aku pura-pura sinyal jelek.","Kalau telat, aku pindah ke Blitar saja."]},{"do":"naik","kendaraan":"darat","teks":"Naik kendaraan dulu, Mas Bayu ikut"},{"do":"ke","tempat":"Masjid Agung","nama":"Masjid Agung","teks":"Ngebut ke Masjid Agung!","waktu":{"laju":9,"tambah":30,"gagal":"Penghulunya pulang. Mas Bayu pindah ke Blitar."}},{"do":"turun"},{"do":"bicara","teks":["Sah? Sah! Eh, belum. Tapi sudah sampai!","Kamu kuundang makan. Rendangnya jangan diambil semua."]}]},
   {"id":"balon","urut":100,"judul":"Balon terbang semua","nama":"Om Badut Bejo","info":"Lompat dan tangkap tujuh balon sebelum hilang ke Nganjuk.","buka":["Bersin sekali, balonku lepas semua! Tujuh biji!","Mereka melayang rendah di sekitar sini. Dekati lalu lompat pakai Spasi. Yang merah agak sombong."],"hadiah":45,"detik":8,"jeda":600,"pos":[52,772],"rahasia":false,"tokoh":{"rupa":{"shirt":"#5b8fd0","pants":"#e2583e","hair":"#f2b53c","shoes":"#f2b53c"},"barang":["balon"],"khusus":"badut"},"langkah":[{"do":"cari","benda":"balon","lompat":true,"jumlah":7,"warna":["#e2392e","#f2b53c","#3f9b52","#5b8fd0","#c86aa0","#f08a4b","#8d6cc0"],"jarak":[7,34],"teks":"Balon {dapat} dari {n}. Terdekat {dekat} m, lompat!","kata":["Dapat! Jangan bersin.","Hap!","Satu balon insaf.","Lompatanmu elegan."]},{"do":"bicara","teks":["Lengkap! Sini, kutiupkan satu lagi. Hatsyi!","Aduh."]}]},
   {"id":"bakso","urut":110,"judul":"Bakso jangan tumpah","nama":"Cak Bakso","info":"Antar tiga mangkuk bakso penuh kuah. Ngebut berarti tumpah.","buka":["Gerobakku ban-nya kempes. Tiga mangkuk ini harus sampai, dan kuahnya harus ikut sampai.","Jangan ngebut, jangan nabrak, jangan lompat. Kuah habis, kamu yang jadi pentolnya."],"hadiah":45,"detik":12,"jeda":600,"pos":[46,60],"rahasia":false,"tokoh":{"rupa":{"shirt":"#fff3dc","bottom":"short","pants":"#3d4658","shoes":"sandal","apron":"#5b8fd0","moustache":true}},"langkah":[{"do":"jaga","nama":"Kuah","batas":13,"gagal":"Kuahnya habis di jalan. Tinggal bakso garing."},{"do":"antar","jarak":[120,260],"teks":"Mangkuk {i} dari {n}","orang":[{"nama":"Mbak Rina","tokoh":{"rupa":{"shirt":"#5b8fd0","style":"bun","bottom":"skirt","pants":"#c86aa0","glasses":true}},"kata":["Slurp! Kuahnya masih ada, aku terharu."]},{"nama":"Dik Danu","tokoh":{"rupa":{"shirt":"#e2583e","bottom":"short","build":{"h":0.7,"w":0.95}},"barang":["bando_tahu"]},"kata":["Pentolnya bulat sempurna. Kamu juga."]},{"nama":"Mbah Karto","tokoh":{"rupa":{"shirt":"#f4e3c3","bottom":"sarong","moustache":true,"hair":"#cfcfcf"},"barang":["blangkon"]},"kata":["Sambalnya mana? Oh, di bajumu."]}]}]},
   {"id":"kebut","urut":120,"judul":"Kebut siang bolong","nama":"Bang Kebut","info":"Lewati delapan gerbang dari Stadion Brawijaya sebelum waktu habis.","buka":["Katanya kamu jago nyetir? Buktikan. Delapan gerbang, satu nyawa, nol rupiah.","Ambil kendaraan dulu. Hitungan mulai waktu kamu naik."],"hadiah":60,"detik":10,"jeda":600,"pos":[1716,-628],"rahasia":false,"tokoh":{"rupa":{"shirt":"#e2583e","sleeve":"long","pants":"#2a2f45","trim":"#fff"},"barang":["helm_ojek"]},"langkah":[{"do":"naik","kendaraan":"darat","teks":"Naik kendaraan darat dulu"},{"do":"gerbang","jumlah":8,"jarak":130,"laju":12,"tambah":14,"gagal":"Waktu habis. Bang Kebut menguap."},{"do":"bicara","teks":["Sisa {sisa} detik! Rambutku sampai pindah belahan.","Kamu resmi anggota Geng Kebut. Anggotanya dua orang, termasuk kamu."]}]},
@@ -330,7 +379,14 @@ select id, urut, judul, nama, info, buka, hadiah, detik, jeda, pos, rahasia, tok
   {"id":"kempling","urut":290,"judul":"Bebek yang Tercerai","nama":"Cak Kempling","info":"Tagih empat onderdil yang dipinjam tetangga, lalu uji motornya lewat gerbang. Langkah pertama menuju Jago 150.","buka":["Ini Jago 150. Dua tak, 150 kosong, dulu paling ditakuti sekecamatan.","Sekarang tinggal rangka. Onderdilnya dipinjam tetangga. Pinjamnya tahun lalu, balikinnya kapan-kapan."],"hadiah":75,"detik":70,"jeda":86400,"pos":"Pasar Banjaran","rahasia":false,"tokoh":{"rupa":{"shirt":"#3f4c63","bottom":"long","pants":"#2b2d35","style":"short","apron":"#5a4636"}},"langkah":[{"do":"antar","teks":"Tagih onderdil ke {nama} ({i} dari {n})","jarak":[90,220],"orang":[{"nama":"Pak Sepuh","kata":["Karburator? Oh, ini. Saya pakai buat tempat pensil."]},{"nama":"Bu Jamu","kata":["Knalpotnya enak buat corong. Tapi ya sudah, ambil."]},{"nama":"Mas Kos","kata":["Busi itu? Kukira gantungan kunci."]},{"nama":"Mbak Laundry","kata":["Rantainya sudah saya cuci. Pakai pewangi."]}]},{"do":"ke","tempat":"pemberi","teks":"Bawa onderdilnya ke Cak Kempling"},{"do":"bicara","teks":["Lengkap! Sebentar. Baut sisa tiga, berarti normal.","Coba lewat gerbang di jalan itu. Kalau ada yang copot, catat jatuhnya di mana."],"siapa":"Cak Kempling"},{"do":"naik","kendaraan":"duatak","teks":"Naik motor dua tak buat uji jalan"},{"do":"gerbang","jumlah":7,"laju":11,"tambah":18,"gagal":"Kelamaan. Mesinnya keburu dingin."},{"do":"ke","tempat":"pemberi","teks":"Kembali ke Cak Kempling"},{"do":"bicara","teks":["Mantap! Suaranya sampai sini. Dan sampai rumah Pak RT.","Kalau kamu rajin ngojek dua puluh kali, motor ini boleh dibalik nama. Lihat di Garasi."],"siapa":"Cak Kempling"}]},
   {"id":"napaktilas","urut":300,"judul":"Napak Tilas Pakdhe","nama":"Pakdhe Romantis","info":"Bonceng Pakdhe naik vespa ke tempat-tempat pacarannya dulu. Pelan saja, kenangannya gampang jatuh.","buka":["Dulu saya pacaran naik vespa keliling Kediri. Bensin seliter, cukup sampai jadian.","Tolong antar saya lewat tempat-tempat itu lagi. Budhe jangan sampai tahu."],"hadiah":70,"detik":80,"jeda":86400,"pos":"Taman Tirtoyoso","rahasia":false,"tokoh":{"rupa":{"shirt":"#a9552f","bottom":"long","pants":"#5a4636","hat":"blangkon","glasses":true,"moustache":true}},"langkah":[{"do":"naik","kendaraan":"vespa","teks":"Naik vespa dulu. Pakdhe tidak mau yang lain"},{"do":"bonceng","oceh":["Budhe di belakang? Mana mungkin. Eh, itu siapa?","Dulu jalan ini masih sepi. Yang ramai jantung saya.","Pelan. Umur saya tidak ada suku cadangnya."]},{"do":"jaga","nama":"Kenangan","batas":14,"gagal":"Kenangannya tercecer di jalan. Pakdhe turun sambil cemberut."},{"do":"ke","tempat":"Stadion Brawijaya","teks":"Antar Pakdhe ke Stadion Brawijaya","kendaraan":"vespa","kata":["Di sini saya pertama kali menggandeng tangannya. Alasannya takut hilang.","Eh, vespa hijau itu dari tadi ikut terus."],"siapa":"Pakdhe Romantis"},{"do":"ke","tempat":"Pasar Pahing","teks":"Antar Pakdhe ke Pasar Pahing","kendaraan":"vespa","kata":["Di sini saya membelikannya cincin. Batunya hilang seminggu kemudian. Cintanya tidak."],"siapa":"Pakdhe Romantis"},{"do":"ke","tempat":"Alun-Alun Kediri","teks":"Antar Pakdhe ke Alun-Alun","kendaraan":"vespa"},{"do":"turun"},{"do":"bicara","teks":["Sudah kuduga! Dari tadi kuikuti naik vespa!"],"siapa":"Budhe"},{"do":"bicara","teks":["Lho, Bu? Tempat terakhir ini memang mau kutunjukkan ke kamu."],"siapa":"Pakdhe Romantis"},{"do":"bicara","teks":["Ya sudah. Belikan es degan. Dua. Untukku semua."],"siapa":"Budhe"}]},
   {"id":"kumpeni","urut":310,"judul":"Onthel Kumpeni","nama":"Mbah Arsip","info":"Cari satu bagian sepeda tua. Setiap hari ada satu petunjuk baru, sembilan bagian semuanya.","buka":["Sepeda kakek saya dulu dibongkar supaya tidak disita kumpeni. Terlalu semangat, dibongkar jadi sembilan.","Saya cuma sanggup membaca satu petunjuk per hari. Kacamatanya gantian sama istri."],"hadiah":45,"detik":15,"jeda":72000,"pos":"Setono Gedong","rahasia":false,"tokoh":{"rupa":{"shirt":"#e8dfc8","bottom":"sarong","pants":"#4a3b2c","glasses":true,"hair":"#d9d5cc"}},"langkah":[{"do":"bergilir","daftar":[[{"do":"bicara","teks":["Bel sepedanya dipakai penjual bumbu buat memanggil pembeli."],"siapa":"Mbah Arsip"},{"do":"ke","tempat":"Pasar Setono Betek","teks":"Cari bel sepeda di Pasar Setono Betek"},{"do":"cari","benda":"🔧","jumlah":1,"jarak":[4,22],"teks":"Cari belnya di sekitar sini. {dekat} m lagi","kata":"Dapat belnya!"},{"do":"bicara","siapa":"Warga","teks":["Kring! Ini belnya. Penjual bumbunya sekarang tepuk tangan saja."]}],[{"do":"bicara","teks":["Lampunya tertinggal di loket. Dulu kakek saya naik sepeda sambil mengejar kereta."],"siapa":"Mbah Arsip"},{"do":"ke","tempat":"Stasiun Kediri","teks":"Cari lampu sepeda di Stasiun Kediri"},{"do":"cari","benda":"🔧","jumlah":1,"jarak":[4,22],"teks":"Cari lampunya di sekitar sini. {dekat} m lagi","kata":"Dapat lampunya!"},{"do":"bicara","siapa":"Warga","teks":["Lampunya ketemu di barang temuan. Tertulis: 1941, belum diambil."]}],[{"do":"bicara","teks":["Sadelnya dipajang di lobi, dikira karya seni."],"siapa":"Mbah Arsip"},{"do":"ke","tempat":"Hotel Grand Surya","teks":"Cari sadel sepeda di Hotel Grand Surya"},{"do":"cari","benda":"🔧","jumlah":1,"jarak":[4,22],"teks":"Cari sadelnya di sekitar sini. {dekat} m lagi","kata":"Dapat sadelnya!"},{"do":"bicara","siapa":"Warga","teks":["Sadelnya boleh dibawa. Tamunya baru sadar itu bukan patung."]}],[{"do":"bicara","teks":["Rantainya jadi jemuran di belakang pasar."],"siapa":"Mbah Arsip"},{"do":"ke","tempat":"Pasar Pahing","teks":"Cari rantai sepeda di Pasar Pahing"},{"do":"cari","benda":"🔧","jumlah":1,"jarak":[4,22],"teks":"Cari rantainya di sekitar sini. {dekat} m lagi","kata":"Dapat rantainya!"},{"do":"bicara","siapa":"Warga","teks":["Rantainya lepas dari jemuran. Dua handuk ikut, sudah dikembalikan."]}],[{"do":"bicara","teks":["Pedalnya dipakai mengganjal lapak di seberang kali."],"siapa":"Mbah Arsip"},{"do":"ke","tempat":"Pasar Bandar","teks":"Cari pedal sepeda di Pasar Bandar"},{"do":"cari","benda":"🔧","jumlah":1,"jarak":[4,22],"teks":"Cari pedalnya di sekitar sini. {dekat} m lagi","kata":"Dapat pedalnya!"},{"do":"bicara","siapa":"Warga","teks":["Pedalnya dapat. Lapaknya sekarang miring sedikit, katanya lebih artistik."]}],[{"do":"bicara","teks":["Dinamonya dititipkan ke penjaga sandal, dan lupa diambil sejak zaman dulu."],"siapa":"Mbah Arsip"},{"do":"ke","tempat":"Masjid Agung","teks":"Cari dinamo sepeda di Masjid Agung"},{"do":"cari","benda":"🔧","jumlah":1,"jarak":[4,22],"teks":"Cari dinamonya di sekitar sini. {dekat} m lagi","kata":"Dapat dinamonya!"},{"do":"bicara","siapa":"Warga","teks":["Dinamonya dibungkus koran lama. Beritanya masih hangat, waktu itu."]}],[{"do":"bicara","teks":["Setangnya dipakai suporter jadi tiang bendera."],"siapa":"Mbah Arsip"},{"do":"ke","tempat":"Stadion Brawijaya","teks":"Cari setang sepeda di Stadion Brawijaya"},{"do":"cari","benda":"🔧","jumlah":1,"jarak":[4,22],"teks":"Cari setangnya di sekitar sini. {dekat} m lagi","kata":"Dapat setangnya!"},{"do":"bicara","siapa":"Warga","teks":["Setangnya kembali. Benderanya pindah ke gagang sapu."]}],[{"do":"bicara","teks":["Bannya jadi ayunan di taman."],"siapa":"Mbah Arsip"},{"do":"ke","tempat":"Taman Sekartaji","teks":"Cari ban sepeda di Taman Sekartaji"},{"do":"cari","benda":"🔧","jumlah":1,"jarak":[4,22],"teks":"Cari bannya di sekitar sini. {dekat} m lagi","kata":"Dapat bannya!"},{"do":"bicara","siapa":"Warga","teks":["Bannya sudah turun. Anak-anak setuju, asal diganti perosotan."]}],[{"do":"bicara","teks":["Yang terakhir, rangkanya. Kakek menyembunyikannya di goa, supaya tidak disita kumpeni."],"siapa":"Mbah Arsip"},{"do":"ke","tempat":"Goa Selomangleng","teks":"Cari rangka sepeda di Goa Selomangleng"},{"do":"cari","benda":"🔧","jumlah":1,"jarak":[4,22],"teks":"Cari rangkanya di sekitar sini. {dekat} m lagi","kata":"Dapat rangkanya!"},{"do":"bicara","siapa":"Warga","teks":["Rangkanya masih utuh! Kakekmu menyembunyikannya terlalu pintar."]}]]},{"do":"pesan","teks":"Bagiannya disimpan Mbah Arsip. Hitungannya ada di Garasi."}]},
-  {"id":"pakpol","urut":320,"judul":"Dikejar Pak Pol","nama":"Mbak Bensin","info":"Ada motor polisi yang dari tadi mengejarmu. Kabur atau berhenti, terserah.","buka":["Mas, Mbak, sudah isi bensin? Bagus. Soalnya ada Pak Pol dari tadi teriak-teriak ke arahmu.","Aku tidak tahu salahmu apa. Kalau aku jadi kamu, aku mulai mengingat-ingat."],"hadiah":60,"detik":20,"jeda":43200,"pos":"Terminal Lama","rahasia":false,"tokoh":{"rupa":{"shirt":"#c8313a","bottom":"long","pants":"#2b2d35","style":"pony","hat":"cap","hatCol":"#c8313a"}},"langkah":[{"do":"naik","kendaraan":"darat","teks":"Naik kendaraan apa saja"},{"do":"dikejar","teks":"Kabur dari Pak Pol, atau berhenti baik-baik"},{"do":"bicara","teks":["Akhirnya! Hah. Hah. Sebentar, napas dulu.","Dompetmu jatuh dari tadi, Dik!","Isinya masih utuh. Dua ribu dan kartu anggota perpustakaan."],"siapa":"Pak Pol"}]}
+  {"id":"pakpol","urut":320,"judul":"Dikejar Pak Pol","nama":"Mbak Bensin","info":"Ada motor polisi yang dari tadi mengejarmu. Kabur atau berhenti, terserah.","buka":["Mas, Mbak, sudah isi bensin? Bagus. Soalnya ada Pak Pol dari tadi teriak-teriak ke arahmu.","Aku tidak tahu salahmu apa. Kalau aku jadi kamu, aku mulai mengingat-ingat."],"hadiah":60,"detik":20,"jeda":43200,"pos":"Terminal Lama","rahasia":false,"tokoh":{"rupa":{"shirt":"#c8313a","bottom":"long","pants":"#2b2d35","style":"pony","hat":"cap","hatCol":"#c8313a"}},"langkah":[{"do":"naik","kendaraan":"darat","teks":"Naik kendaraan apa saja"},{"do":"dikejar","teks":"Kabur dari Pak Pol, atau berhenti baik-baik"},{"do":"bicara","teks":["Akhirnya! Hah. Hah. Sebentar, napas dulu.","Dompetmu jatuh dari tadi, Dik!","Isinya masih utuh. Dua ribu dan kartu anggota perpustakaan."],"siapa":"Pak Pol"}]},
+  {"id":"renangpagora","urut":330,"judul":"Lomba renang Pagora","nama":"Coach Kecipak","info":"Dua kali panjang kolam Pagora melawan tiga perenang. Finis pertama yang menang.","buka":["Kolamnya kosong, peluitnya ada. Tinggal satu lajur, dan itu lajurmu.","Dua kali panjang kolam. Shift untuk ngebut, tapi napasmu ada batasnya. Atur, jangan dihabiskan di depan."],"hadiah":90,"detik":24,"jeda":900,"pos":[2115.4,-763.4],"rahasia":false,"tokoh":{"rupa":{"shirt":"#e8443a","pants":"#26282c","bottom":"short","hat":"cap","hatCol":"#ffffff"}},"langkah":[{"do":"lomba","lintas":"pagora","bolak":2,"juara":1,"gagal":"Finis nomor {juara} dari {n}. Napasnya dihemat dulu, ngebutnya di belakang.","lawan":[{"nama":"Dimas Gaya Batu","laju":2.05,"tokoh":{"rupa":{"shirt":"#2f6fb5","pants":"#1f2a44","bottom":"short"}}},{"nama":"Mbak Lumba","laju":2.45,"tokoh":{"rupa":{"shirt":"#3f8f83","style":"bun","pants":"#26282c","sleeve":"long","bottom":"long"}}},{"nama":"Pak RT","laju":2.2,"tokoh":{"rupa":{"shirt":"#f2b53c","pants":"#5a4636","bottom":"short","moustache":true}}}]},{"do":"bicara","teks":["Juara satu dalam {detik} detik! Pak RT minta tanding ulang. Katanya tadi pemanasan."]}]},
+  {"id":"bebek","urut":340,"judul":"Bebek karet lepas","nama":"Mas Penjaga Kolam","info":"Ambil delapan bebek karet yang hanyut di kolam Tirtoyoso.","buka":["Bebek karetnya lepas semua, sekandang. Delapan ekor, dan tidak ada yang mau menepi.","Aku yang jaga kolam, tapi bajuku baru disetrika. Kamu saja yang nyebur."],"hadiah":50,"detik":12,"jeda":900,"pos":[1810.4,-806.6],"rahasia":false,"tokoh":{"rupa":{"shirt":"#f08a4b","pants":"#2b4a78","bottom":"short","hat":"bucket"}},"langkah":[{"do":"cari","benda":"🦆","jumlah":8,"kolam":"tirtoyoso","teks":"Bebek {dapat} dari {n}. Terdekat {dekat} m, nyebur!","kata":["Kwek!","Yang ini pura-pura tidur.","Dapat, licin.","Bebek ini sudah hafal gaya dada."]},{"do":"ke","tempat":"pemberi","teks":"Naik dari kolam, antar bebeknya ke Mas Penjaga"},{"do":"bicara","teks":["Lengkap delapan. Sembilan, dengan kamu yang basah kuyup."]}]},
+  {"id":"penalti","urut":350,"judul":"Lima penalti","nama":"Cak Kiper","info":"Cetak minimal tiga gol dari lima tendangan di Stadion Brawijaya.","buka":["Sudah sepuluh tahun gawang ini kujaga. Kebobolannya tidak kuhitung, supaya tetap semangat.","Lima tendangan. Tiga masuk, kamu menang. Ikut aku ke titik putih di sisi selatan."],"hadiah":70,"detik":15,"jeda":900,"pos":[1839.6,-654.5],"rahasia":false,"tokoh":{"rupa":{"shirt":"#7fb352","sleeve":"long","pants":"#26282c","bottom":"short"}},"langkah":[{"do":"ke","tempat":[1802,-661],"nama":"Gerbang merah stadion","teks":"Masuk stadion lewat gerbang merah","r":3,"pas":true},{"do":"ke","tempat":[1759.6,-624.5],"nama":"Titik penalti","teks":"Jalan ke titik penalti di sisi selatan","r":3,"pas":true},{"do":"penalti","bola":[1759.6,-626.2],"gawang":[1757.8,-615.3],"jumlah":5,"minimal":3,"kiper":{"rupa":{"shirt":"#7fb352","sleeve":"long","pants":"#26282c","bottom":"short"}},"ejek":["Sudah kubaca arahnya.","Itu tadi pemanasan.","Gawangnya sengaja kubesarkan, lho."],"gagal":"Cuma {gol} gol dari {n}. Cak Kiper joget di garis gawang."},{"do":"bicara","teks":["{gol} gol dari {n}. Oke, kuakui. Tapi yang dua itu silau."],"siapa":"Cak Kiper"}]},
+  {"id":"joging","urut":360,"judul":"Lomba lari Joyoboyo","nama":"Bu Senam","info":"Satu putaran lintasan joging Hutan Joyoboyo, sekitar 520 meter. Kalahkan dua lawan.","buka":["Satu putaran, lewat bawah jembatan tajuk, balik lagi ke sini. Yang jalan kaki kusuruh ulang.","Pak Tono bilang lututnya sakit. Jangan percaya, dia bilang begitu tiap minggu."],"hadiah":80,"detik":50,"jeda":900,"pos":[1876.5,-466],"rahasia":false,"tokoh":{"rupa":{"shirt":"#c86aa0","sleeve":"long","style":"hijab","scarf":"#2f6f78","bottom":"long","pants":"#2b2d35"}},"langkah":[{"do":"lomba","lintas":[[1872,-470],[1890,-464],[1912,-462],[1930,-476],[1945,-500],[1958,-522],[1972,-545],[1985,-567],[1991,-590],[1982,-612],[1983,-632],[1973,-648],[1952,-654],[1935,-647],[1930,-631],[1931,-612],[1922,-594],[1900,-586],[1878,-583],[1870,-564],[1872,-545],[1875,-520],[1868,-495],[1872,-470]],"juara":1,"gagal":"Finis nomor {juara} dari {n}. Tahan Shift supaya lari.","lawan":[{"nama":"Pak Tono","laju":7.5,"tokoh":{"rupa":{"shirt":"#5b8fd0","pants":"#26282c","bottom":"short","glasses":true}}},{"nama":"Mbak Maraton","laju":7.8,"tokoh":{"rupa":{"shirt":"#f2b53c","pants":"#26282c","style":"pony","bottom":"long"}}}]},{"do":"bicara","teks":["{detik} detik! Pak Tono langsung ingat lututnya."]}]},
+  {"id":"masinis","urut":370,"judul":"Masinis kecil","nama":"Adik Gerbong","info":"Antar anak yang tergila-gila kereta melihat lokomotif tua dan peron Stasiun Kediri.","buka":["Kak, di depan stasiun ada lokomotif tua, namanya C1140! Ibu bilang boleh lihat asal ada yang menemani.","Habis itu ke peron, ya. Aku mau dadah ke masinisnya."],"hadiah":40,"detik":14,"jeda":600,"pos":[311,-349],"rahasia":false,"tokoh":{"rupa":{"shirt":"#2b4a78","pants":"#26282c","bottom":"short","build":{"h":0.7,"w":0.95},"hat":"cap","hatCol":"#e2583e"}},"langkah":[{"do":"bonceng","nama":"Adik Gerbong","oceh":["Tuuut! Tuuut! Itu aku, bukan keretanya.","Stasiun ini dibuka tahun 1882, Kak. Kakekku saja belum lahir.","Kalau besar aku mau jadi masinis. Atau jadi keretanya."]},{"do":"ke","tempat":[310.6,-352.5],"nama":"Lokomotif C1140","teks":"Temani melihat lokomotif C1140 di depan stasiun","pas":true,"r":4},{"do":"aksi","tombol":"📸 Cekrek!","teks":"Foto Adik Gerbong dengan lokomotif","foto":true,"besar":"CEKREK!","kata":"Keretanya diam, adiknya yang tidak."},{"do":"ke","tempat":[340,-356],"nama":"Peron","teks":"Antar ke peron lewat pintu stasiun","pas":true,"r":4},{"do":"aksi","tombol":"👋 Dadah!","teks":"Lambaikan tangan ke masinis","besar":"TUUUT!","kata":"Masinisnya membalas."},{"do":"ke","tempat":[311,-349],"nama":"Ibu","teks":"Kembalikan ke ibunya di depan stasiun","pas":true,"r":4,"orang":{"nama":"Ibu Gerbong","tokoh":{"rupa":{"shirt":"#3f6b5a","style":"hijab","scarf":"#f4e3c3","sleeve":"long","bottom":"skirt"}}},"kata":["Terima kasih, ya. Semalam dia tidur sambil bilang tuuut."]},{"do":"turun"}]},
+  {"id":"menara","urut":380,"judul":"Kerja bakti di bawah menara","nama":"Pak Takmir","info":"Bantu menyapu halaman Pondok Wali Barokah, lalu lihat Menara Asmaul Husna dari dekat.","buka":["Sore ini banyak tamu. Halaman kami penuh daun, padahal pohonnya cuma satu.","Bantu kumpulkan enam tumpuk daun, ya. Setelah itu kuajak melihat menara dari dekat."],"hadiah":50,"detik":14,"jeda":900,"pos":[1583.8,80],"rahasia":false,"tokoh":{"rupa":{"shirt":"#ffffff","sleeve":"long","bottom":"sarong","pants":"#3f6b5a","hat":"peci"}},"langkah":[{"do":"cari","benda":"🍂","jumlah":6,"jarak":[5,24],"teks":"Tumpuk daun {dapat} dari {n}. Terdekat {dekat} m","kata":["Masuk karung.","Bersih.","Satu tumpuk lagi beres."]},{"do":"ke","tempat":[1589.1,-1.7],"nama":"Menara Asmaul Husna","teks":"Jalan ke halaman menara di utara masjid","pas":true,"r":4},{"do":"aksi","tombol":"📸 Foto menara","teks":"Geser layar ke atas untuk melihat puncaknya, lalu foto","foto":true,"besar":"99 METER","kata":"Sembilan puluh sembilan, sama dengan jumlah Asmaul Husna."},{"do":"bicara","teks":["Terima kasih sudah membantu. Halaman bersih, tamu pun betah."]}]},
+  {"id":"bibit","urut":390,"judul":"Bibit dari Pak Babinsa","nama":"Pak Babinsa","info":"Antar bibit pohon dari Kodim 0809 ke Hutan Joyoboyo, lalu tanam tiga batang.","buka":["Pagi. Ada bibit trembesi yang harus ditanam hari ini di Hutan Joyoboyo.","Bawa pelan, daunnya masih muda. Setelah ditanam, laporkan jumlahnya."],"hadiah":75,"detik":35,"jeda":900,"pos":[1935,-996],"rahasia":false,"tokoh":{"rupa":{"shirt":"#5f6b3f","sleeve":"long","bottom":"long","pants":"#4d5634","hat":"cap","hatCol":"#4d5634","shoes":"#1d1d1f"}},"langkah":[{"do":"naik","kendaraan":"darat","teks":"Naik kendaraan darat, bibitnya ikut"},{"do":"jaga","nama":"Bibit","batas":15,"gagal":"Bibitnya rontok kena angin. Ambil lagi, bawa lebih pelan."},{"do":"ke","tempat":[1882,-446],"nama":"Gerbang Hutan Joyoboyo","teks":"Antar bibit ke gerbang Hutan Joyoboyo","pas":true,"r":8},{"do":"ke","tempat":[1886,-497],"nama":"Lubang tanam 1","teks":"Lubang tanam 1 dari 3","pas":true,"r":3},{"do":"aksi","tombol":"🌱 Tanam","teks":"Tanam bibitnya","besar":"SATU!","kata":"Tegak."},{"do":"ke","tempat":[1905,-520],"nama":"Lubang tanam 2","teks":"Lubang tanam 2 dari 3","pas":true,"r":3},{"do":"aksi","tombol":"🌱 Tanam","teks":"Tanam bibitnya","besar":"DUA!","kata":"Sedikit miring, tapi niatnya lurus."},{"do":"ke","tempat":[1888,-531],"nama":"Lubang tanam 3","teks":"Lubang tanam 3 dari 3","pas":true,"r":3},{"do":"aksi","tombol":"🌱 Tanam","teks":"Tanam bibitnya","besar":"TIGA!","kata":"Tinggal disiram hujan."},{"do":"bicara","teks":["Tiga batang tertanam, diterima. Sepuluh tahun lagi kita berteduh di sana."],"siapa":"Pak Babinsa lewat telepon"}]}
 ]$isi$::jsonb) as t(id text, urut int, judul text, nama text, info text, buka jsonb, hadiah int, detik int, jeda int, pos jsonb, rahasia boolean, tokoh jsonb, langkah jsonb)
 on conflict (id) do update set urut = excluded.urut, judul = excluded.judul, nama = excluded.nama, info = excluded.info, buka = excluded.buka, hadiah = excluded.hadiah, detik = excluded.detik, jeda = excluded.jeda, pos = excluded.pos, rahasia = excluded.rahasia, tokoh = excluded.tokoh, langkah = excluded.langkah
   where dolan_misi.judul is null; -- hanya baris dari versi lama yang belum punya cerita
@@ -413,53 +469,54 @@ update public.dolan_misi m set bab = b.bab from (values
 
 -- ---------- daftar barang (id dan harga harus sama dengan busana.js) ----------
 insert into public.dolan_barang (id, slot, harga) values
-  ('kaos_dolan',   'kaos',      60),
-  ('kaos_tahu',    'kaos',      70),
-  ('kaos_slg',     'kaos',      80),
-  ('kaos_jaranan', 'kaos',      90),
-  ('jersey_ungu',  'kaos',     120),
-  ('batik',        'kaos',     150),
-  ('jaket_ojek',     'kaos',     150),
-  ('flanel',         'kaos',     120),
-  ('hoodie',         'kaos',     150),
-  ('varsity',        'kaos',     200),
-  ('kaos_band',      'kaos',     200),
-  ('setelan_krem',   'kaos',     220),
-  ('beskap',         'kaos',     280),
-  ('kebaya',         'kaos',     280),
-  ('rompi_jins',     'kaos',     280),
-  ('rompi_pendekar', 'kaos',     300),
-  ('jaket_kulit',    'kaos',     350),
-  ('setelan_panji',  'kaos',     350),
-  ('seragam_jurus',  'kaos',     400),
-  ('jubah_senja',    'kaos',     600),
-  ('caping',       'topi',      40),
-  ('bando_tahu',   'topi',      65),
-  ('blangkon',     'topi',      75),
-  ('helm_ojek',    'topi',      90),
-  ('helm_batok',   'topi',      40),
-  ('helm_bogo',    'topi',     120),
-  ('helm_full',    'topi',     200),
-  ('barongan',     'topi',     180),
-  ('mahkota',      'topi',     500),
-  ('kc_hitam',     'kacamata',  45),
-  ('kc_hati',      'kacamata',  55),
-  ('kc_renang',    'kacamata',  60),
-  ('ransel',       'punggung',  85),
-  ('besek',        'punggung', 130),
-  ('sayap',        'punggung', 350),
+  ('kaos_dolan',   'kaos',    60),
+  ('kaos_tahu',    'kaos',   140),
+  ('kaos_slg',     'kaos',   160),
+  ('kaos_jaranan', 'kaos',   180),
+  ('jersey_ungu',  'kaos',   360),
+  ('batik',        'kaos',   450),
+  ('tenun_ikat',   'kaos',   500),
+  ('jaket_ojek',     'kaos',   450),
+  ('flanel',         'kaos',   360),
+  ('hoodie',         'kaos',   450),
+  ('varsity',        'kaos',   600),
+  ('kaos_band',      'kaos',   600),
+  ('setelan_krem',   'kaos',   660),
+  ('beskap',         'kaos',   840),
+  ('kebaya',         'kaos',   840),
+  ('rompi_jins',     'kaos',   840),
+  ('rompi_pendekar', 'kaos',   900),
+  ('jaket_kulit',    'kaos',  1050),
+  ('setelan_panji',  'kaos',  1050),
+  ('seragam_jurus',  'kaos',  1200),
+  ('jubah_senja',    'kaos',  2400),
+  ('caping',       'topi',    40),
+  ('bando_tahu',   'topi',   130),
+  ('blangkon',     'topi',   150),
+  ('helm_ojek',    'topi',   180),
+  ('helm_batok',   'topi',    40),
+  ('helm_bogo',    'topi',   360),
+  ('helm_full',    'topi',   600),
+  ('barongan',     'topi',   540),
+  ('mahkota',      'topi',  2000),
+  ('kc_hitam',     'kacamata',    45),
+  ('kc_hati',      'kacamata',    55),
+  ('kc_renang',    'kacamata',    60),
+  ('ransel',       'punggung',   170),
+  ('besek',        'punggung',   390),
+  ('sayap',        'punggung',  1050),
   ('es_teh',       'tangan',    30),
   ('balon',        'tangan',    50),
-  ('payung',       'tangan',    70),
-  ('kuda_lumping', 'tangan',   220),
-  ('fx_kembang',   'efek',     160),
-  ('fx_hati',      'efek',     160),
-  ('fx_koin',      'efek',     300),
-  ('kos_ayam',     'kostum',   800),
-  ('kos_kambing',  'kostum',   800),
-  ('kos_kucing',   'kostum',   900),
-  ('kos_galon',    'kostum',   900),
-  ('kos_pocong',   'kostum',  1200)
+  ('payung',       'tangan',   140),
+  ('kuda_lumping', 'tangan',   660),
+  ('fx_kembang',   'efek',   480),
+  ('fx_hati',      'efek',   480),
+  ('fx_koin',      'efek',   900),
+  ('kos_ayam',     'kostum',  3200),
+  ('kos_kambing',  'kostum',  3200),
+  ('kos_kucing',   'kostum',  3600),
+  ('kos_galon',    'kostum',  3600),
+  ('kos_pocong',   'kostum',  4800)
 on conflict (id) do update set slot = excluded.slot, harga = excluded.harga;
 
 -- ---------- pembantu (tidak dibuka ke browser) ----------
@@ -474,7 +531,7 @@ $$ select akun from dolan_sesi where token = dolan__hash(coalesce(p_token, '')) 
 create or replace function public.dolan__kartu(p_akun uuid) returns jsonb
 language sql stable security definer set search_path = public, extensions, pg_temp as
 $$ select jsonb_build_object('nama', nama, 'koin', koin, 'total', total_koin, 'misi', misi_beres,
-                             'barang', to_jsonb(barang), 'pakai', pakai, 'rupa', rupa,
+                             'barang', to_jsonb(barang), 'pakai', pakai, 'rupa', rupa, 'rakit', rakit,
                              'ajak', (select coalesce(sum(jumlah), 0) from dolan_koin_log where akun = p_akun and sebab like 'ajak:%'), -- gaji ajakan sejauh ini
                              'belanja', (select coalesce(sum(jumlah), 0) from dolan_koin_log where akun = p_akun and sebab like 'belanja:%'), -- koin dari belanja di toko sejauh ini
                              'punya', (select coalesce(jsonb_agg(apa order by waktu, apa), '[]') from dolan_punya where akun = p_akun), -- motor langka dan stempel
@@ -574,6 +631,29 @@ begin
   return jsonb_build_object('ok', true, 'token', dolan__sesi(r.id), 'pemulihan', k, 'akun', dolan__kartu(r.id));
 end $$;
 
+-- Hapus akun untuk selamanya. Password diketik ulang; semua baris milik akun ikut terhapus (on delete cascade).
+-- Toko miliknya ditutup dan kontaknya dikosongkan. Barisnya tetap ada karena pesanan pembeli lain menunjuk ke sana.
+create or replace function public.dolan_hapus(p_token text, p_sandi text)
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare a uuid := dolan__siapa(p_token); r dolan_akun;
+begin
+  if a is null then return jsonb_build_object('ok', false, 'kode', 'sesi_habis'); end if;
+  select * into r from dolan_akun where id = a for update;
+  if dolan__terkunci(r.nama_kunci) then return jsonb_build_object('ok', false, 'kode', 'terkunci'); end if;
+  if r.sandi <> crypt(coalesce(p_sandi,''), r.sandi) then
+    insert into dolan_gagal(nama_kunci) values (r.nama_kunci);
+    return jsonb_build_object('ok', false, 'kode', 'sandi_salah');
+  end if;
+  if to_regclass('public.dolan_admin') is not null then -- tabel mall.sql
+    if exists (select 1 from dolan_admin where akun = a) then return jsonb_build_object('ok', false, 'kode', 'admin_dulu'); end if;
+    update dolan_event set aktif = false where id in (select 'sponsor_' || id from game_shops where pemilik = a);
+    update game_shops set active = false, wa = null, instagram = null, note = null where pemilik = a;
+  end if;
+  delete from dolan_gagal where nama_kunci = r.nama_kunci;
+  delete from dolan_akun where id = a;
+  return jsonb_build_object('ok', true);
+end $$;
+
 -- ---------- misi ----------
 -- event sedang berjalan? tanpa event = selalu ya
 create or replace function public.dolan__event_buka(p_event text) returns boolean
@@ -589,7 +669,7 @@ $$ select coalesce(max(pengali), 1) from dolan_event where dolan__event_buka(id)
 -- semua isi misi untuk game. Terbuka untuk tamu; tidak berisi data pemain.
 create or replace function public.dolan_misi_daftar()
 returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
-  select jsonb_build_object('ok', true, 'kali', dolan__kali(),
+  select jsonb_build_object('ok', true, 'kali', dolan__kali(), 'hp', true, -- hp: server ini sudah punya fungsi teman dan ojek
     'ojek', (select jsonb_build_object('detik', detik) from dolan_misi where id = 'ojek' and aktif),
     'tempat', (select coalesce(jsonb_agg(to_jsonb(t) order by nama), '[]') from dolan_tempat t),
     'event', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'judul', judul, 'info', info, 'pengali', pengali, 'sampai', sampai) order by mulai, id), '[]')
@@ -640,7 +720,7 @@ begin
   h := floor(h * dolan__kali());                                    -- bonus event
   select coalesce(sum(jumlah), 0) into hari from dolan_koin_log
     where akun = a and jumlah > 0 and sebab like 'misi:%' and waktu > now() - interval '1 day';
-  h := greatest(least(h, 2500 - hari), 0);                          -- batas 2500 koin per hari
+  h := greatest(least(h, 1500 - hari), 0);                          -- batas 1500 koin per hari
   update dolan_jalan set selesai = now(), hadiah = h where id = j.id;
   update dolan_akun set koin = koin + h, total_koin = total_koin + h, misi_beres = misi_beres + 1 where id = a;
   insert into dolan_koin_log(akun, jumlah, sebab) values (a, h, 'misi:' || m.id);
@@ -723,7 +803,7 @@ $$ select jsonb_build_object('misi', count(*), 'beda', count(distinct misi), 'ha
      'menit', coalesce(floor(sum(least(extract(epoch from selesai - mulai), 600)) / 60), 0)) -- satu misi dihitung paling lama 10 menit, supaya tiket yang dibiarkan tidak menambah
      from dolan_jalan where akun = p_teman and hadiah is not null $$;
 
--- bayar yang antre: tiap tahap paling banyak 3 teman per hari dan 20 per bulan, sisanya menunggu.
+-- bayar yang antre: tiap tahap paling banyak 3 teman per hari dan 5 per bulan, sisanya menunggu.
 -- Gaji ajakan tidak masuk total_koin, jadi papan juara tetap soal rajin main.
 create or replace function public.dolan__ajak_bayar(p_akun uuid) returns integer
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
@@ -732,7 +812,7 @@ begin
   if not exists (select 1 from dolan_ajak_gaji where pengajak = p_akun and dibayar is null) then return 0; end if;
   perform 1 from dolan_akun where id = p_akun for update;           -- kunci: dua perangkat tidak dibayar dua kali
   for k in 1..2 loop
-    select least(3 - count(*) filter (where (dibayar at time zone 'Asia/Jakarta')::date = dolan__hari()), 20 - count(*)) into jatah
+    select least(3 - count(*) filter (where (dibayar at time zone 'Asia/Jakarta')::date = dolan__hari()), 5 - count(*)) into jatah
       from dolan_ajak_gaji where pengajak = p_akun and tahap = k and dibayar >= date_trunc('month', dolan__hari()::timestamp) at time zone 'Asia/Jakarta';
     update dolan_ajak_gaji set dibayar = now() where tahap = k and teman in (
       select teman from dolan_ajak_gaji where pengajak = p_akun and tahap = k and dibayar is null order by syarat, teman limit greatest(jatah, 0));
@@ -814,7 +894,9 @@ begin
 end $$;
 
 -- ---------- Dolan Mart ----------
-create or replace function public.dolan_beli(p_token text, p_barang text)
+-- p_harga = harga yang dilihat pembeli. Kalau beda dari harga sekarang (halaman lama masih terbuka), pembelian ditolak, bukan dipotong diam-diam
+drop function if exists public.dolan_beli(text, text);
+create or replace function public.dolan_beli(p_token text, p_barang text, p_harga integer default null)
 returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare a uuid := dolan__siapa(p_token); b dolan_barang; r dolan_akun;
 begin
@@ -823,6 +905,7 @@ begin
   if b.id is null then return jsonb_build_object('ok', false, 'kode', 'barang_tak_ada'); end if;
   select * into r from dolan_akun where id = a for update;          -- kunci: dua klik tidak beli dua kali
   if p_barang = any(r.barang) then return jsonb_build_object('ok', false, 'kode', 'sudah_punya'); end if;
+  if p_harga is distinct from b.harga then return jsonb_build_object('ok', false, 'kode', 'harga_berubah'); end if;
   if r.koin < b.harga then return jsonb_build_object('ok', false, 'kode', 'koin_kurang'); end if;
   update dolan_akun set koin = koin - b.harga, barang = array_append(barang, b.id),
          pakai = pakai || jsonb_build_object(b.slot, b.id) where id = a;
@@ -869,7 +952,7 @@ returns jsonb language plpgsql stable security definer set search_path = public,
 declare a uuid := dolan__siapa(p_token);
 begin
   if a is null and p_token is not null then return jsonb_build_object('ok', false, 'kode', 'sesi_habis'); end if;
-  return jsonb_build_object('ok', true, 'biaya', 400, 'motor', (select jsonb_agg(jsonb_build_object('id', m, 'syarat', dolan__motor_syarat(a, m),
+  return jsonb_build_object('ok', true, 'biaya', 1500, 'motor', (select jsonb_agg(jsonb_build_object('id', m, 'syarat', dolan__motor_syarat(a, m),
     'punya', exists (select 1 from dolan_punya where akun = a and apa = m)) order by no) from unnest(array['jago', 'pakdhe', 'kumpeni']) with ordinality x(m, no)));
 end $$;
 
@@ -882,11 +965,64 @@ begin
   select * into r from dolan_akun where id = a for update;          -- kunci: dua klik tidak bayar dua kali
   if exists (select 1 from dolan_punya where akun = a and apa = p_motor) then return jsonb_build_object('ok', false, 'kode', 'sudah_punya'); end if;
   if exists (select 1 from jsonb_array_elements(dolan__motor_syarat(a, p_motor)) t where (t->>'sudah')::int < (t->>'butuh')::int) then return jsonb_build_object('ok', false, 'kode', 'syarat_kurang'); end if;
-  if r.koin < 400 then return jsonb_build_object('ok', false, 'kode', 'koin_kurang'); end if;
+  if r.koin < 1500 then return jsonb_build_object('ok', false, 'kode', 'koin_kurang'); end if;
   insert into dolan_punya(akun, apa) values (a, p_motor);
-  update dolan_akun set koin = koin - 400 where id = a;
-  insert into dolan_koin_log(akun, jumlah, sebab) values (a, -400, 'motor:' || p_motor);
+  update dolan_akun set koin = koin - 1500 where id = a;
+  insert into dolan_koin_log(akun, jumlah, sebab) values (a, -1500, 'motor:' || p_motor);
   return jsonb_build_object('ok', true, 'akun', dolan__kartu(a));
+end $$;
+
+-- ---------- motor dan sepeda rakitan ----------
+-- harga tiap bagian. Bagian bawaan tidak ada di daftar karena gratis. Sama dengan BAGIAN di rakit.js
+create or replace function public.dolan__rakit() returns table(jenis text, slot text, pilih text, harga int)
+language sql immutable set search_path = public, extensions, pg_temp as
+$$ values ('rakitan','rangka','ada',2500), ('sepedaku','rangka','ada',800),
+          ('rakitan','warna','biru',150), ('rakitan','warna','hijau',150), ('rakitan','warna','kuning',150), ('rakitan','warna','hitam',150), ('rakitan','warna','ungu',250),
+          ('rakitan','garis','hitam',100), ('rakitan','garis','emas',200), ('rakitan','garis','toska',100),
+          ('rakitan','jok','cokelat',200), ('rakitan','jok','merah',200),
+          ('rakitan','pelek','jari',400), ('rakitan','pelek','emas',500),
+          ('rakitan','knalpot','krom',500), ('rakitan','boks','ada',450),
+          ('sepedaku','warna','merah',80), ('sepedaku','warna','biru',80), ('sepedaku','warna','kuning',80), ('sepedaku','warna','hitam',80), ('sepedaku','warna','ungu',120),
+          ('sepedaku','sadel','hitam',60), ('sepedaku','ban','putih',150), ('sepedaku','keranjang','rotan',250) $$;
+
+create or replace function public.dolan_rakit(p_token text)
+returns jsonb language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare a uuid := dolan__siapa(p_token);
+begin
+  if a is null then return jsonb_build_object('ok', false, 'kode', 'sesi_habis'); end if;
+  return jsonb_build_object('ok', true, 'punya', (select coalesce(jsonb_agg(bagian order by bagian), '[]') from dolan_rakit_punya where akun = a),
+    'pasang', (select rakit from dolan_akun where id = a));
+end $$;
+
+-- pilih satu bagian: dibeli kalau belum punya, lalu langsung terpasang. p_pilih kosong = kembali ke bawaan
+create or replace function public.dolan_rakit_pasang(p_token text, p_jenis text, p_slot text, p_pilih text default null, p_harga integer default 0)
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare a uuid := dolan__siapa(p_token); r dolan_akun; h int; b text := p_jenis || '.' || p_slot || '.' || p_pilih;
+begin
+  if a is null then return jsonb_build_object('ok', false, 'kode', 'sesi_habis'); end if;
+  select * into r from dolan_akun where id = a for update;          -- kunci: dua klik tidak bayar dua kali
+  if p_pilih is null then
+    if not exists (select 1 from dolan__rakit() where jenis = p_jenis and slot = p_slot and slot <> 'rangka') then return jsonb_build_object('ok', false, 'kode', 'barang_tak_ada'); end if;
+  else
+    select harga into h from dolan__rakit() where jenis = p_jenis and slot = p_slot and pilih = p_pilih;
+    if h is null then return jsonb_build_object('ok', false, 'kode', 'barang_tak_ada'); end if;
+  end if;
+  if p_slot = 'rangka' then
+    if exists (select 1 from dolan_punya where akun = a and apa = p_jenis) then return jsonb_build_object('ok', false, 'kode', 'sudah_punya'); end if;
+  elsif not exists (select 1 from dolan_punya where akun = a and apa = p_jenis) then return jsonb_build_object('ok', false, 'kode', 'belum_punya'); end if;
+  if p_pilih is not null and not exists (select 1 from dolan_rakit_punya where akun = a and bagian = b) then
+    if p_harga is distinct from h then return jsonb_build_object('ok', false, 'kode', 'harga_berubah'); end if;
+    if r.koin < h then return jsonb_build_object('ok', false, 'kode', 'koin_kurang'); end if;
+    update dolan_akun set koin = koin - h where id = a;
+    insert into dolan_koin_log(akun, jumlah, sebab) values (a, -h, 'rakit:' || b);
+    if p_slot = 'rangka' then insert into dolan_punya(akun, apa) values (a, p_jenis);
+    else insert into dolan_rakit_punya(akun, bagian) values (a, b); end if;
+  end if;
+  if p_slot <> 'rangka' then
+    update dolan_akun set rakit = case when p_pilih is null then rakit #- array[p_jenis, p_slot]
+      else rakit || jsonb_build_object(p_jenis, coalesce(rakit->p_jenis, '{}'::jsonb) || jsonb_build_object(p_slot, p_pilih)) end where id = a;
+  end if;
+  return dolan_rakit(p_token) || jsonb_build_object('akun', dolan__kartu(a));
 end $$;
 
 -- kereta kuda yang ditemukan dan stempel Warga Teladan: tidak bernilai koin, jadi cukup dicatat
@@ -904,15 +1040,15 @@ end $$;
 -- ukuran ruang dalam kotak 0,5 m. sz = garis sekat depan-belakang, sx = garis sekat kiri-kanan di bagian belakang. Sama dengan TIPE di rumah.js
 create or replace function public.dolan__tipe() returns table(id text, no int, harga int, w int, d int, sz int, sx int, maks int)
 language sql immutable set search_path = public, extensions, pg_temp as
-$$ values ('kos', 1, 250, 6, 6, null::int, null::int, 8), ('t36', 2, 1500, 12, 12, 7, null, 25), ('t45', 3, 3000, 15, 12, 7, 7, 60) $$;
+$$ values ('kos', 1, 1000, 6, 6, null::int, null::int, 8), ('t36', 2, 6000, 12, 12, 7, null, 25), ('t45', 3, 15000, 15, 12, 7, 7, 60) $$;
 
 -- lapis: 0 = berdiri di lantai, 1 = tikar (boleh ditindih), 2 = menempel di dinding. Sama dengan PERABOT di rumah.js
 create or replace function public.dolan__perabot() returns table(id text, harga int, w int, d int, lapis int)
 language sql immutable set search_path = public, extensions, pg_temp as
-$$ values ('tikar', 40, 4, 3, 1), ('kursi', 40, 1, 1, 0), ('jam', 50, 1, 1, 2), ('foto', 60, 2, 1, 2), ('tanaman', 80, 1, 1, 0),
-          ('kipas', 90, 1, 1, 0), ('lampu', 110, 1, 1, 0), ('galon', 120, 1, 1, 0), ('kasur', 120, 2, 4, 0), ('meja', 140, 2, 2, 0),
-          ('rak', 150, 2, 1, 0), ('akuarium', 150, 2, 1, 0), ('lemari', 180, 3, 1, 0), ('kompor', 190, 2, 1, 0), ('tv', 200, 2, 1, 0),
-          ('meja_makan', 240, 3, 2, 0), ('dipan', 260, 3, 4, 0), ('sofa', 280, 4, 2, 0), ('kulkas', 300, 1, 1, 0), ('karaoke', 400, 2, 1, 0) $$;
+$$ values ('tikar', 40, 4, 3, 1), ('kursi', 60, 1, 1, 0), ('jam', 150, 1, 1, 2), ('foto', 200, 2, 1, 2), ('tanaman', 300, 1, 1, 0),
+          ('kipas', 400, 1, 1, 0), ('lampu', 500, 1, 1, 0), ('galon', 600, 1, 1, 0), ('kasur', 700, 2, 4, 0), ('meja', 800, 2, 2, 0),
+          ('rak', 900, 2, 1, 0), ('akuarium', 1000, 2, 1, 0), ('lemari', 1200, 3, 1, 0), ('kompor', 1400, 2, 1, 0), ('tv', 1600, 2, 1, 0),
+          ('meja_makan', 1900, 3, 2, 0), ('dipan', 2200, 3, 4, 0), ('sofa', 2600, 4, 2, 0), ('kulkas', 3000, 1, 1, 0), ('karaoke', 4500, 2, 1, 0) $$;
 
 -- null = tata letak sah; selain itu kode salahnya
 create or replace function public.dolan__rumah_cek(p_akun uuid, p_tipe text, p_isi jsonb) returns text
@@ -1076,6 +1212,235 @@ begin
       'aku', (select jsonb_build_object('urut', urut, 'koin', koin, 'misi', misi) from p where akun = a),
       'lalu', (select jsonb_build_object('nama', nama, 'koin', koin) from dolan__papan_antara(senin - interval '7 days', senin) where urut = 1),
       'sisa', extract(epoch from senin + interval '7 days' - now())::int));
+end $$;
+
+-- ---------- HP dalam game: teman dan Ojek Dolan (hp.js) ----------
+-- Teman hanya jadi kalau dua-duanya setuju. Tidak ada chat. Posisi pemain tidak disimpan, kecuali satu titik
+-- yang diberikan sendiri waktu menjawab "Boleh", dan titik itu hangus dalam 2 menit.
+
+-- Tahun lahir tidak disimpan, hanya cukup umur atau belum. Hanya tahun yang ditanya, jadi yang ulang tahun ke-18
+-- tahun ini dianggap belum. Jawaban tidak bisa diganti; yang belum cukup umur boleh mengisi lagi setahun kemudian.
+create or replace function public.dolan_umur(p_token text, p_tahun integer)
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare a uuid := dolan__siapa(p_token); th int := extract(year from dolan__hari());
+begin
+  if a is null then return jsonb_build_object('ok', false, 'kode', 'sesi_habis'); end if;
+  if p_tahun is null or p_tahun < th - 110 or p_tahun > th - 3 then return jsonb_build_object('ok', false, 'kode', 'tahun_salah'); end if;
+  update dolan_akun set dewasa = (th - p_tahun > 18), umur_dicek = dolan__hari()
+    where id = a and (dewasa is null or (not dewasa and umur_dicek <= dolan__hari() - 365));
+  return dolan__hp(a);
+end $$;
+
+-- syarat fitur teman; null = boleh. Alasannya hanya ditunjukkan ke pemilik akun
+create or replace function public.dolan__kontak_kode(p_akun uuid) returns text
+language sql stable security definer set search_path = public, extensions, pg_temp as
+$$ select case when dewasa is null then 'umur_kosong' when not dewasa then 'umur_belum'
+               when dibuat > now() - interval '7 days' or misi_beres < 10 then 'akun_baru' end
+     from dolan_akun where id = p_akun $$;
+
+create or replace function public.dolan__ojek_gratis(p_akun uuid) returns boolean
+language sql stable security definer set search_path = public, extensions, pg_temp as
+$$ select not exists (select 1 from dolan_koin_log where akun = p_akun and sebab like 'ojekdolan:%'
+     and waktu >= dolan__hari()::timestamp at time zone 'Asia/Jakarta') $$;
+
+create or replace function public.dolan__berteman(p_a uuid, p_b uuid) returns boolean
+language sql stable security definer set search_path = public, extensions, pg_temp as
+$$ select exists (select 1 from dolan_teman where a = least(p_a, p_b) and b = greatest(p_a, p_b) and status = 'teman') $$;
+
+-- koin yang dikirim ("kirim") atau diterima ("terima") dari teman hari ini
+create or replace function public.dolan__koin_teman(p_akun uuid, p_arah text) returns integer
+language sql stable security definer set search_path = public, extensions, pg_temp as
+$$ select coalesce(sum(abs(jumlah)), 0)::int from dolan_koin_log where akun = p_akun and sebab like p_arah || ':%'
+     and waktu >= dolan__hari()::timestamp at time zone 'Asia/Jakarta' $$;
+
+-- semua isi layar HP. "ruang" = nama ruang rahasia tempat seorang pemain menyiarkan posisinya; hanya temannya yang diberi tahu
+create or replace function public.dolan__hp(p_akun uuid) returns jsonb
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select jsonb_build_object('ok', true, 'akun', dolan__kartu(p_akun), 'kunci', dolan__kontak_kode(p_akun),
+    'hari', floor(extract(epoch from now() - r.dibuat) / 86400), 'ganggu', r.jangan_ganggu, 'ruang', r.ruang,
+    'gratis', dolan__ojek_gratis(p_akun), 'kirim', 50 - dolan__koin_teman(p_akun, 'kirim'),
+    'teman', (select coalesce(jsonb_agg(jsonb_build_object('nama', y.nama, 'online', y.aktif, 'ruang', case when y.aktif then y.ruang end) order by y.aktif desc, y.nama), '[]')
+       from (select x.nama, x.ruang, (not x.jangan_ganggu and coalesce(x.terlihat > now() - interval '110 seconds', false)) as aktif from dolan_teman t
+             join dolan_akun x on x.id = case when t.a = p_akun then t.b else t.a end where p_akun in (t.a, t.b) and t.status = 'teman') y),
+    'masuk', (select coalesce(jsonb_agg(x.nama order by t.waktu), '[]') from dolan_teman t join dolan_akun x on x.id = t.dari
+       where p_akun in (t.a, t.b) and t.dari <> p_akun and t.status = 'minta' and t.waktu > now() - interval '14 days'),
+    'keluar', (select coalesce(jsonb_agg(x.nama order by t.waktu), '[]') from dolan_teman t join dolan_akun x on x.id = case when t.a = p_akun then t.b else t.a end
+       where t.dari = p_akun and t.status <> 'teman' and t.waktu > now() - interval '14 days'), -- yang ditolak tetap tampak menunggu
+    'blokir', (select coalesce(jsonb_agg(x.nama order by x.nama), '[]') from dolan_blokir q join dolan_akun x on x.id = q.siapa where q.akun = p_akun),
+    'jemput', (select coalesce(jsonb_agg(jsonb_build_object('id', j.id, 'nama', x.nama) order by j.id), '[]') from dolan_jemput j join dolan_akun x on x.id = j.dari
+       where j.ke = p_akun and j.status = 'minta' and j.sampai > now()),
+    'tumpang', (select jsonb_build_object('id', j.id, 'nama', x.nama, 'status', j.status, 'sisa', ceil(extract(epoch from j.sampai - now()))) from dolan_jemput j join dolan_akun x on x.id = j.ke
+       where j.dari = p_akun and j.status in ('minta', 'boleh', 'tolak') and j.sampai > now() order by j.id desc limit 1))
+  from dolan_akun r where r.id = p_akun $$;
+
+-- dipanggil berkala selama bermain: tanda masih online, sekaligus mengambil kabar baru
+create or replace function public.dolan_hp(p_token text)
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare a uuid := dolan__siapa(p_token);
+begin
+  if a is null then return jsonb_build_object('ok', false, 'kode', 'sesi_habis'); end if;
+  update dolan_akun set terlihat = now(), ruang = coalesce(ruang, encode(gen_random_bytes(16), 'hex')) where id = a;
+  return dolan__hp(a);
+end $$;
+
+create or replace function public.dolan_ganggu(p_token text, p_jangan boolean)
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare a uuid := dolan__siapa(p_token);
+begin
+  if a is null then return jsonb_build_object('ok', false, 'kode', 'sesi_habis'); end if;
+  update dolan_akun set jangan_ganggu = coalesce(p_jangan, false) where id = a;
+  return dolan__hp(a);
+end $$;
+
+-- Nama yang tidak ada, belum cukup umur, akun baru, dan yang memblokir dijawab sama, supaya tidak bisa dipakai mencari tahu.
+create or replace function public.dolan_teman_minta(p_token text, p_nama text)
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+#variable_conflict use_variable
+declare a uuid := dolan__siapa(p_token); b uuid; k text; t dolan_teman;
+begin
+  if a is null then return jsonb_build_object('ok', false, 'kode', 'sesi_habis'); end if;
+  k := dolan__kontak_kode(a);
+  if k is not null then return jsonb_build_object('ok', false, 'kode', k); end if;
+  perform 1 from dolan_akun where id = a for update;                -- dua perangkat tidak melewati batas
+  if (select count(*) from dolan_koin_log where akun = a and sebab = 'cari teman' and waktu > now() - interval '1 day') >= 20 then
+    return jsonb_build_object('ok', false, 'kode', 'teman_sering');
+  end if;
+  insert into dolan_koin_log(akun, jumlah, sebab) values (a, 0, 'cari teman'); -- nama yang salah juga dihitung, supaya nama orang tidak bisa ditebak-tebak
+  select id into b from dolan_akun where nama_kunci = lower(btrim(regexp_replace(coalesce(p_nama, ''), '\s+', ' ', 'g')));
+  if b = a then return jsonb_build_object('ok', false, 'kode', 'teman_sendiri'); end if;
+  if b is null or dolan__kontak_kode(b) is not null or exists (select 1 from dolan_blokir where (akun = b and siapa = a) or (akun = a and siapa = b)) then
+    return jsonb_build_object('ok', false, 'kode', 'teman_tak_bisa');
+  end if;
+  select * into t from dolan_teman where dolan_teman.a = least(a, b) and dolan_teman.b = greatest(a, b) for update;
+  if t.status = 'teman' then return jsonb_build_object('ok', false, 'kode', 'teman_sudah'); end if;
+  if t.status = 'minta' and t.dari = b and t.waktu > now() - interval '14 days' then return dolan_teman_jawab(p_token, p_nama, 'terima'); end if; -- dia sudah minta duluan: dua-duanya setuju
+  if t.dari = a and t.waktu > now() - interval '14 days' then return dolan__hp(a); end if; -- sudah diminta; ditolak pun tidak diberitahukan
+  if (select count(*) from dolan_teman x where a in (x.a, x.b) and x.status = 'teman') >= 50 then return jsonb_build_object('ok', false, 'kode', 'teman_penuh'); end if;
+  insert into dolan_teman(a, b, dari) values (least(a, b), greatest(a, b), a)
+    on conflict on constraint dolan_teman_pkey do update set dari = excluded.dari, status = 'minta', waktu = now();
+  return dolan__hp(a);
+end $$;
+
+-- p_apa: terima, tolak, hapus, blokir, buka (batal blokir)
+create or replace function public.dolan_teman_jawab(p_token text, p_nama text, p_apa text)
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+#variable_conflict use_variable
+declare a uuid := dolan__siapa(p_token); b uuid; k text;
+begin
+  if a is null then return jsonb_build_object('ok', false, 'kode', 'sesi_habis'); end if;
+  select id into b from dolan_akun where nama_kunci = lower(btrim(regexp_replace(coalesce(p_nama, ''), '\s+', ' ', 'g')));
+  if b is null or b = a then return jsonb_build_object('ok', false, 'kode', 'teman_tak_bisa'); end if;
+  if p_apa = 'terima' then
+    k := dolan__kontak_kode(a);
+    if k is not null then return jsonb_build_object('ok', false, 'kode', k); end if;
+    if exists (select 1 from unnest(array[a, b]) s(id) where (select count(*) from dolan_teman x where s.id in (x.a, x.b) and x.status = 'teman') >= 50) then
+      return jsonb_build_object('ok', false, 'kode', 'teman_penuh');
+    end if;
+    update dolan_teman t set status = 'teman', waktu = now()
+      where t.a = least(a, b) and t.b = greatest(a, b) and t.dari = b and t.status = 'minta' and t.waktu > now() - interval '14 days';
+    if not found then return jsonb_build_object('ok', false, 'kode', 'teman_tak_bisa'); end if;
+  elsif p_apa = 'tolak' then
+    update dolan_teman t set status = 'tolak' where t.a = least(a, b) and t.b = greatest(a, b) and t.dari = b and t.status = 'minta';
+  elsif p_apa in ('hapus', 'blokir') then
+    if p_apa = 'blokir' then insert into dolan_blokir(akun, siapa) values (a, b) on conflict do nothing; end if;
+    delete from dolan_teman t where t.a = least(a, b) and t.b = greatest(a, b) and (p_apa = 'blokir' or t.status = 'teman');
+    if found then update dolan_akun set ruang = encode(gen_random_bytes(16), 'hex') where id in (a, b); end if; -- ruang lama ditinggal, jadi posisi tidak bisa diintip lagi
+    delete from dolan_jemput where (dari = a and ke = b) or (dari = b and ke = a);
+  elsif p_apa = 'buka' then
+    delete from dolan_blokir where akun = a and siapa = b;
+  else return jsonb_build_object('ok', false, 'kode', 'isian_salah');
+  end if;
+  return dolan__hp(a);
+end $$;
+
+-- kirim koin ke teman: paling banyak 50 sehari, dan yang menerima juga paling banyak 50 sehari
+create or replace function public.dolan_koin_kirim(p_token text, p_nama text, p_jumlah integer)
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare s uuid := dolan__siapa(p_token); r dolan_akun; saya dolan_akun; k text;
+begin
+  if s is null then return jsonb_build_object('ok', false, 'kode', 'sesi_habis'); end if;
+  k := dolan__kontak_kode(s);
+  if k is not null then return jsonb_build_object('ok', false, 'kode', k); end if;
+  if p_jumlah is null or p_jumlah < 1 or p_jumlah > 50 then return jsonb_build_object('ok', false, 'kode', 'kirim_batas'); end if;
+  select * into r from dolan_akun where nama_kunci = lower(btrim(coalesce(p_nama, '')));
+  if r.id is null or not dolan__berteman(s, r.id) then return jsonb_build_object('ok', false, 'kode', 'teman_tak_bisa'); end if;
+  perform 1 from dolan_akun where id in (s, r.id) order by id for update; -- urutan tetap, supaya dua kiriman berlawanan tidak saling kunci
+  select * into saya from dolan_akun where id = s;
+  if dolan__koin_teman(s, 'kirim') + p_jumlah > 50 then return jsonb_build_object('ok', false, 'kode', 'kirim_batas'); end if;
+  if dolan__koin_teman(r.id, 'terima') + p_jumlah > 50 then return jsonb_build_object('ok', false, 'kode', 'terima_batas'); end if;
+  if saya.koin < p_jumlah then return jsonb_build_object('ok', false, 'kode', 'koin_kurang'); end if;
+  update dolan_akun set koin = koin - p_jumlah where id = s;
+  update dolan_akun set koin = koin + p_jumlah where id = r.id;
+  insert into dolan_koin_log(akun, jumlah, sebab) values (s, -p_jumlah, 'kirim:' || r.nama), (r.id, p_jumlah, 'terima:' || saya.nama);
+  return dolan__hp(s);
+end $$;
+
+-- 10 koin, gratis sekali sehari (WIB). false = koin kurang
+create or replace function public.dolan__ojek_bayar(p_akun uuid, p_ke text) returns boolean
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare r dolan_akun; h int;
+begin
+  select * into r from dolan_akun where id = p_akun for update;
+  h := case when dolan__ojek_gratis(p_akun) then 0 else 10 end;
+  if r.koin < h then return false; end if;
+  update dolan_akun set koin = koin - h where id = p_akun;
+  insert into dolan_koin_log(akun, jumlah, sebab) values (p_akun, -h, 'ojekdolan:' || p_ke);
+  return true;
+end $$;
+
+create or replace function public.dolan_ojek(p_token text, p_tempat text)
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare a uuid := dolan__siapa(p_token); t dolan_tempat;
+begin
+  if a is null then return jsonb_build_object('ok', false, 'kode', 'sesi_habis'); end if;
+  select * into t from dolan_tempat where nama = p_tempat and ojek;
+  if t.nama is null then return jsonb_build_object('ok', false, 'kode', 'tempat_tak_ada'); end if;
+  if not dolan__ojek_bayar(a, t.nama) then return jsonb_build_object('ok', false, 'kode', 'koin_kurang'); end if;
+  return dolan__hp(a) || jsonb_build_object('x', t.x, 'z', t.z);
+end $$;
+
+-- ojek ke teman: minta, temannya menjawab "Boleh" sambil memberi satu titik, lalu titik itu bisa dipakai sekali dalam 2 menit
+create or replace function public.dolan_jemput_minta(p_token text, p_nama text)
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare a uuid := dolan__siapa(p_token); r dolan_akun;
+begin
+  if a is null then return jsonb_build_object('ok', false, 'kode', 'sesi_habis'); end if;
+  perform 1 from dolan_akun where id = a for update;
+  select * into r from dolan_akun where nama_kunci = lower(btrim(coalesce(p_nama, '')));
+  if r.id is null or not dolan__berteman(a, r.id) then return jsonb_build_object('ok', false, 'kode', 'teman_tak_bisa'); end if;
+  if r.jangan_ganggu or r.terlihat is null or r.terlihat < now() - interval '110 seconds' then return jsonb_build_object('ok', false, 'kode', 'teman_sibuk'); end if;
+  if exists (select 1 from dolan_jemput where dari = a and ke = r.id and status in ('minta', 'boleh') and sampai > now()) then return dolan__hp(a); end if;
+  delete from dolan_jemput where dibuat < now() - interval '1 day';
+  if (select count(*) from dolan_jemput where dari = a and ke = r.id and dibuat > now() - interval '1 hour') >= 5 then
+    return jsonb_build_object('ok', false, 'kode', 'teman_sering');
+  end if;
+  insert into dolan_jemput(dari, ke) values (a, r.id);
+  return dolan__hp(a);
+end $$;
+
+create or replace function public.dolan_jemput_jawab(p_token text, p_id bigint, p_boleh boolean, p_x double precision default null, p_z double precision default null)
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare a uuid := dolan__siapa(p_token);
+begin
+  if a is null then return jsonb_build_object('ok', false, 'kode', 'sesi_habis'); end if;
+  if p_boleh and not coalesce(abs(p_x) < 20000 and abs(p_z) < 20000, false) then return jsonb_build_object('ok', false, 'kode', 'isian_salah'); end if;
+  update dolan_jemput set status = case when p_boleh then 'boleh' else 'tolak' end, x = case when p_boleh then p_x end, z = case when p_boleh then p_z end,
+      sampai = now() + interval '2 minutes'
+    where id = p_id and ke = a and status = 'minta' and sampai > now();
+  if not found then return jsonb_build_object('ok', false, 'kode', 'jemput_lewat'); end if;
+  return dolan__hp(a);
+end $$;
+
+create or replace function public.dolan_jemput_naik(p_token text, p_id bigint)
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare a uuid := dolan__siapa(p_token); j dolan_jemput;
+begin
+  if a is null then return jsonb_build_object('ok', false, 'kode', 'sesi_habis'); end if;
+  select * into j from dolan_jemput where id = p_id and dari = a and status = 'boleh' and sampai > now() for update;
+  if j.id is null or not dolan__berteman(a, j.ke) then return jsonb_build_object('ok', false, 'kode', 'jemput_lewat'); end if;
+  if not dolan__ojek_bayar(a, 'teman') then return jsonb_build_object('ok', false, 'kode', 'koin_kurang'); end if;
+  delete from dolan_jemput where id = j.id;                          -- titiknya tidak disimpan lebih lama
+  return dolan__hp(a) || jsonb_build_object('x', j.x, 'z', j.z);
 end $$;
 
 -- ---------- izin: hanya fungsi publik yang boleh dipanggil browser ----------

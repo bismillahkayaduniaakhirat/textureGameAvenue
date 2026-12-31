@@ -29,6 +29,11 @@ export const AREA_KODIM = [
   ...Object.entries(PAGAR).map(([id, p]) => ({ id, nama: YN, p: pita(p, 0.55) })),
 ];
 
+export const palemRaja = (isi, Q, x, z, h) => { // palem raja: batang pucat, pelepah melengkung
+  isi(Q, 'polos', G.cyl(0.17, 0.27, h, 9), '#b3ab9b', x, h / 2, z); isi(Q, 'polos', G.cyl(0.13, 0.19, 1.2, 9), '#6f9a4b', x, h + 0.5, z);
+  for (let i = 0; i < 11; i++) { const a = i / 11 * PI * 2 + x, s = i % 2 ? 0.45 : 0.05, c = i % 2 ? '#4f8a3c' : '#437a35'; let r = 0, y = h + 1; for (let k = 0; k < 3; k++) { const e = s + 0.35 - k * 0.62, L = 1.15; isi(Q, 'polos', G.flat(L + 0.1, 0.05, [0.5, 0.85, 0.5][k]), c, x + cos(a) * (r + cos(e) * L / 2), y + sin(e) * L / 2, z - sin(a) * (r + cos(e) * L / 2), 0, a, e); r += cos(e) * L; y += sin(e) * L; } }
+};
+
 export function createKodim(H) {
   const { bingkai, padat, lingkar, lantai, kotak, isi, jadi, datar, semak, bunga, atap, papan, tulis, pohon, canvasTex, lam, acak, solid } = H;
   const S = { potong: () => false, buat: {} };
@@ -62,10 +67,7 @@ export function createKodim(H) {
   };
   // cemara norfolk: tajuk bertingkat-tingkat, ramping
   const cemara = (Q, x, z, h, c = '#35603a') => { isi(Q, 'polos', G.cyl(0.07, 0.24, h, 7), '#6d5a45', x, h / 2, z); const n = ceil(h / 0.95); for (let i = 0; i < n; i++) { const k = i / n, r = (1 - k) * h * 0.17 + 0.25; isi(Q, 'polos', new THREE.ConeGeometry(r, 0.42 + r * 0.16, 8), i % 2 ? c : '#417046', x, h * 0.14 + k * h * 0.86, z, 0, i * 0.5); } };
-  const palem = (Q, x, z, h) => { // palem raja: batang pucat, pelepah melengkung
-    isi(Q, 'polos', G.cyl(0.17, 0.27, h, 9), '#b3ab9b', x, h / 2, z); isi(Q, 'polos', G.cyl(0.13, 0.19, 1.2, 9), '#6f9a4b', x, h + 0.5, z);
-    for (let i = 0; i < 11; i++) { const a = i / 11 * PI * 2 + x, s = i % 2 ? 0.45 : 0.05, c = i % 2 ? '#4f8a3c' : '#437a35'; let r = 0, y = h + 1; for (let k = 0; k < 3; k++) { const e = s + 0.35 - k * 0.62, L = 1.15; isi(Q, 'polos', G.flat(L + 0.1, 0.05, [0.5, 0.85, 0.5][k]), c, x + cos(a) * (r + cos(e) * L / 2), y + sin(e) * L / 2, z - sin(a) * (r + cos(e) * L / 2), 0, a, e); r += cos(e) * L; y += sin(e) * L; } }
-  };
+  const palem = (...a) => palemRaja(isi, ...a);
   const bendera = (Q, x, y, z, h, ry = 0) => { // merah di atas putih
     isi(Q, 'polos', G.cyl(0.045, 0.08, h, 8), '#eef0ee', x, y + h / 2, z); isi(Q, 'polos', G.ball(0.11, 8), '#d9b23c', x, y + h + 0.08, z);
     for (let i = 0; i < 4; i++) for (const [c, d] of [['#d3222a', 0.62], ['#fbfaf6', 0]]) kotak(Q, 'polos', c, x + (0.36 + i * 0.6) * cos(ry), y + h - 1.4 + d + sin(i * 1.7) * 0.06, z - (0.36 + i * 0.6) * sin(ry), 0.64, 0.62, 0.05, ry + (i % 2 ? 0.16 : -0.16));

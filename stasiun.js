@@ -12,6 +12,7 @@ const { PI, sin, cos, abs, min, max, hypot, atan2 } = Math;
 // bingkai gedung: titik tengah muka balai; bingkai monumen: tengah alas lokomotif. n = arah depan
 const PUSAT = [322, -355.8], ALAS = [304.5, -349], FX = -1, FZ = 0.0482, HH = atan2(FX, FZ), SS = sin(HH), CC = cos(HH);
 const dunia = ([ox, oz], l) => { const p = []; for (let i = 0; i < l.length; i += 2) p.push(ox + l[i] * CC + l[i + 1] * SS, oz - l[i] * SS + l[i + 1] * CC); return p; };
+export const MUKA_STASIUN = (x, z) => [...dunia(PUSAT, [x, z]), HH]; // titik di depan balai: x ke kanan pemandang, z menjauh dari pintu; lalu arah menjauh
 // letak melintang (z lokal): rel 1 di -22,2 dan rel 2 di -29,5; badan kereta 1,45 m ke tiap sisi
 const REL1 = -22.2, REL2 = -29.5, TEPI = REL1 + 1.68, PULAU = [REL2 + 1.68, REL1 - 1.68], TENGAH = (PULAU[0] + PULAU[1]) / 2;
 const Y1 = 0.3, Y2 = 0.96; // tinggi lantai balai dan tinggi peron

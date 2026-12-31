@@ -46,6 +46,7 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
     <div id="clock">18:00</div>
     <button id="coins" title="Dompet koin"><span class="coinIcon">◉</span><span id="coinVal">0</span></button>
     <div id="aku"></div>
+    <button id="btnHp" title="Buka HP (H)">📱 HP<b id="hpAda" class="hidden"></b></button>
   </div>
   <button id="radarWrap" title="Buka peta (M)"><canvas id="radar" width="160" height="160"></canvas><span class="radarTag">Peta</span></button>
   <div id="areaName"></div>
@@ -82,7 +83,7 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
     <button id="btnSapa" class="act"><i>👋</i>Sapa</button>
     <button id="btnEmote" class="act"><i>😊</i>Emote</button>
   </div>
-  <div id="keysHint">WASD gerak · Shift lari · Space lompat · F naik/turun kendaraan · E ngobrol · M peta · Q sapa · 1-4 emote · Geser mouse putar kamera · Scroll zoom</div>
+  <div id="keysHint">WASD gerak · Shift lari · Space lompat · F naik/turun kendaraan · E ngobrol · M peta · H HP · Q sapa · 1-4 emote · Geser mouse putar kamera · Scroll zoom</div>
 </div>
 
 <!-- Search across every shop -->
@@ -141,6 +142,18 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
   <p class="muted">Admin memeriksa dulu. Kalau disetujui, nama toko dan nomor WhatsApp ini terlihat oleh semua pemain.</p>
   <button id="ajKirim" class="full">Kirim pengajuan</button>
   <button class="ghost full" data-tkclose="aju">Batal</button>
+</div></div>
+<div id="iklan" class="modal hidden"><div class="card wide">
+  <div class="tag">PASANG IKLAN</div><h2>Kenalkan usahamu di Dolan Kediri</h2>
+  <table id="igTarif" class="igTabel"></table>
+  <label class="isian"><span>Nama usaha</span><input id="igNama" maxlength="60" autocomplete="organization"></label>
+  <label class="isian"><span>Yang diminati</span><select id="igPaket"></select></label>
+  <label class="isian"><span>Ukuran usaha</span><select id="igUkuran"><option>UMKM</option><option>merek besar</option></select></label>
+  <label class="isian"><span>Nomor WhatsApp</span><input id="igWa" type="tel" maxlength="20" autocomplete="tel" placeholder="081234567890"></label>
+  <label class="isian"><span>Catatan (boleh kosong)</span><textarea id="igNote" rows="2" maxlength="300"></textarea></label>
+  <p class="muted">Nomor ini hanya dilihat admin. Belum ada yang dibayar di sini: admin menghubungimu dulu lewat WhatsApp.</p>
+  <button id="igKirim" class="full">Kirim permintaan</button>
+  <button class="ghost full" data-tkclose="iklan">Tutup</button>
 </div></div>
 <div id="lapak" class="modal hidden"><div class="card wide">
   <div class="tag">BELANJA</div><h2 id="lpJudul">Tokoku</h2>
@@ -242,10 +255,12 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
   <button id="dpAjak" class="ghost full hidden">Ajak teman, dapat koin</button>
   <button id="dpPesan" class="ghost full hidden">Pesananku</button>
   <button id="dpToko" class="ghost full">Tokoku dan pengajuan</button>
+  <button id="dpIklan" class="ghost full">Pasang iklan</button>
   <button id="dpAdmin" class="ghost full hidden">Panel admin</button>
   <button id="dpPapan" class="ghost full">Papan juara</button>
   <button id="dpMasuk" class="ghost full"></button>
   <button id="dpTutup" class="ghost full">Tutup</button>
+  <p class="muted dpKecil"><a href="privasi.html" target="_blank" rel="noopener">Privasi</a><button id="dpHapus" class="link hidden">Hapus akun</button></p>
 </div></div>
 <div id="papan" class="modal hidden"><div class="card">
   <div class="tag">PAPAN JUARA</div><h2>Paling rajin di Kediri</h2>
@@ -268,11 +283,13 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
   <div id="ajTeman"></div>
   <p id="ajDari"></p>
   <div id="ajForm" class="hidden"><label for="ajInput">Kamu diajak teman? Isi kodenya, paling lambat 24 jam sejak akunmu dibuat.</label><div class="row"><input id="ajInput" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Kode teman"><button id="ajPasang">Pasang</button></div></div>
-  <details><summary>Aturannya</summary><p>Tahap 1: temanmu menyelesaikan 5 misi berbeda di 2 hari berbeda, total 20 menit di dalam misi. Tahap 2: 15 misi di 5 hari berbeda. Tiap tahap dibayar paling banyak 3 teman per hari dan 20 per bulan. Sisanya antre, tidak hangus. Koin hanya berlaku di dalam game.</p></details>
+  <details><summary>Aturannya</summary><p>Tahap 1: temanmu menyelesaikan 5 misi berbeda di 2 hari berbeda, total 20 menit di dalam misi. Tahap 2: 15 misi di 5 hari berbeda. Tiap tahap dibayar paling banyak 3 teman per hari dan 5 per bulan. Sisanya antre, tidak hangus. Koin hanya berlaku di dalam game.</p></details>
   <button id="ajTutup" class="ghost full">Tutup</button>
 </div></div>
 
 <!-- Rumah di Griya Panji Asri (rumah.js) -->
+<button id="bzDekat" class="hidden"><span></span><small>[E]</small></button>
+<button id="igDekat" class="hidden"><span>Pasang iklan di sini</span><small>[E]</small></button>
 <button id="rmDekat" class="hidden"><span></span><small>[E]</small></button>
 <div id="rumahHud" class="hidden">
   <div id="rmLayar" class="hidden"></div>
@@ -349,10 +366,19 @@ if (self === top && matchMedia('(pointer:coarse)').matches) {
   <input id="akNama" maxlength="16" placeholder="Nama (3-16 huruf)" autocomplete="username" autocapitalize="off" spellcheck="false" aria-label="Nama">
   <input id="akKode" class="hidden" maxlength="14" placeholder="Kode pemulihan: XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Kode pemulihan">
   <div id="akSandiBox"><input id="akSandi" type="password" maxlength="64" aria-label="Password"><button id="akMata" type="button">Lihat</button></div>
+  <div id="akTahunBox"><input id="akTahun" inputmode="numeric" maxlength="4" placeholder="Tahun lahir" autocomplete="off" aria-label="Tahun lahir"><p class="muted">Tahunnya tidak disimpan. Dipakai sekali untuk menentukan fitur yang cocok.</p></div>
+  <p id="akPriv" class="muted">Dengan mendaftar kamu setuju dengan <a href="privasi.html" target="_blank" rel="noopener">kebijakan privasi</a> kami.</p>
   <div id="akBesar" class="hidden"></div>
   <p id="akMsg" class="muted" role="status" aria-live="polite"></p>
   <div class="row"><button id="akBatal" class="ghost">Batal</button><button id="akGo"></button></div>
   <button id="akLupa" class="link">Lupa password?</button><button id="akBalik" class="link hidden">Kembali ke Masuk</button>
+</div></div>
+
+<!-- HP dalam game (hp.js) -->
+<div id="hp" class="modal hidden"><div id="hpBadan" role="dialog" aria-label="HP">
+  <div id="hpAtas"><span id="hpJam"></span><b id="hpJudul"></b><span>Dolan</span></div>
+  <div id="hpIsi"></div>
+  <div id="hpBawah"><button id="hpKembali">Kembali</button><button id="hpBeranda">Beranda</button><button id="hpTutup">Tutup HP</button></div>
 </div></div>
 
 <!-- Yes/no box (in-page: native confirm() is blocked in some in-app browsers) -->

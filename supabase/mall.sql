@@ -45,7 +45,7 @@ create unique index if not exists game_shops_unit on public.game_shops (lantai, 
 create table if not exists public.dolan_aju (
   id        bigint generated always as identity primary key,
   akun      uuid not null references public.dolan_akun(id) on delete cascade,
-  jenis     text not null check (jenis in ('mall', 'jalan', 'lapor')), -- lapor = data peta salah, toko pindah atau tutup
+  jenis     text not null check (jenis in ('mall', 'jalan', 'lapor', 'iklan')), -- lapor = data peta salah, toko pindah atau tutup; iklan = minta pasang iklan
   nama      text not null check (char_length(nama) between 2 and 60),
   kategori  text,
   deskripsi text,
@@ -65,6 +65,8 @@ create table if not exists public.dolan_aju (
   diputus   timestamptz,
   oleh      uuid references public.dolan_akun(id) on delete set null
 );
+alter table public.dolan_aju drop constraint if exists dolan_aju_jenis_check;
+alter table public.dolan_aju add constraint dolan_aju_jenis_check check (jenis in ('mall', 'jalan', 'lapor', 'iklan'));
 create index if not exists dolan_aju_akun on public.dolan_aju (akun, dibuat desc);
 create index if not exists dolan_aju_antre on public.dolan_aju (dibuat) where status = 'tunggu';
 
@@ -89,6 +91,14 @@ create index if not exists dolan_pesanan_akun on public.dolan_pesanan (akun, dib
 create index if not exists dolan_pesanan_toko on public.dolan_pesanan (toko, status, dibuat desc);
 create index if not exists dolan_pesanan_antre on public.dolan_pesanan (akun, diputus) where status = 'dibayar' and cair is null and koin > 0;
 
+-- stan bazar malam: toko mana ikut pada malam apa
+create table if not exists public.dolan_bazar (
+  malam  date not null,
+  toko   bigint not null references public.game_shops(id) on delete cascade,
+  dibuat timestamptz not null default now(),
+  primary key (malam, toko)
+);
+alter table public.dolan_bazar  enable row level security;
 alter table public.dolan_pesanan enable row level security;
 alter table public.dolan_admin  enable row level security;
 alter table public.dolan_lantai enable row level security;
@@ -97,7 +107,7 @@ alter table public.dolan_aju    enable row level security;
 do $$
 declare t text; r text;
 begin
-  foreach t in array array['dolan_admin', 'dolan_lantai', 'dolan_aju', 'dolan_pesanan'] loop
+  foreach t in array array['dolan_admin', 'dolan_lantai', 'dolan_aju', 'dolan_pesanan', 'dolan_bazar'] loop
     execute format('revoke all on public.%I from public', t);
     foreach r in array array['anon', 'authenticated'] loop
       if exists (select 1 from pg_roles where rolname = r) then execute format('revoke all on public.%I from %I', t, r); end if;
@@ -147,7 +157,7 @@ declare a uuid := dolan__siapa(p_token); j text := p_data->>'jenis'; n text := d
         l smallint; u smallint; la double precision; lo double precision; i bigint;
 begin
   if a is null then return jsonb_build_object('ok', false, 'kode', 'sesi_habis'); end if;
-  if j is null or j not in ('mall', 'jalan', 'lapor') then return jsonb_build_object('ok', false, 'kode', 'isian_salah'); end if;
+  if j is null or j not in ('mall', 'jalan', 'lapor', 'iklan') then return jsonb_build_object('ok', false, 'kode', 'isian_salah'); end if;
   if n is null or char_length(n) < 2 then return jsonb_build_object('ok', false, 'kode', 'nama_toko'); end if;
   if j <> 'lapor' and w is null then return jsonb_build_object('ok', false, 'kode', 'wa_salah'); end if;
   begin
@@ -160,6 +170,8 @@ begin
     if l is null or u is null or u < 1 or not exists (select 1 from dolan_lantai where no = l and u <= unit) then return jsonb_build_object('ok', false, 'kode', 'unit_salah'); end if;
     if exists (select 1 from game_shops s where s.lantai = l and s.unit = u and game_shop_open(s)) then return jsonb_build_object('ok', false, 'kode', 'unit_terisi'); end if;
     la := null; lo := null;
+  elsif j = 'iklan' then
+    l := null; u := null; la := null; lo := null;
   else
     l := null; u := null;
     if la is null or lo is null or not (la between -7.90 and -7.75 and lo between 111.93 and 112.10) then return jsonb_build_object('ok', false, 'kode', 'titik_salah'); end if;
@@ -250,7 +262,9 @@ begin
       from dolan_aju j join dolan_akun k on k.id = j.akun where j.status = 'tunggu' order by j.dibuat limit 100) x), '[]'::jsonb),
     'riwayat', coalesce((select jsonb_agg(to_jsonb(x)) from (select j.id, j.jenis, j.nama, j.lantai, j.unit, j.status, j.alasan, j.diputus, k.nama as akun
       from dolan_aju j join dolan_akun k on k.id = j.akun where j.status in ('setuju', 'tolak') order by j.diputus desc limit 30) x), '[]'::jsonb),
-    'toko', coalesce((select jsonb_agg(to_jsonb(x)) from (select s.id, s.name, s.address, s.lantai, s.unit, s.active, s.paid_until, k.nama as akun
+    'toko', coalesce((select jsonb_agg(to_jsonb(x)) from (select s.id, s.name, s.address, s.lantai, s.unit, s.active, s.paid_until, k.nama as akun,
+        (select e.sampai from dolan_event e where e.id = 'sponsor_' || s.id and dolan__event_buka(e.id)) as sponsor,
+        exists (select 1 from dolan_bazar b where b.toko = s.id and b.malam = dolan__bazar_malam()) as bazar
       from game_shops s left join dolan_akun k on k.id = s.pemilik order by s.active desc, s.id desc limit 300) x), '[]'::jsonb));
 end $$;
 
@@ -272,7 +286,7 @@ begin
     if not found then return jsonb_build_object('ok', false, 'kode', 'unit_salah'); end if;
     update game_shops s set active = false where s.lantai = j.lantai and s.unit = u and s.active and not game_shop_open(s); -- masa sewanya sudah lewat
   end if;
-  if j.jenis <> 'lapor' then
+  if j.jenis in ('mall', 'jalan') then
     begin
       insert into game_shops (slug, name, category, description, wa, instagram, address, hours, lat, lon, color, active, pemilik, lantai, unit, note)
       values ('t' || j.id || '-' || substr(md5(random()::text), 1, 6), j.nama, coalesce(j.kategori, (select nama from dolan_lantai where no = j.lantai)), j.deskripsi, j.wa, j.instagram,
@@ -292,6 +306,61 @@ begin
   begin update game_shops set active = coalesce(p_aktif, false) where id = p_toko;
   exception when unique_violation then return jsonb_build_object('ok', false, 'kode', 'unit_terisi'); end;
   return jsonb_build_object('ok', true);
+end $$;
+
+-- ---------- misi sponsor ----------
+-- Satu toko, satu misi: datang ke tokonya dan lihat tiga barang. Muncul p_hari hari; dipanggil lagi = ditambah. 0 = berhenti.
+create or replace function public.dolan_admin_sponsor(p_token text, p_toko bigint, p_hari integer default 14) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare s game_shops; k text := 'sponsor_' || p_toko; n int; t timestamptz;
+begin
+  if not dolan__admin(dolan__siapa(p_token)) then return jsonb_build_object('ok', false, 'kode', 'bukan_admin'); end if;
+  if coalesce(p_hari, 0) <= 0 then update dolan_event set aktif = false where id = k; return jsonb_build_object('ok', true); end if;
+  select * into s from game_shops where id = p_toko;
+  if s.id is null or not game_shop_open(s) then return jsonb_build_object('ok', false, 'kode', 'toko_tutup'); end if;
+  if not exists (select 1 from game_shop_products where shop_id = p_toko and active) then return jsonb_build_object('ok', false, 'kode', 'toko_kosong'); end if;
+  perform pg_advisory_xact_lock(hashtext('dolan_sponsor'));
+  select count(*) into n from dolan_event where id like 'sponsor\_%' and id <> k and dolan__event_buka(id);
+  if n >= 5 then return jsonb_build_object('ok', false, 'kode', 'sponsor_penuh'); end if;
+  insert into dolan_event as e (id, judul, info, mulai, sampai) values (k, 'Misi sponsor', 'Misi dari ' || s.name, now(), now() + make_interval(days => least(p_hari, 60)))
+    on conflict (id) do update set info = excluded.info, aktif = true, mulai = case when dolan__event_buka(e.id) then e.mulai else now() end,
+      sampai = case when dolan__event_buka(e.id) then e.sampai else now() end + make_interval(days => least(p_hari, 60))
+    returning sampai into t;
+  insert into dolan_misi (id, urut, judul, nama, info, buka, hadiah, detik, jeda, event, pos, tokoh, langkah)
+  values (k, 5, 'Mampir ke ' || s.name, 'Mas Brosur', 'Misi sponsor. Datangi ' || s.name || ' dan lihat isi tokonya.',
+    jsonb_build_array('Kak, ada toko yang titip salam: ' || s.name || '. Ini misi sponsor, jadi memang mereka yang bayar brosurnya.', 'Cukup datang dan lihat tiga barangnya. Tidak wajib beli.'),
+    40, 20, 86400, k, jsonb_build_array(60 + (p_toko % 5) * 3, 735), '{"rupa":{"shirt":"#f2b53c","sleeve":"long"}}'::jsonb,
+    jsonb_build_array(jsonb_build_object('do', 'mampir', 'toko', p_toko, 'lihat', 3), jsonb_build_object('do', 'bicara', 'teks', jsonb_build_array('Matur nuwun sudah mampir ke ' || s.name || '. Brosurku berkurang satu, bebanku juga.'))))
+  on conflict (id) do update set judul = excluded.judul, info = excluded.info, buka = excluded.buka, langkah = excluded.langkah, pos = excluded.pos, aktif = true;
+  return jsonb_build_object('ok', true, 'sampai', t);
+end $$;
+
+-- ---------- bazar malam ----------
+-- Tiap Sabtu jam 18.00 sampai 22.00 WIB. Sabtu berikutnya mulai dihitung setelah bazar minggu ini tutup.
+create or replace function public.dolan__bazar_malam(p_kini timestamptz default now()) returns date
+language sql stable set search_path = public, extensions, pg_temp as
+$$ select ((p_kini at time zone 'Asia/Jakarta') + interval '2 hours')::date
+     + ((6 - extract(dow from (p_kini at time zone 'Asia/Jakarta') + interval '2 hours')::int + 7) % 7) $$;
+
+create or replace function public.dolan_bazar() returns jsonb -- tamu juga boleh; hanya toko yang sedang buka
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select jsonb_build_object('ok', true, 'mulai', (m + time '18:00') at time zone 'Asia/Jakarta', 'sampai', (m + time '22:00') at time zone 'Asia/Jakarta',
+    'stan', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'category', s.category, 'description', s.description, 'color', s.color) order by b.dibuat, s.id), '[]')
+               from dolan_bazar b join game_shops s on s.id = b.toko where b.malam = m and game_shop_open(s)))
+    from (select dolan__bazar_malam() m) x $$;
+
+create or replace function public.dolan_admin_bazar(p_token text, p_toko bigint, p_ikut boolean) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare s game_shops; m date := dolan__bazar_malam();
+begin
+  if not dolan__admin(dolan__siapa(p_token)) then return jsonb_build_object('ok', false, 'kode', 'bukan_admin'); end if;
+  if not coalesce(p_ikut, false) then delete from dolan_bazar where malam = m and toko = p_toko; return jsonb_build_object('ok', true); end if;
+  select * into s from game_shops where id = p_toko;
+  if s.id is null or not game_shop_open(s) then return jsonb_build_object('ok', false, 'kode', 'toko_tutup'); end if;
+  perform pg_advisory_xact_lock(hashtext('dolan_bazar'));
+  if (select count(*) from dolan_bazar where malam = m and toko <> p_toko) >= 12 then return jsonb_build_object('ok', false, 'kode', 'bazar_penuh'); end if;
+  insert into dolan_bazar(malam, toko) values (m, p_toko) on conflict do nothing;
+  return jsonb_build_object('ok', true, 'malam', m);
 end $$;
 
 -- ---------- pesanan dan koin belanja ----------
@@ -418,6 +487,24 @@ begin
     'pesanan', coalesce((select jsonb_agg(to_jsonb(x)) from (select p.id, p.kode, p.isi, p.total, p.bayar, p.status, p.koin, p.dibuat, p.diputus, p.cair, k.nama as akun,
         (p.status = 'dibayar' and p.cair is null and p.diputus > now() - interval '24 hours') as bisa_urung
       from dolan_pesanan p join dolan_akun k on k.id = p.akun where p.toko = p_toko order by (p.status = 'tunggu') desc, p.dibuat desc limit 60) x), '[]'::jsonb));
+end $$;
+
+-- Laporan toko 30 hari: hanya jumlah, tanpa nama atau data pemain. orang = pengunjung yang dihitung sekali per hari
+create or replace function public.dolan_lapak_laporan(p_token text, p_toko bigint) returns jsonb
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare a uuid := dolan__siapa(p_token); awal date := dolan__hari() - 29;
+begin
+  if a is null then return jsonb_build_object('ok', false, 'kode', 'sesi_habis'); end if;
+  if not dolan__lapak(a, p_toko) then return jsonb_build_object('ok', false, 'kode', 'bukan_pemilik'); end if;
+  return jsonb_build_object('ok', true,
+    'jumlah', (select jsonb_build_object('masuk', coalesce(sum(n) filter (where kind = 'masuk'), 0), 'misi', coalesce(sum(n) filter (where kind = 'misi'), 0), 'lihat', coalesce(sum(n) filter (where kind = 'lihat'), 0),
+        'pesan', coalesce(sum(n) filter (where kind = 'wa_pesan'), 0), 'tanya', coalesce(sum(n) filter (where kind = 'wa_tanya'), 0)) from game_shop_hits where shop_id = p_toko and day >= awal),
+    'orang', (select count(*) from game_shop_tamu where shop_id = p_toko and kind = 'masuk' and day >= awal),
+    'harian', (select jsonb_agg(jsonb_build_object('hari', h::date, 'n', coalesce(t.n, 0)) order by h) from generate_series(awal, dolan__hari(), interval '1 day') h
+      left join game_shop_hits t on t.shop_id = p_toko and t.kind = 'masuk' and t.day = h::date),
+    'barang', coalesce((select jsonb_agg(to_jsonb(x)) from (select p.name as nama, sum(t.n) as n from game_shop_tamu t join game_shop_products p on p.id = t.item
+      where t.shop_id = p_toko and t.kind = 'lihat' and t.day >= awal group by p.id, p.name order by sum(t.n) desc, p.id limit 10) x), '[]'::jsonb),
+    'jual', (select jsonb_build_object('n', count(*), 'rp', coalesce(sum(bayar), 0)) from dolan_pesanan where toko = p_toko and status = 'dibayar' and diputus > now() - interval '30 days'));
 end $$;
 
 -- p_lunas true = sudah dibayar (p_total boleh lebih kecil dari total, tidak boleh lebih besar); false = batal, juga untuk membatalkan salah tekan sebelum 24 jam

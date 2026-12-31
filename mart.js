@@ -47,7 +47,7 @@ export function createMart(d) {
       el.className = 'mtItem' + (on ? ' on' : '') + (M.coba?.[b.slot] === b.id ? ' coba' : '');
       const tombol = on ? '<button data-a="lepas" class="ghost">Lepas</button>' : has ? '<button data-a="pakai">Pakai</button>'
         : `<button data-a="beli">${AKUN.masuk() && koin < b.harga ? `Kurang ${fmt(b.harga - koin)}` : 'Beli'}</button>`;
-      el.innerHTML = `<img alt="" src="${potret(b.id)}"><b>${esc(b.nama)}</b><small>${esc(b.ket)}</small><div class="pr">${on ? 'Dipakai' : has ? 'Punyamu' : `<span class="coinIcon">◉</span>${fmt(b.harga)}`}</div>${tombol}`;
+      el.innerHTML = `<img alt="" src="${potret(b.id)}"><b>${esc(b.nama)}</b><small>${b.khas ? '<b class="khas">Khas Kediri</b> ' : ''}${esc(b.ket)}</small><div class="pr">${on ? 'Dipakai' : has ? 'Punyamu' : `<span class="coinIcon">◉</span>${fmt(b.harga)}`}</div>${tombol}`;
       el.onclick = (e) => aksi(e.target.closest('button')?.dataset.a || 'coba', b);
       box.appendChild(el);
     }
@@ -66,7 +66,7 @@ export function createMart(d) {
     }
     sibuk = true;
     try {
-      if (a === 'beli') { await AKUN.beli(b.id); sfx('buy', 0.9); toast(`${b.nama} jadi milikmu, langsung dipakai!`, 3000); }
+      if (a === 'beli') { await AKUN.beli(b.id, b.harga); sfx('buy', 0.9); toast(`${b.nama} jadi milikmu, langsung dipakai!`, 3000); }
       else await AKUN.setPakai(b.slot, a === 'pakai' ? b.id : null);
       M.coba = null;
     } catch (e) { toast(NET.errText(e), 3500); }

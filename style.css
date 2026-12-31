@@ -374,7 +374,7 @@ button#coins{pointer-events:auto;letter-spacing:0;border:0}#coins .coinIcon{marg
 #msWaktu{font-size:22px;font-weight:800;color:var(--teal);min-width:48px;text-align:right}#msWaktu:empty{display:none}#msWaktu.mepet{color:var(--red)}
 #msBatal{background:#f0dfbd;color:var(--ink);border-radius:50%;width:32px;height:32px;flex:none;padding:0}
 #btnAksi{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);background:var(--red);color:#fff;border-radius:99px;box-shadow:0 4px 0 #a93421,var(--sh);font-size:17px;padding:12px 24px 9px;white-space:nowrap}
-#btnAksi small{opacity:.8;margin-left:8px}body.touch #btnAksi small{display:none}
+#btnAksi small,#rmDekat small,#igDekat small,#bzDekat small{opacity:.8;margin-left:8px}body.touch #btnAksi small{display:none}
 #heliInfo{position:absolute;right:18px;bottom:24px;background:var(--panel);color:var(--ink);border-radius:18px;box-shadow:var(--sh);padding:10px 18px 8px;font-size:14px;font-weight:600;line-height:1.35}
 body:has(#misiHud:not(.hidden)) #keysHint{display:none}
 #mlEvent div{background:#ffe1ea;border-radius:18px;padding:12px 16px 10px;margin:0 0 12px;display:flex;flex-direction:column;gap:2px;line-height:1.35}#mlEvent b{font-size:18px}#mlEvent span{font-size:14px}#mlEvent small{font-size:13px;font-weight:700;color:#a32c55}#mlEvent small:empty{display:none}.mlRow em{font-style:normal;font-size:12px;font-weight:700;color:#a32c55}
@@ -500,10 +500,10 @@ body:has(#dialog:not(.hidden)) #navBar{visibility:hidden}
 
 /* rumah pemain (rumah.js) */
 #rumahHud{position:fixed;inset:0;pointer-events:none;z-index:5}
-#rumahHud button,#rmDekat{pointer-events:auto;border:0;border-radius:99px;box-shadow:var(--sh);font-size:15px;padding:12px 20px 10px;background:var(--panel);color:var(--ink)}
+#rumahHud button,#rmDekat,#igDekat,#bzDekat{pointer-events:auto;border:0;border-radius:99px;box-shadow:var(--sh);font-size:15px;padding:12px 20px 10px;background:var(--panel);color:var(--ink)}
 #rumahHud #rmKeluar{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));color:var(--red)}
-#rmDekat{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:var(--red);color:#fff;font-size:17px;padding:14px 26px 12px;max-width:80vw;z-index:6}
-body.inShop:not(.diRumah) #rmDekat{display:none}body.touch #rmDekat{bottom:170px}body.touch #rmDekat small{display:none}
+#rmDekat,#igDekat,#bzDekat{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:var(--red);color:#fff;font-size:17px;padding:14px 26px 12px;max-width:80vw;z-index:6}
+body.inShop:not(.diRumah) #rmDekat,body.inShop :is(#igDekat,#bzDekat){display:none}body.touch :is(#rmDekat,#igDekat,#bzDekat){bottom:170px}body.touch :is(#rmDekat,#igDekat,#bzDekat) small{display:none}
 #rmLayar{position:absolute;inset:0;pointer-events:auto;touch-action:none;cursor:grab}#rmLayar:active{cursor:grabbing}
 #rmPanel{position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(760px,94vw);background:var(--panel);border-radius:20px;box-shadow:var(--sh);padding:10px 14px;pointer-events:auto;color:var(--ink)}
 #rmPilih,.rmAtas{display:flex;align-items:center;gap:8px}#rmPilih{margin-bottom:8px}#rmPilih b,.rmAtas span{flex:1;min-width:0;font-size:15px;line-height:1.2}
@@ -524,3 +524,31 @@ body.inShop:not(.diRumah) #rmDekat{display:none}body.touch #rmDekat{bottom:170px
 #napas i{display:block;width:130px;height:9px;border-radius:9px;background:rgba(60,44,28,.16);overflow:hidden}
 #napas b{display:block;height:100%;border-radius:9px;background:#2f8fc4}#napas b.habis{background:#d8532f}
 body.inShop #napas{display:none}
+/* HP dalam game (hp.js) */
+#btnHp{position:relative;background:var(--panel);color:var(--ink);border:0;border-radius:99px;box-shadow:var(--sh);font-size:14px;padding:9px 16px 7px;pointer-events:auto}
+#hpAda,.hpApp em{position:absolute;top:-5px;right:-5px;min-width:20px;padding:2px 5px 0;border-radius:99px;background:var(--red);color:#fff;font-size:12px;font-style:normal;text-align:center}
+#hpBadan{display:flex;flex-direction:column;width:min(360px,94vw);height:min(680px,92vh);background:#fff8ea;border:9px solid #241a14;border-radius:38px;box-shadow:0 18px 50px rgba(60,32,12,.45);overflow:hidden;color:var(--ink)}
+#hpAtas{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:10px 20px 8px;font-size:13px;background:var(--teal);color:#fff}#hpAtas b{font-size:17px}#hpAtas span:last-child{text-align:right}
+#hpIsi{flex:1;overflow:auto;padding:14px 16px;font-size:15px;line-height:1.35;overscroll-behavior:contain}#hpIsi p{margin:0 0 10px}#hpIsi small,#hpIsi .kecil{color:#7a6048;font-size:13px;font-weight:500}#hpIsi h3{margin:0 0 10px;font-size:20px}
+#hpIsi .err{color:#b8321a;font-weight:700}#hpIsi .hpInfo{color:#1f665e;font-weight:700}
+#hpIsi button{border:0;border-radius:12px;background:var(--red);color:#fff;font-size:14px;padding:10px 14px 8px;min-height:44px}#hpIsi button.pucat{background:#f0dfbd;color:var(--ink)}#hpIsi button.penuh{width:100%;margin-bottom:10px}#hpIsi button:disabled{opacity:.5}
+.hpApp{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px}#hpIsi .hpApp button{position:relative;background:none;color:var(--ink);padding:0;font-size:12.5px;line-height:1.15;display:flex;flex-direction:column;align-items:center;gap:5px}
+.hpApp i{display:grid;place-items:center;width:56px;height:56px;border-radius:17px;background:#fff;box-shadow:0 2px 0 rgba(90,50,25,.18);font-size:28px;font-style:normal}.hpApp em{right:6px}
+.hpKartu{background:#fff;border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.hpBaris{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}.hpBaris>div:first-child{flex:1;min-width:0}.hpKartu .hpBaris{border:0;padding:8px 0 0}.hpTombol{display:flex;gap:8px;flex:none}
+#hpIsi form{display:flex;gap:8px;margin:0 0 10px}#hpIsi form input{flex:1;min-width:0;margin:0;font:600 16px var(--f);padding:10px 12px 8px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+#hpIsi .hpOrang{display:flex;align-items:center;gap:10px;width:100%;background:#fff;color:var(--ink);margin-bottom:8px;text-align:left}.hpOrang i{width:10px;height:10px;border-radius:9px;background:#c9b89a}.hpOrang i.on{background:#3c9a4a}.hpOrang b{flex:1}.hpOrang span{font-size:13px;color:#7a6048}
+.hpCentang{display:block;margin:12px 0}.hpCentang input{width:20px;height:20px;vertical-align:-4px;accent-color:var(--teal)}.hpCentang small{display:block}
+#hpBawah{display:flex;border-top:1px solid var(--line);background:#fff}#hpBawah button{flex:1;border:0;border-radius:0;background:none;color:var(--ink);font-size:14px;padding:13px 4px 11px;min-height:46px}#hpTutup{color:var(--red)!important}
+@media (max-height:500px) and (orientation:landscape){#hp{padding:6px}#hpBadan{width:min(620px,92vw);height:100%;border-width:7px;border-radius:28px}#hpAtas{padding:5px 18px 3px}#hpBawah button{padding:9px 4px 7px;min-height:40px}#hpIsi{padding:10px 14px}.hpApp{gap:8px 6px}.hpApp i{width:48px;height:48px;font-size:24px}}
+#akTahunBox .muted{font-size:13px;margin:2px 0 6px}
+/* laporan toko (lapak.js) dan Pasang Iklan (iklan.js) */
+.lpAngka{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}
+.lpAngka div{background:#fff;border:2px solid var(--line);border-radius:16px;padding:10px 12px}.lpAngka b{display:block;font-size:26px;line-height:1.1}.lpAngka span{font-size:13px}
+.lpBatang{display:flex;align-items:flex-end;gap:2px;height:110px;border-bottom:2px solid var(--line)}.lpBatang i{flex:1;background:var(--teal);border-radius:3px 3px 0 0}
+.lpSumbu{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin:4px 0 0}
+.igTabel{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.igTabel th,.igTabel td{text-align:left;padding:8px 6px;border-bottom:2px dashed var(--line);vertical-align:top}.igTabel th:not(:first-child),.igTabel td:not(:first-child){text-align:right;white-space:nowrap}.igTabel small{display:block;font-weight:400}
+.dpKecil{display:flex;justify-content:center;align-items:center;gap:14px;margin:10px 0 0}.dpKecil a,#akPriv a{color:var(--teal)}.card .dpKecil button.link{margin:0}
+.mlRakit img{width:100%;aspect-ratio:3/2;object-fit:contain;background:#fff3dc;border-radius:14px;margin:6px 0}.mlRakit{align-self:start}.mlRakit .sp{flex:none}.mlRakit label{font-size:13px;font-weight:700}.mlRakit select{margin:2px 0 6px;font-weight:400}
+#mlEvent button{align-self:flex-start;margin-top:6px;font-size:14px;padding:8px 14px 6px}
+.khas{color:#8a3a4a;font-weight:700}

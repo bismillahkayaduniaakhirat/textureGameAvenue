@@ -6,56 +6,58 @@
 import * as THREE from 'three';
 import { MUKA } from './sungai.js?v=1.13.0';
 import { bukit } from './bukit.js?v=1.13.0';
-import { G, merge, propMat, vehicle } from './bentuk.js?v=1.13.0';
-import { scooterGeo, bebekGeo, sportGeo, vespaGeo, becakGeo, standar, stang, DUDUK } from './motor.js?v=1.13.0';
+import { G, merge, propMat } from './bentuk.js?v=1.13.0';
+import { scooterGeo, bebekGeo, sportGeo, vespaGeo, becakGeo, standar, stang, kilau, DUDUK } from './motor.js?v=1.13.0';
 import { mobil3d, hatchGeo, keluargaGeo, sedanGeo, jipGeo, balapGeo, angkotGeo, pikapGeo, trukGeo } from './mobil.js?v=1.13.0';
 import { busKotaGeo, busWisataGeo, pemadamGeo } from './bus.js?v=1.13.0';
 import { onthel, bebekBaruGeo, duatakGeo, lakiGeo, roda3Geo } from './motor2.js?v=1.13.0';
 import { andong, keretaKelinci, mobilKayuh } from './wisata.js?v=1.13.0';
+import { heli } from './heli.js?v=1.13.0';
+import { rakitBentuk } from './rakit.js?v=1.13.0';
 import { PAV } from './jalan.js?v=1.13.0';
-import { pipa } from './lengkung.js?v=1.13.0';
+import { pipa, loft } from './lengkung.js?v=1.13.0';
 const { PI, sin, cos, abs, min, max } = Math;
 const padat = propMat(); padat.userData.solid = true; // tidak pernah dipotong oleh lubang pandang kamera
 const mesh = (parts) => new THREE.Mesh(merge(parts), padat);
 
 /* ---------- bentuk ---------- */
-function heli(col = '#c8202c') {
-  const g = new THREE.Group(), white = '#fbf6ea', glass = '#4f7f92', dark = '#2b2d35';
-  const p = [
-    [G.ball(1, 20), white, 0, 1.65, 0.5, 0, 0, 0, 1.05, 1.05, 2.1], [G.ball(1, 18), glass, 0, 1.78, 1.35, 0, 0, 0, 0.9, 0.82, 1.35], [G.box(2.0, 0.3, 3.1, 0.12), col, 0, 1.36, 0.1], [G.box(1.1, 0.5, 1.7, 0.2), col, 0, 2.6, -0.1],
-    [G.cyl(0.34, 0.14, 4.4, 12), white, 0, 2.0, -3.4, PI / 2 + 0.04], [G.box(0.12, 1.3, 0.8, 0.05), col, 0, 2.7, -5.4, -0.35], [G.box(1.9, 0.07, 0.42, 0.03), col, 0, 2.1, -4.7], [G.cyl(0.09, 0.12, 0.6, 10), dark, 0, 3.05, -0.1],
-    [G.box(0.5, 0.36, 0.03, 0.01), '#fff6d2', 0, 1.02, 2.3, -0.7],
-  ];
+function jetskiGeo(col) { // jet ski: y = 0 adalah permukaan air. Panjang 3,4 m, lebar 1,2 m seperti aslinya
+  const hitam = '#1d1f24', karet = '#2a2c32', putih = '#f1efe8', abu = '#5d636b', krom = '#c9ced2', p = [], kulit = (S, sq, c) => p.push([loft(S.map((q) => [q[0], q[1], q[2], q[3], sq, q[4] || 0]), { seg: 20 }), c]);
+  // lambung V putih, karet benturan keliling, lalu geladak
+  p.push([loft([[-1.62, 0.12, 0.5, 0.2, 5], [-0.7, 0.11, 0.55, 0.23, 4], [0.3, 0.13, 0.53, 0.25, 3], [1.0, 0.22, 0.4, 0.22, 2.4], [1.5, 0.35, 0.2, 0.14, 2.1], [1.78, 0.45, 0.03, 0.03, 2]], { seg: 24 }), putih]);
+  p.push([loft([[-1.66, 0.31, 0.53, 0.035, 6], [-0.7, 0.31, 0.6, 0.035, 5], [0.3, 0.33, 0.58, 0.035, 4], [1.0, 0.4, 0.45, 0.035, 2.8], [1.5, 0.48, 0.24, 0.035, 2.2], [1.84, 0.53, 0.03, 0.03, 2]], { seg: 24 }), hitam]);
+  p.push([loft([[-1.6, 0.37, 0.48, 0.06, 6], [-1.1, 0.42, 0.53, 0.1, 5], [0.2, 0.43, 0.52, 0.11, 4], [0.7, 0.46, 0.47, 0.12, 3]], { seg: 24 }), karet]); // lantai kaki dan panggung renang beralas karet
+  // bibir samping dan kap depan berwarna
   for (const s of [-1, 1]) {
-    p.push([G.caps(0.06, 3.3), dark, s * 1.05, 0.14, 0.3, PI / 2], [G.caps(0.05, 0.9), dark, s * 0.88, 0.6, 1.0, 0, 0, s * 0.35], [G.caps(0.05, 0.9), dark, s * 0.88, 0.6, -0.5, 0, 0, s * 0.35]);
-    p.push([G.box(0.06, 0.62, 0.8, 0.03), glass, s * 1.0, 1.86, 0.3], [G.box(0.06, 0.62, 0.7, 0.03), glass, s * 0.94, 1.86, -0.6]);
+    kulit([[-1.4, 0.44, 0.03, 0.05, s * 0.49], [-0.9, 0.48, 0.06, 0.12, s * 0.51], [-0.1, 0.5, 0.065, 0.14, s * 0.505], [0.5, 0.55, 0.07, 0.16, s * 0.43], [1.0, 0.56, 0.05, 0.1, s * 0.32], [1.3, 0.55, 0.02, 0.04, s * 0.24]], 2.8, col);
+    kulit([[0.18, 0.74, 0.012, 0.05, s * 0.2], [0.5, 0.75, 0.02, 0.09, s * 0.31], [0.95, 0.68, 0.02, 0.07, s * 0.29], [1.3, 0.61, 0.01, 0.025, s * 0.2]], 2.6, putih); // lis samping kap
+    kulit([[0.42, 0.63, 0.015, 0.02, s * 0.35], [0.62, 0.63, 0.02, 0.05, s * 0.36], [0.86, 0.61, 0.012, 0.02, s * 0.335]], 3, hitam); // lubang udara
+    kulit([[-1.45, 0.08, 0.025, 0.05, s * 0.555], [-1.1, 0.09, 0.045, 0.06, s * 0.575], [-0.6, 0.1, 0.02, 0.04, s * 0.56]], 3, hitam); // sirip penstabil
+    p.push([pipa([[s * 0.2, 0.9, 0.6], [s * 0.29, 0.98, 0.6], [s * 0.36, 1.0, 0.58]], 0.02, 6), hitam], [G.ball(0.09, 16), col, s * 0.4, 1.02, 0.6, 0, s * -0.12, 0, 1, 0.66, 0.6], [G.box(0.13, 0.08, 0.012, 0.005), '#8ea1ad', s * 0.4, 1.02, 0.55, 0, s * -0.12]);
+    p.push([pipa([[s * 0.21, 0.66, -0.9], [s * 0.215, 0.66, -0.4], [s * 0.18, 0.67, 0.05]], 0.012, 8, 6), putih]); // jahitan jok
   }
-  g.add(mesh(p));
-  const R = mesh([[G.box(0.26, 0.05, 9.4, 0.02), '#3d4658'], [G.box(9.4, 0.05, 0.26, 0.02), '#3d4658'], [G.cyl(0.24, 0.24, 0.16, 12), dark], [G.box(0.27, 0.055, 0.5, 0.02), '#f2b53c', 0, 0, 4.4], [G.box(0.27, 0.055, 0.5, 0.02), '#f2b53c', 0, 0, -4.4], [G.box(0.5, 0.055, 0.27, 0.02), '#f2b53c', 4.4, 0, 0], [G.box(0.5, 0.055, 0.27, 0.02), '#f2b53c', -4.4, 0, 0]]);
-  R.position.set(0, 3.4, -0.1); g.add(R);
-  const r = mesh([[G.box(0.04, 1.5, 0.14, 0.02), '#3d4658'], [G.box(0.04, 0.14, 1.5, 0.02), '#3d4658']]); r.position.set(0.2, 2.75, -5.4); g.add(r);
-  let w = 0; g.userData.gerak = (dt, v, on) => { w += ((on ? 26 : 0) - w) * min(1, dt * (on ? 0.9 : 0.5)); R.rotation.y += w * dt; r.rotation.x += w * 1.7 * dt; };
-  return g;
-}
-function jetskiGeo(col) { // jet ski: y = 0 adalah permukaan air
-  const dark = '#2b2d35', white = '#fff8ea', p = [
-    [G.ball(0.5, 20), white, 0, 0.12, 0.35, 0, 0, 0, 1.0, 0.62, 2.7], [G.box(0.98, 0.34, 1.9, 0.14), white, 0, 0.14, -0.55], [G.box(1.08, 0.1, 2.5, 0.05), dark, 0, 0.27, -0.2],
-    [G.box(0.9, 0.24, 2.1, 0.1), col, 0, 0.4, -0.35], [G.ball(0.44, 18), col, 0, 0.42, 0.75, 0.06, 0, 0, 1.0, 0.62, 1.85], [G.box(0.5, 0.34, 0.7, 0.14), col, 0, 0.68, 0.5, -0.35],
-    [G.box(0.42, 0.26, 1.3, 0.11), dark, 0, 0.62, -0.45], [G.box(0.36, 0.16, 0.44, 0.07), col, 0, 0.72, -1.0, 0.2], [G.box(0.4, 0.3, 0.05, 0.02), '#7fb8cc', 0, 0.98, 0.62, -0.7],
-    [G.caps(0.05, 0.34), dark, 0, 0.88, 0.36, -0.5], [G.cyl(0.13, 0.16, 0.24, 14), dark, 0, 0.12, -1.55, PI / 2], [G.box(0.2, 0.04, 1.5, 0.015), white, 0, 0.72, 0.98, 0.22, 0, 0, 1, 1, 0.5],
-  ];
-  for (const s of [-1, 1]) p.push([G.box(0.05, 0.12, 1.5, 0.02), '#f2b53c', s * 0.46, 0.42, -0.3], [G.box(0.24, 0.04, 1.3, 0.015), dark, s * 0.36, 0.53, -0.4]);
-  stang(p, DUDUK.jetski.supir.pos.stang, [0.98, 0.34], { spion: 0, warna: dark });
-  return merge(p);
+  kulit([[0.1, 0.66, 0.13, 0.14], [0.4, 0.72, 0.29, 0.22], [0.75, 0.69, 0.32, 0.2], [1.15, 0.62, 0.24, 0.13], [1.5, 0.56, 0.12, 0.07], [1.76, 0.54, 0.02, 0.02]], 2.4, col);
+  kulit([[0.62, 0.86, 0.1, 0.04], [0.85, 0.83, 0.13, 0.055], [1.15, 0.72, 0.09, 0.045], [1.4, 0.62, 0.02, 0.02]], 2.6, hitam); // panel tengah kap
+  // jok dua tingkat di atas alasnya
+  kulit([[-1.28, 0.58, 0.16, 0.08], [-1.0, 0.6, 0.21, 0.13], [-0.4, 0.58, 0.2, 0.14], [0.1, 0.6, 0.16, 0.14], [0.3, 0.64, 0.17, 0.12]], 3, col);
+  kulit([[-1.2, 0.77, 0.1, 0.035], [-1.02, 0.765, 0.19, 0.06], [-0.72, 0.75, 0.205, 0.07], [-0.55, 0.735, 0.2, 0.07], [-0.3, 0.705, 0.185, 0.07], [0.0, 0.715, 0.15, 0.07], [0.2, 0.76, 0.1, 0.06]], 2.8, karet);
+  p.push([pipa([[-0.15, 0.68, -1.12], [-0.17, 0.79, -1.27], [-0.1, 0.85, -1.36], [0.1, 0.85, -1.36], [0.17, 0.79, -1.27], [0.15, 0.68, -1.12]], 0.02, 20), abu]);
+  // tiang kemudi, layar, kaca depan
+  p.push([loft([[0.22, 0.88, 0.07, 0.07, 3], [0.36, 0.93, 0.1, 0.075, 3], [0.52, 0.93, 0.12, 0.06, 3], [0.66, 0.9, 0.08, 0.03, 3]]), hitam], [G.box(0.15, 0.09, 0.02, 0.008), '#2f6f86', 0, 1.0, 0.44, -0.85]);
+  p.push([loft([[0.5, 1.03, 0.16, 0.014, 2.4], [0.6, 0.99, 0.19, 0.016, 2.4], [0.72, 0.92, 0.19, 0.016, 2.4], [0.84, 0.86, 0.13, 0.012, 2.4]]), '#5b7f92']);
+  // buritan: corong jet, pengait tarik, cincin tambat di haluan
+  p.push([G.cyl(0.13, 0.17, 0.2, 20), abu, 0, 0.1, -1.68, PI / 2], [G.cyl(0.1, 0.12, 0.14, 20), hitam, 0, 0.1, -1.8, PI / 2], [G.ring(0.035, 0.01), krom, 0, 0.27, -1.7], [G.ring(0.03, 0.009), krom, 0, 0.42, 1.8, 0, PI / 2]);
+  stang(p, DUDUK.jetski.supir.pos.stang, [0.98, 0.34], { spion: 0, warna: hitam });
+  return kilau(p, col);
 }
 
 /* ---------- jenis kendaraan yang bisa dinaiki ----------
    tutup: pengemudi tidak kelihatan. Urutan daftar = kode multiplayer. */
 export const JENIS = {
-  motor: { nama: 'motor', ikon: 'M', acc: 15, brake: 26, max: 24, rev: -6, turn: 2.1, r: 0.9, drag: 0.7, buat: (c) => mobil3d(scooterGeo(c)) },
+  motor: { nama: 'motor', ikon: 'M', acc: 15, brake: 26, max: 24, rev: -6, turn: 2.1, r: 0.9, drag: 0.7, buat: (c) => standar(mobil3d(scooterGeo(c)), c) },
   mobil: { nama: 'mobil', ikon: 'E', tutup: true, acc: 19, brake: 30, max: 34, rev: -8, turn: 1.8, r: 1.25, drag: 0.5, buat: (c) => mobil3d(hatchGeo(c)) },
-  sport: { nama: 'motor sport', ikon: 'M', acc: 24, brake: 30, max: 33, rev: -5, turn: 2.0, r: 0.9, drag: 0.6, buat: (c) => mobil3d(sportGeo(c)) },
-  vespa: { nama: 'vespa', ikon: 'M', acc: 11, brake: 20, max: 19, rev: -5, turn: 2.3, r: 0.9, drag: 0.7, buat: (c) => mobil3d(vespaGeo(c)) },
+  sport: { nama: 'motor sport', ikon: 'M', acc: 24, brake: 30, max: 33, rev: -5, turn: 2.0, r: 0.9, drag: 0.6, buat: (c) => standar(mobil3d(sportGeo(c)), c) },
+  vespa: { nama: 'vespa', ikon: 'M', acc: 11, brake: 20, max: 19, rev: -5, turn: 2.3, r: 0.9, drag: 0.7, buat: (c) => standar(mobil3d(vespaGeo(c)), c) },
   jip: { nama: 'jip', ikon: 'E', tutup: true, acc: 16, brake: 28, max: 28, rev: -8, turn: 1.8, r: 1.35, drag: 0.5, buat: (c) => mobil3d(jipGeo(c)) },
   balap: { nama: 'mobil balap', ikon: 'E', tutup: true, acc: 26, brake: 38, max: 40, rev: -8, turn: 1.7, r: 1.35, drag: 0.5, buat: (c) => mobil3d(balapGeo(c)) },
   pikap: { nama: 'pikap', ikon: 'E', tutup: true, acc: 14, brake: 26, max: 26, rev: -7, turn: 1.6, r: 1.4, drag: 0.5, buat: (c) => mobil3d(pikapGeo(c)) },
@@ -63,7 +65,7 @@ export const JENIS = {
   becak: { nama: 'becak motor', ikon: 'B', acc: 9, brake: 18, max: 15, rev: -4, turn: 1.7, r: 1.1, drag: 0.8, buat: (c) => mobil3d(becakGeo(c)) },
   kuda: { nama: 'kereta kuda', ikon: 'K', rahasia: true, acc: 9, brake: 16, max: 17, rev: -3, turn: 1.4, r: 1.4, drag: 0.8, buat: (c) => andong(c) },
   heli: { nama: 'helikopter', ikon: 'H', tutup: true, terbang: true, acc: 12, brake: 14, max: 30, rev: -10, turn: 1.5, r: 1.9, drag: 0.5, langit: 45, buat: (c) => heli(c) },
-  jetski: { nama: 'jet ski', ikon: 'J', air: true, acc: 15, brake: 14, max: 27, rev: -5, turn: 1.75, r: 1.1, drag: 0.5, buat: (c) => vehicle(jetskiGeo(c)) },
+  jetski: { nama: 'jet ski', ikon: 'J', air: true, acc: 15, brake: 14, max: 27, rev: -5, turn: 1.75, r: 1.1, drag: 0.5, buat: (c) => mobil3d(jetskiGeo(c)) },
   sedan: { nama: 'sedan', ikon: 'E', tutup: true, acc: 18, brake: 30, max: 33, rev: -8, turn: 1.75, r: 1.35, drag: 0.5, buat: (c) => mobil3d(sedanGeo(c)) },
   keluarga: { nama: 'mobil keluarga', ikon: 'E', tutup: true, acc: 16, brake: 28, max: 30, rev: -8, turn: 1.7, r: 1.4, drag: 0.5, buat: (c) => mobil3d(keluargaGeo(c)) },
   bebek: { nama: 'motor bebek', ikon: 'M', acc: 13, brake: 22, max: 21, rev: -5, turn: 2.2, r: 0.9, drag: 0.7, buat: (c) => standar(mobil3d(bebekGeo(c)), c) },
@@ -71,17 +73,20 @@ export const JENIS = {
   bus: { nama: 'bus kota', ikon: 'E', tutup: true, acc: 8, brake: 20, max: 20, rev: -5, turn: 1.0, r: 2.2, drag: 0.5, buat: (c) => mobil3d(busKotaGeo(c)) },
   wisata: { nama: 'bus pariwisata', ikon: 'E', tutup: true, acc: 9, brake: 20, max: 24, rev: -5, turn: 0.95, r: 2.4, drag: 0.5, buat: (c) => mobil3d(busWisataGeo(c)) },
   pemadam: { nama: 'mobil pemadam', ikon: 'E', tutup: true, acc: 12, brake: 24, max: 27, rev: -6, turn: 1.15, r: 2.0, drag: 0.5, buat: (c) => mobil3d(pemadamGeo(c)) },
-  onthel: { nama: 'sepeda onthel', ikon: 'S', acc: 5, brake: 12, max: 9, rev: -2, turn: 2.2, r: 0.9, drag: 0.6, buat: (c) => onthel(c) },
-  bebekbaru: { nama: 'bebek baru', ikon: 'M', acc: 15, brake: 24, max: 24, rev: -5, turn: 2.2, r: 0.9, drag: 0.7, buat: (c) => mobil3d(bebekBaruGeo(c)) },
-  duatak: { nama: 'motor dua tak', ikon: 'M', acc: 18, brake: 22, max: 25, rev: -5, turn: 2.0, r: 0.9, drag: 0.65, buat: (c) => mobil3d(duatakGeo(c)) },
-  laki: { nama: 'motor laki', ikon: 'M', acc: 17, brake: 24, max: 26, rev: -5, turn: 2.0, r: 0.9, drag: 0.65, buat: (c) => mobil3d(lakiGeo(c)) },
+  onthel: { nama: 'sepeda onthel', ikon: 'S', acc: 5, brake: 12, max: 9, rev: -2, turn: 2.2, r: 0.9, drag: 0.6, buat: (c) => standar(onthel(c), c, 0.05, 0.31, -0.4) },
+  bebekbaru: { nama: 'bebek baru', ikon: 'M', acc: 15, brake: 24, max: 24, rev: -5, turn: 2.2, r: 0.9, drag: 0.7, buat: (c) => standar(mobil3d(bebekBaruGeo(c)), c) },
+  duatak: { nama: 'motor dua tak', ikon: 'M', acc: 18, brake: 22, max: 25, rev: -5, turn: 2.0, r: 0.9, drag: 0.65, buat: (c) => standar(mobil3d(duatakGeo(c)), c) },
+  laki: { nama: 'motor laki', ikon: 'M', acc: 17, brake: 24, max: 26, rev: -5, turn: 2.0, r: 0.9, drag: 0.65, buat: (c) => standar(mobil3d(lakiGeo(c)), c) },
   roda3: { nama: 'motor bak roda tiga', ikon: 'B', acc: 8, brake: 18, max: 15, rev: -4, turn: 1.6, r: 1.2, drag: 0.8, buat: (c) => mobil3d(roda3Geo(c)) },
   kelinci: { nama: 'kereta kelinci', ikon: 'K', acc: 6, brake: 14, max: 11, rev: -2, turn: 1.1, r: 1.4, drag: 0.8, buat: (c) => keretaKelinci(c) },
   kayuh: { nama: 'mobil kayuh lampu', ikon: 'S', acc: 4, brake: 12, max: 6.5, rev: -2, turn: 1.8, r: 1.2, drag: 0.7, buat: (c) => mobilKayuh(c) },
   // motor langka: hanya untuk pemiliknya, dipanggil dari Garasi (dolan_motor di supabase/dolan.sql)
-  jago: { nama: 'Jago 150', ikon: 'M', langka: true, warna: '#e0a21b', acc: 19.5, brake: 25, max: 27, rev: -5, turn: 2.05, r: 0.9, drag: 0.65, buat: (c) => mobil3d(duatakGeo(c)) },
-  pakdhe: { nama: 'Vespa Pakdhe', ikon: 'M', langka: true, warna: '#8fc0ab', acc: 11, brake: 20, max: 19, rev: -5, turn: 2.4, r: 0.9, drag: 0.7, buat: (c) => mobil3d(vespaGeo(c)) },
-  kumpeni: { nama: 'Onthel Kumpeni', ikon: 'S', langka: true, warna: '#1f3d2c', acc: 4.5, brake: 12, max: 8, rev: -2, turn: 2.2, r: 0.9, drag: 0.6, buat: (c) => onthel(c) },
+  jago: { nama: 'Jago 150', ikon: 'M', langka: true, warna: '#e0a21b', acc: 19.5, brake: 25, max: 27, rev: -5, turn: 2.05, r: 0.9, drag: 0.65, buat: (c) => standar(mobil3d(duatakGeo(c)), c) },
+  pakdhe: { nama: 'Vespa Pakdhe', ikon: 'M', langka: true, warna: '#8fc0ab', acc: 11, brake: 20, max: 19, rev: -5, turn: 2.4, r: 0.9, drag: 0.7, buat: (c) => standar(mobil3d(vespaGeo(c)), c) },
+  kumpeni: { nama: 'Onthel Kumpeni', ikon: 'S', langka: true, warna: '#1f3d2c', acc: 4.5, brake: 12, max: 8, rev: -2, turn: 2.2, r: 0.9, drag: 0.6, buat: (c) => standar(onthel(c), c, 0.05, 0.31, -0.4) },
+  // kendaraan rakitan: bagiannya dipilih dan dibeli di Garasi (rakit.js). isi = { slot: pilihan }
+  rakitan: { nama: 'Motor Rakitan', ikon: 'M', langka: true, warna: '#c8322b', acc: 15, brake: 24, max: 24, rev: -5, turn: 2.2, r: 0.9, drag: 0.7, buat: (c, isi) => { const b = rakitBentuk('rakitan', isi); return standar(mobil3d(bebekBaruGeo(b.cat, b)), b.cat); } },
+  sepedaku: { nama: 'Sepeda Rakitan', ikon: 'S', langka: true, warna: '#2f7d4f', acc: 5, brake: 12, max: 9, rev: -2, turn: 2.2, r: 0.9, drag: 0.6, buat: (c, isi) => { const b = rakitBentuk('sepedaku', isi); return standar(onthel(b.cat, b), b.cat, 0.05, 0.31, -0.4); } },
 };
 // tempat duduk penunggang terbuka (motor.js): duduk = [tinggi, maju] titik orangnya, naik = letak tangan dan kaki untuk gerak.js
 for (const [k, q] of Object.entries(DUDUK)) { JENIS[k].naik = q; for (const [n, o] of [['duduk', q.supir], ['bonceng', q.bonceng]]) JENIS[k][n] = o.geser = [o.pos.pinggul[0] - 0.95, o.pos.pinggul[1]]; }
@@ -102,6 +107,20 @@ export function landasan(x, z) {
 export const DERMAGA = [[-251, 148, -0.92], [-74.5, 884, -1.57], [-658, -524, 1.7], [-669, -1354, -1.31]];
 export const GUA = { x: -4510, z: -466 }; // hutan Selomangleng: tempat kereta kuda
 
+// Lantai dermaga dalam koordinatnya sendiri (a ke samping, b ke arah air): papan di tepi, tangga, lalu ponton apung
+const diDermaga = (x, z, f) => { for (const [x0, z0, h] of DERMAGA) { const dx = x - x0, dz = z - z0; if (abs(dx) + abs(dz) > 14) continue; const s = sin(h), c = cos(h); return f(dx * c - dz * s, dx * s + dz * c, (a, b) => [x0 + c * a + s * b, z0 - s * a + c * b]); } return null; };
+export const lantaiDermaga = (x, z) => diDermaga(x, z, (a, b) => (b < 1.2 ? (b > -4 && abs(a) < 5.05 ? 0.09 : null) : b < 4.85 ? (abs(a) < 0.9 ? max(MUKA + 0.41, 0.07 - (b - 1.35) * 0.944) : null) : b < 6.8 && abs(a) < 5.1 ? MUKA + 0.41 : null));
+export const diPonton = (x, z, r = 0) => diDermaga(x, z, (a, b) => b > 4.85 - r && b < 6.75 + r && abs(a) < 5.06 + r) || false;
+export const pontonDekat = (x, z) => diDermaga(x, z, (a, b, dunia) => (b > 4 && b < 11 && abs(a) < 7 ? dunia(max(-4.5, min(4.5, a)), 6.2) : null)); // tempat turun dari jet ski
+// pejalan di atas sungai hanya boleh berada di lantai itu; true = peta petak (yang menganggapnya air) tidak perlu ditanya
+export const pijakDermaga = (p) => diDermaga(p.x, p.z, (a, b, dunia) => {
+  if (b < -0.6 || b > 7.6 || abs(a) > (b < 1.3 ? 4.95 : 5.6)) return false;
+  const tangga = abs(a) < 0.62;
+  if (b < 1.3) { a = max(-4.8, min(4.8, a)); if (!tangga) b = min(b, 1); }
+  else if (b < 4.6) a = max(-0.6, min(0.6, a));
+  else { a = max(-4.7, min(4.7, a)); b = min(6.45, tangga ? b : max(5.15, b)); }
+  [p.x, p.z] = dunia(a, b); return true;
+}) || false;
 export function createWahana(d) {
   const { scene, P, bikes, addBike, edgesNear, agentPos, freeAt, onRoad, canvasTex, lam, addSolid, save, persist, big, toast, sfx } = d;
   const W = { bandara: null, kuda: null }, rnd = Math.random, pick = (a) => a[(rnd() * a.length) | 0];
@@ -198,20 +217,35 @@ export function createWahana(d) {
   }
 
   /* ---------- buih dan cipratan di belakang jet ski ---------- */
-  const NB = 70, NC = 60, buih = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#f4fbfb', transparent: true, opacity: 0.45, depthWrite: false }), NB), tetes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 6, 5), new THREE.MeshBasicMaterial({ color: '#e6f7fa' }), NC);
-  const M4 = new THREE.Matrix4(), QB = Array.from({ length: NB }, () => ({ t: 1 })), QC = Array.from({ length: NC }, () => ({ y: -1 })); let kb = 0, kc = 0, laju0 = 0;
+  // Buih: lembar bertekstur gelembung di atas air. Tiap lembar melebar lalu pudar sendiri; jejaknya tiga jalur: adukan jet di tengah dan dua sayap ombak yang menjauh.
+  const tmpS = new THREE.Vector3();
+  const NB = 260, NC = 120, kabur = new THREE.InstancedBufferAttribute(new Float32Array(NB), 1), rupa = canvasTex(128, 128, (c) => {
+    for (let i = 0; i < 230; i++) { const a = rnd() * 2 * PI, j = Math.sqrt(rnd()) * 56, r = 1.5 + rnd() * 7 * (1 - j / 75), x = 64 + cos(a) * j, y = 64 + sin(a) * j, q = c.createRadialGradient(x, y, 0, x, y, r), o = (1 - j / 60) * (0.35 + rnd() * 0.65); q.addColorStop(0, `rgba(255,255,255,${o})`); q.addColorStop(0.6, `rgba(255,255,255,${o * 0.7})`); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.fillRect(x - r, y - r, r * 2, r * 2); }
+  });
+  const buihMat = new THREE.MeshBasicMaterial({ map: rupa, color: '#f1fafb', transparent: true, depthWrite: false });
+  buihMat.onBeforeCompile = (s) => { s.vertexShader = 'attribute float kabur; varying float vKabur;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vKabur = kabur;'); s.fragmentShader = 'varying float vKabur;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.a *= vKabur;'); };
+  const buih = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), buihMat, NB), tetes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 6, 5), new THREE.MeshBasicMaterial({ color: '#e6f7fa' }), NC);
+  buih.geometry.setAttribute('kabur', kabur);
+  const M4 = new THREE.Matrix4(), QB = Array.from({ length: NB }, () => ({ t: 1 })), QC = Array.from({ length: NC }, () => ({ y: -1 })); let kb = 0, kc = 0, tempuh = 0, semprot = 0;
   for (const m of [buih, tetes]) { m.frustumCulled = false; m.visible = false; scene.add(m); }
   const air = (dt) => {
     const b = d.naik(), j = b && JENIS[b.k].air, v = j ? abs(b.speed) : 0;
     if (v > 1.5) {
-      const fx = sin(b.heading), fz = cos(b.heading); laju0 += dt * (8 + v * 1.6);
-      while (laju0 > 1) { laju0--; const s = rnd() < 0.5 ? -1 : 1, q = QB[kb = (kb + 1) % NB], w = 0.35 + rnd() * 0.25; Object.assign(q, { t: 0, x: b.pos.x - fx * 1.5 + fz * s * w, z: b.pos.z - fz * 1.5 - fx * s * w, vx: fz * s * (0.5 + v * 0.05), vz: -fx * s * (0.5 + v * 0.05), r: 0.3 + v * 0.022 });
-        if (v > 9) { const c = QC[kc = (kc + 1) % NC], u = rnd() * 1.6 + abs(b.lean) * 5; Object.assign(c, { x: q.x, y: 0.15, z: q.z, vx: fz * s * u - fx * v * 0.15, vz: -fx * s * u - fz * v * 0.15, vy: 1.6 + rnd() * v * 0.12 }); } }
+      const fx = sin(b.heading), fz = cos(b.heading), kuat = min(1, v / 18);
+      const lembar = (maju, samping, r, dorong, umur, a) => Object.assign(QB[kb = (kb + 1) % NB], { t: 0, umur, a, r, h: b.heading + (rnd() < 0.5 ? PI : 0) + (rnd() - 0.5) * 0.5, x: b.pos.x + fx * maju + fz * samping, z: b.pos.z + fz * maju - fx * samping, vx: fz * dorong, vz: -fx * dorong });
+      for (tempuh += v * dt; tempuh > 0; tempuh -= 0.45 + v * 0.02) { // dihitung per meter, supaya jejaknya rapat di kecepatan berapa pun
+        lembar(-1.7 - tempuh, (rnd() - 0.5) * 0.35, 0.45 + kuat * 0.35, 0, 2.4, 0.5 + kuat * 0.45);
+        for (const s of [-1, 1]) lembar(-0.6 - tempuh, s * 0.55, 0.28 + kuat * 0.2, s * (0.7 + kuat * 1.3), 1.9, 0.3 + kuat * 0.45);
+      }
+      if (v > 6) for (semprot += dt * v * 4; semprot > 0; semprot--) { // semburan jet di buritan dan cipratan lambung, lebih deras di sisi dalam belokan
+        const ekor = rnd() < 0.45, s = rnd() < 0.5 - b.lean ? 1 : -1, u = 0.8 + rnd() * 1.6 + abs(b.lean) * 5, c = QC[kc = (kc + 1) % NC];
+        Object.assign(c, ekor ? { x: b.pos.x - fx * 1.7, z: b.pos.z - fz * 1.7, vx: -fx * v * 0.12 + (rnd() - 0.5) * 0.9, vz: -fz * v * 0.12 + (rnd() - 0.5) * 0.9, vy: 1.5 + rnd() * v * 0.13 } : { x: b.pos.x + fx * 0.4 + fz * s * 0.5, z: b.pos.z + fz * 0.4 - fx * s * 0.5, vx: fz * s * u + fx * v * 0.35, vz: -fx * s * u + fz * v * 0.35, vy: 0.9 + rnd() * v * 0.07 }, { y: 0.12, g: 0.5 + rnd() * 1.1 });
+      }
     }
     let ada = false;
-    QB.forEach((q, i) => { let s = 0; if (q.t < 1) { ada = true; q.t += dt / 1.5; q.x += q.vx * dt; q.z += q.vz * dt; s = q.r * (0.5 + q.t * 1.5) * min(1, (1 - q.t) * 2.2); } M4.makeScale(max(s, 0), 1, max(s, 0)); M4.setPosition(q.x || 0, MUKA + 0.045 + i * 0.0004, q.z || 0); buih.setMatrixAt(i, M4); });
-    QC.forEach((c, i) => { if (c.y > 0) { ada = true; c.vy -= 9 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; } M4.makeTranslation(c.x || 0, c.y > 0 ? MUKA + c.y : -9, c.z || 0); tetes.setMatrixAt(i, M4); });
-    buih.visible = tetes.visible = ada; buih.instanceMatrix.needsUpdate = tetes.instanceMatrix.needsUpdate = true;
+    QB.forEach((q, i) => { let r = 0, a = 0; if (q.t < 1) { ada = true; q.t += dt / q.umur; const rem = 1 - q.t * 0.6; q.x += q.vx * rem * dt; q.z += q.vz * rem * dt; r = q.r * (1 + q.t * 1.5); a = q.a * min(1, q.t * 14) * max(0, 1 - q.t) ** 1.3; } M4.makeRotationY(q.h || 0); M4.scale(tmpS.set(r, 1, r * 1.35)); M4.setPosition(q.x || 0, MUKA + 0.05 + i * 0.0002, q.z || 0); buih.setMatrixAt(i, M4); kabur.array[i] = a; });
+    QC.forEach((c, i) => { const s = c.y > 0 ? c.g : 0; if (s) { ada = true; c.vy -= 9 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; } M4.makeScale(s, s, s); M4.setPosition(c.x || 0, MUKA + c.y, c.z || 0); tetes.setMatrixAt(i, M4); });
+    buih.visible = tetes.visible = ada; buih.instanceMatrix.needsUpdate = tetes.instanceMatrix.needsUpdate = kabur.needsUpdate = true;
   };
   let pulang = 0;
   const kembali = (dt) => { if ((pulang -= dt) > 0) return; pulang = 2; for (const [b, x, z, h] of armada) if (b !== d.naik() && Math.hypot(b.pos.x - x, b.pos.z - z) > 3 && Math.hypot(b.pos.x - P.pos.x, b.pos.z - P.pos.z) > 160 && Math.hypot(x - P.pos.x, z - P.pos.z) > 60) { b.pos.set(x, MUKA, z); b.heading = h; b.speed = 0; } };

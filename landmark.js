@@ -5,8 +5,9 @@
    Tiap landmark punya bingkai lokal: +z = depan (arah orang memandangnya dari jalan), +x = kanan pemandang.
    ========================================================= */
 import * as THREE from 'three';
+import { airMancur, pancuran } from './airmancur.js?v=1.13.0';
 import { G, merge, propMat } from './bentuk.js?v=1.13.0';
-import { scooterGeo } from './motor.js?v=1.13.0';
+import { scooterGeo, standar, SANDAR } from './motor.js?v=1.13.0';
 import { AREA_SELO, createSelo } from './selomangleng.js?v=1.13.0';
 import { bukit } from './bukit.js?v=1.13.0';
 import { AREA_JOYOBOYO, createJoyoboyo } from './joyoboyo.js?v=1.13.0';
@@ -15,6 +16,8 @@ import { AREA_STADION, createStadion } from './stadion.js?v=1.13.0';
 import { AREA_LDII, createLdii } from './ldii.js?v=1.13.0';
 import { AREA_KODIM, createKodim } from './kodim.js?v=1.13.0';
 import { AREA_STASIUN, createStasiun } from './stasiun.js?v=1.13.0';
+import { AREA_GG, createGG } from './gudanggaram.js?v=1.13.0';
+import { AREA_MASJID, createMasjid } from './masjidagung.js?v=1.13.0';
 const { PI, sin, cos, abs, min, max, hypot, atan2 } = Math;
 const acak = (n) => { const s = sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -42,7 +45,7 @@ export const AREA = [
   { id: 'griya', nama: 'GRIYA PANJI ASRI', x0: 1949, x1: 2045, z0: 1396, z1: 1526 }, // perumahan karangan game, dibangun rumah.js
   { id: 'griya', x0: 1990, x1: 2004, z0: 1349, z1: 1396 },                             // jalan masuknya
   ...AREA_SELO, // kompleks Goa Selomangleng (selomangleng.js)
-  ...AREA_JOYOBOYO, ...AREA_KOLAM, ...AREA_STADION, ...AREA_LDII, ...AREA_KODIM, ...AREA_STASIUN,
+  ...AREA_JOYOBOYO, ...AREA_KOLAM, ...AREA_STADION, ...AREA_LDII, ...AREA_KODIM, ...AREA_STASIUN, ...AREA_GG, ...AREA_MASJID,
   { id: 'mall', nama: 'MALL ALUN-ALUN KEDIRI', x0: 20, x1: 113, z0: 731, z1: 812 },
 ];
 // pintu masuk mall: [x, z, arah hadap keluar]
@@ -67,7 +70,7 @@ export function createLandmark(d) {
   // hutan lereng (bukit.js): di dalam kompleks Selomangleng boleh tumbuh, asal tidak di halaman, jalan setapak dan bangunannya
   L.hutan = (x, z) => { const a = AREA.find((q) => x > q.x0 - 1.5 && x < q.x1 + 1.5 && z > q.z0 - 1.5 && z < q.z1 + 1.5); return !a || (a.selo && !SELO.bersih(x, z)); };
   // tempat dan tujuan misi yang dulu berada di lapangan Alun-Alun: sekarang di plaza depan mall
-  L.depan = (x, z) => { const a = AREA.at(-1); return x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1 ? MALL.ke(max(-11, min(11, z - MALL.z)), 16.5) : [x, z]; };
+  L.depan = (x, z) => { if (x < -14 && dalamArea(AREA_MASJID[0], x, z, 2)) return MASJID.depan; /* di dalam bangunan masjid: halaman depannya */ const a = AREA.at(-1); return x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1 ? MALL.ke(max(-11, min(11, z - MALL.z)), 16.5) : [x, z]; };
   L.nama = (x, z) => AREA.find((a) => dalamArea(a, x, z, 4) && (a.id !== 'taman' || !AREA.slice(1, 2).some((b) => x > b.x0 - 4 && x < b.x1 + 4 && z > b.z0 - 4 && z < b.z1 + 4)))?.nama;
 
   /* ---------- benda padat dan lantai yang bisa dinaiki ---------- */
@@ -213,7 +216,7 @@ export function createLandmark(d) {
         for (const sx of [-0.55, 0.55]) isi(k, 'polos', G.ring(0.27, 0.05), '#2b2d35', x + sx, 0.32, z + 0.5); const m = jadi(M, k); papan(m, 1.5, 0.5, x, 0.84, z + 0.47, (g2, W, H) => { g2.fillStyle = c; g2.fillRect(0, 0, W, H); tulis(g2, t, W / 2, H / 2 + 2, H * 0.62, '#fff'); }); root.add(m); }); }
     { const q = {}; kotak(q, 'bata', '#8c4a3a', 0, 0, 0, 24, 2.4, 0.45); kotak(q, 'polos', '#6d3a2e', 0, 2.4, 0, 24.2, 0.12, 0.6); root.add(jadi(bingkai(-1038, -827, 0.17, 0.98), q)); }
     // motor parkir dan pembatas oranye di tepi pelataran
-    ['#f3ead2', '#c8322c', '#2f3338'].forEach((c, i) => { const m = new THREE.Mesh(scooterGeo(c), propMat()), [x, z] = F.ke(-7 + i * 2.6, 13.2 - i * 0.6); m.position.set(x, 0.05, z); m.rotation.y = F.h + 2.4; root.add(m); });
+    ['#f3ead2', '#c8322c', '#2f3338'].forEach((c, i) => { const m = standar(new THREE.Mesh(scooterGeo(c), propMat()), c), [x, z] = F.ke(-7 + i * 2.6, 13.2 - i * 0.6); m.position.set(x, 0.05, z); m.rotation.z = -SANDAR; m.rotation.y = F.h + 2.4; root.add(m); });
     { const q = {}; for (const [x, z] of [[-12.5, 13.6], [-9.2, 13.3]]) { kotak(q, 'polos', '#ee5a2a', x, 0, z, 1.5, 0.35, 0.55); kotak(q, 'polos', '#ee5a2a', x, 0.35, z, 1.4, 0.65, 0.3); for (let i = 0; i < 4; i++) kotak(q, 'polos', i % 2 ? '#2c2c2e' : '#f4c52a', x - 0.45 + i * 0.3, 0.62, z + 0.16, 0.28, 0.24, 0.02); } root.add(jadi(F, q)); }
     return root;
   }
@@ -222,7 +225,6 @@ export function createLandmark(d) {
   for (const [x, z] of HUTAN) padat(bingkai(x, z, 0, 1), 0, 0, 1.2, 1.2, 0);
 
   /* ========== Bundaran Sekartaji: tugu UKS, air mancur ========== */
-  let pancur = null;
   function bundaran() {
     const Q = {}, hijau = '#2f9a55', tua = '#1f7a42', cyl = (a, b, h, y, c, s = 28) => isi(Q, 'polos', G.cyl(a, b, h, s), c, 0, y + h / 2, 0), torus = (r, t, y, c, sy = 1) => isi(Q, 'polos', new THREE.TorusGeometry(r, t, 8, 56), c, 0, y, 0, PI / 2, 0, 0, 1, 1, sy);
     for (let i = 0; i < 64; i++) { const a = i / 64 * PI * 2; kotak(Q, 'polos', i % 2 ? '#f3f1ea' : '#26272a', sin(a) * 10.05, 0, cos(a) * 10.05, 1, 0.55, 0.3, a); }
@@ -241,8 +243,8 @@ export function createLandmark(d) {
     const g = jadi(BUNDARAN, Q);
     for (let i = 0; i < 4; i++) { const a = i * PI / 2, t = atan2(1.24, 2); papan(g, 1.6, 1.6, sin(a) * 0.81, 6.02, cos(a) * 0.81, (c, W, H) => { c.clearRect(0, 0, W, H); c.strokeStyle = '#f4f8f2'; c.lineWidth = W * 0.035; c.beginPath(); c.moveTo(W / 2, 2); c.lineTo(W * 0.97, H * 0.97); c.lineTo(W * 0.03, H * 0.97); c.closePath(); c.stroke(); tulis(c, 'U', W / 2, H * 0.36, H * 0.24, '#f4f8f2'); tulis(c, 'UKS', W / 2, H * 0.6, H * 0.26, '#f4f8f2'); tulis(c, 'S', W / 2, H * 0.84, H * 0.24, '#f4f8f2'); }, { ry: a, rx: -t, tembus: true, px: 160 }); }
     papan(g, 0.95, 0.95, 3.9, 3.2, 9.25, (c, W, H) => { c.clearRect(0, 0, W, H); c.fillStyle = '#f4f4f0'; c.beginPath(); c.arc(W / 2, H / 2, W / 2 - 1, 0, 7); c.fill(); c.fillStyle = '#1f5fb4'; c.beginPath(); c.arc(W / 2, H / 2, W * 0.45, 0, 7); c.fill(); c.strokeStyle = c.fillStyle = '#fff'; c.lineWidth = W * 0.08; for (let i = 0; i < 3; i++) { const a = i * PI * 2 / 3; c.beginPath(); c.arc(W / 2, H / 2, W * 0.24, a, a + 1.45); c.stroke(); const b = a + 1.7; c.beginPath(); c.moveTo(W / 2 + cos(b) * W * 0.24, H / 2 + sin(b) * W * 0.24); c.lineTo(W / 2 + cos(b - 0.5) * W * 0.36, H / 2 + sin(b - 0.5) * W * 0.36); c.lineTo(W / 2 + cos(b - 0.5) * W * 0.12, H / 2 + sin(b - 0.5) * W * 0.12); c.fill(); } }, { tembus: true, px: 160 });
-    // pancuran air: kerucut tipis yang naik turun
-    const n = 14, im = pancur = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03, 0.12, 1, 6).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: '#eaf6fb', transparent: true, opacity: 0.6, depthWrite: false }), n); im.userData.noShadow = true; im.frustumCulled = false; g.add(im);
+    // pancuran air melengkung ke tengah kolam
+    g.add(airMancur(Array.from({ length: 14 }, (_, i) => { const a = i / 7 * PI; return pancuran(sin(a) * 3.6, 0.9, cos(a) * 3.6, a + PI, 1.5, 1.7, 0.9); })));
     return g;
   }
 
@@ -483,8 +485,7 @@ export function createLandmark(d) {
     K('#fff1cd', 0, 0.02, 8.05, 3.4, 3.5, 0.08); K('#f7e3b4', 0, 1.9, 8.1, 3.4, 0.05, 0.05); K('#6a5d52', 0, 0.05, 9.6, 5.2, 0.03, 2); // cahaya dari dalam dan keset
     // air mancur di tengah plaza
     isi(Q, 'polos', G.cyl(3.3, 3.4, 0.55, 40), '#e9e2d3', 0, 0.28, 20.5); isi(Q, 'polos', G.cyl(2.95, 2.95, 0.06, 40), '#58b3cf', 0, 0.54, 20.5); isi(Q, 'polos', G.cyl(0.35, 0.5, 1.1, 20), '#e9e2d3', 0, 0.9, 20.5); isi(Q, 'polos', G.cyl(1.15, 0.4, 0.3, 24), '#e9e2d3', 0, 1.5, 20.5); isi(Q, 'polos', G.cyl(1.02, 1.02, 0.05, 24), '#7fcbe0', 0, 1.65, 20.5);
-    for (let i = 0; i < 12; i++) for (let j = 0; j <= 13; j++) { const a = i / 12 * PI * 2, t = j / 13, q = 0.12 + 1.95 * t, b = 0.075 - 0.03 * t + (j % 3) * 0.006; isi(Q, 'polos', G.ball(b, 6), j % 2 ? '#e6f7fc' : '#cfeef7', sin(a) * q, 1.95 + 1.5 * t - 2.88 * t * t, 20.5 + cos(a) * q, 0, 0, 0, 1, 1.5, 1); } // pancuran melengkung jatuh ke kolam
-    for (let j = 0; j < 9; j++) isi(Q, 'polos', G.ball(0.1 - j * 0.007, 7), '#e6f7fc', 0, 1.75 + j * 0.13, 20.5, 0, 0, 0, 1, 1.4, 1);
+
     // beringin dalam bak melingkar berbangku
     for (const [x, z] of POHON_MALL) { isi(Q, 'polos', G.cyl(2.3, 2.4, 0.6, 32), '#c9bfae', x, 0.3, z); isi(Q, 'polos', G.cyl(2.45, 2.45, 0.1, 32), '#a8693c', x, 0.62, z); isi(Q, 'polos', G.cyl(1.9, 1.9, 0.08, 28), '#5d7d3a', x, 0.7, z); }
     // palem dalam pot besar, bak bunga, tiang lampu, tonggak pembatas
@@ -493,6 +494,7 @@ export function createLandmark(d) {
     for (const x of [-34, -20, 20, 34]) { isi(Q, 'polos', G.cyl(0.07, 0.1, 5, 10), gelap, x, 2.5, 26.5); K(gelap, x, 4.95, 26.5, 1.5, 0.08, 0.1); for (const s of [-1, 1]) isi(Q, 'polos', G.ball(0.22, 14), '#fff3c9', x + s * 0.68, 4.76, 26.5); }
     for (let i = 0; i < 14; i++) { const x = -32.5 + i * 5; if (abs(x) < 4) continue; isi(Q, 'polos', G.cyl(0.11, 0.13, 0.8, 12), gelap, x, 0.4, 28.6); isi(Q, 'polos', G.cyl(0.125, 0.125, 0.1, 12), '#f2b53c', x, 0.68, 28.6); }
     const TULIS = new THREE.Group(); atapMall(Q, TULIS); const g = jadi(F, Q); g.add(TULIS);
+    g.add(airMancur([...Array.from({ length: 12 }, (_, i) => pancuran(sin(i / 6 * PI) * 0.12, 1.7, 20.5 + cos(i / 6 * PI) * 0.12, i / 6 * PI, 0.75, 2.1, 0.57)), ...[0, 2, 4].map((a) => pancuran(0, 1.7, 20.5, a, 1.5, 0.35, 1.67, 0.04))]));
     // kaca silinder memakai tekstur sendiri supaya kotak kacanya mengikuti lengkung
     { const m = bahan().kaca[0].clone(); m.vertexColors = false; m.map = m.map.clone(); m.map.repeat.set(9.4, 6.3); m.map.needsUpdate = true; m.emissiveMap = m.map; const c = new THREE.Mesh(new THREE.CylinderGeometry(12, 12, MT + 1.2, 64, 1, true, -PI / 2, PI), m); c.position.set(0, (MT + 1.2) / 2, -4); g.add(c); MALAM.push(m); }
     // papan nama di atas kanopi bundar, layar iklan kiri, petunjuk lantai kanan
@@ -506,7 +508,7 @@ export function createLandmark(d) {
     terang(papan(g, 14.8, 10.6, 20, 14, 0.58, (c, W, H) => { c.fillStyle = '#fbf8f1'; c.fillRect(0, 0, W, H); [...T5].reverse().forEach(([a, b, w], i) => { const y = H * (0.03 + i * 0.19); c.fillStyle = w; c.beginPath(); c.roundRect(W * 0.03, y, W * 0.94, H * 0.17, H * 0.03); c.fill(); tulis(c, String(5 - i), W * 0.11, y + H * 0.095, H * 0.16, '#fff'); tulis(c, b, W * 0.57, y + H * 0.092, H * 0.088, '#fff', '800', undefined, W * 0.72); }); }, { px: 48 }));
     terang(papan(g, 7.6, 0.55, 0, 4.18, 8.27, (c, W, H) => { c.fillStyle = '#7c2230'; c.fillRect(0, 0, W, H); tulis(c, 'SELAMAT DATANG · PINTU MASUK', W / 2, H * 0.56, H * 0.74, '#ffe9b8', '800', undefined, W * 0.95); }, { px: 110 }));
     root.add(g); root.add(pohon(POHON_MALL.map(([a, b, s]) => [...F.ke(a, b), s, 1.7])));
-    ['#f3ead2', '#c8322c', '#2f3338', '#2c6fae', '#f3ead2', '#7fb352'].forEach((c, i) => { const m = new THREE.Mesh(scooterGeo(c), propMat()), [x, z] = F.ke(-36.6, 3 - i * 1.15); m.position.set(x, 0.05, z); m.rotation.y = F.h - PI / 2; root.add(m); }); // parkir motor di sisi kiri
+    ['#f3ead2', '#c8322c', '#2f3338', '#2c6fae', '#f3ead2', '#7fb352'].forEach((c, i) => { const m = standar(new THREE.Mesh(scooterGeo(c), propMat()), c), [x, z] = F.ke(-36.6, 3 - i * 1.15); m.position.set(x, 0.05, z); m.rotation.z = -SANDAR; m.rotation.y = F.h - PI / 2; root.add(m); }); // parkir motor di sisi kiri
     return root;
   }
   for (let i = 0; i < 6; i++) padat(MALL, -36.6, 3 - i * 1.15, 1.9, 1.2, 1);
@@ -514,11 +516,11 @@ export function createLandmark(d) {
   /* ---------- dibangun saat pemain mendekat, disembunyikan saat jauh ---------- */
   const SELO = createSelo({ bingkai, padat, lingkar, lantai, kotak, isi, atap, papan, tulis, pohon, bahan, uv, canvasTex, lam, acak });
   const ALAT = { bingkai, padat, lingkar, lantai, kotak, isi, jadi, datar, petak, semak, bunga, lampu, atap, papan, tulis, pohon, bahan, uv, kansteen: () => new THREE.Group(), pintu: L.pintu, canvasTex, lam, acak, pip, roads, MALAM, solid: L.solid };
-  const MODUL = [createJoyoboyo(ALAT), createKolam(ALAT), createStadion(ALAT), createLdii(ALAT), createKodim(ALAT), createStasiun(ALAT)];
+  const MASJID = createMasjid(ALAT), MODUL = [createJoyoboyo(ALAT), createKolam(ALAT), createStadion(ALAT), createLdii(ALAT), createKodim(ALAT), createStasiun(ALAT), createGG(ALAT), MASJID];
   const KOLAM = MODUL.flatMap((m) => m.kolam || []); L.kolam = (x, z) => { for (const k of KOLAM) { if (abs(x - k.F.x) > 60 || abs(z - k.F.z) > 60) continue; const [a, b] = k.F.dari(x, z); if (a > k.x0 && a < k.x1 && b > k.z0 && b < k.z1) return k; } return null; }; L.kolamId = (id) => KOLAM.find((k) => k.id === id); // kolam renang: renang.js
-  const BUAT = { taman, bundaran, gereja, syu, sma1, sma2, mall, ...SELO.buat, ...Object.assign({}, ...MODUL.map((m) => m.buat)) }, JADI = new Map(), M4 = new THREE.Matrix4(); let T = 0;
+  const BUAT = { taman, bundaran, gereja, syu, sma1, sma2, mall, ...SELO.buat, ...Object.assign({}, ...MODUL.map((m) => m.buat)) }, JADI = new Map();
   L.update = (dt, x, z, semua = false) => {
-    T += dt; const nyala = d.wallMat?.emissiveIntensity || 0; for (const m of MALAM) m.emissiveIntensity = nyala * 0.8;
+    const nyala = d.wallMat?.emissiveIntensity || 0; for (const m of MALAM) m.emissiveIntensity = nyala * 0.8;
     for (const a of AREA) {
       if (!BUAT[a.id]) continue;
       const D = hypot(max(a.x0 - x, 0, x - a.x1), max(a.z0 - z, 0, z - a.z1)); let g = JADI.get(a.id);
@@ -526,7 +528,6 @@ export function createLandmark(d) {
       if (g) g.visible = D < (a.jauh || 190) + 20;
     }
     for (const m of MODUL) m.update?.(dt, x, z, (id) => !!JADI.get(id)?.visible);
-    if (pancur && JADI.get('bundaran')?.visible) { for (let i = 0; i < pancur.count; i++) { const a = i / pancur.count * PI * 2, h = 1.35 + sin(T * 3 + i * 1.7) * 0.3; pancur.setMatrixAt(i, M4.makeScale(1, h, 1).setPosition(sin(a) * 3.6, 0.9, cos(a) * 3.6)); } pancur.instanceMatrix.needsUpdate = true; }
   };
   return L;
 }

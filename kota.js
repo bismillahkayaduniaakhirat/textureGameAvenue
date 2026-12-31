@@ -45,6 +45,7 @@ export function createKota(d) {
       }
     }
     for (const w of B.water) { const o = m(w.o), h = w.h.map(m), it = { o, h }; K.water.push(it); for (const [a, b] of tilesOf(o)) listAt(a, b).water.push(it); }
+    for (const w of d.airInti) for (const [a, b] of tilesOf(w.o)) listAt(a, b).water.push(w); // sungai peta inti menjorok 40 m keluar petaknya; tanpa ini petak kota mengiranya darat
     K.green = []; for (const [k, q] of B.green) { const p = m(q); K.green.push({ k, p }); for (const [a, b] of tilesOf(p)) listAt(a, b).green.push({ k, p }); }
     const rel = B.rails.map(m); d.addRails(rel); // drawn by kereta.js; the tiles only need them for the map picture
     for (const p of rel) { for (let i = 0; i + 3 < p.length; i += 2) { const s = p.slice(i, i + 4), [a, b] = tileOf((s[0] + s[2]) / 2, (s[1] + s[3]) / 2); listAt(a, b).rails.push(s); } }
@@ -100,7 +101,7 @@ export function createKota(d) {
     const bf = {}; for (const k of ['side', 'tepi', 'major', 'minor', 'serv', 'dash', 'wall', 'roof', 'flat', 'bridge', 'gwall', 'gpart']) bf[k] = new GeoBuf();
     for (const { rd, p: p0 } of L.runs) {
       const p = rapat(p0); // di lereng barat jalan dipecah pendek-pendek supaya mengikuti tanah
-      if (d.pavR(rd)) addStrip(bf.side, p, rd.w + 2 * d.pavR(rd), rd.c <= 3 ? 0.032 : 0.026); d.kansteen(bf.tepi, rd, p, (x, z) => onRoadIn(L, x, z, 0.02) || d.tanpaTepi(x, z));
+      if (d.pavR(rd)) addStrip(bf.side, p, rd.w + 2 * d.pavR(rd), rd.c <= 3 ? 0.032 : 0.026); d.kansteen(bf.tepi, rd, p, d.buka);
       if (rd.c <= 3) { addStrip(bf.major, p, rd.w, 0.06 + (3 - rd.c) * 0.004); }
       else if (rd.c <= 6) addStrip(bf.minor, p, rd.w, 0.05); else addStrip(bf.serv, p, rd.w, 0.04);
       if (rd.c <= 2) for (let q = 0; q + 3 < p.length; q += 2) { const dx = p[q + 2] - p[q], dz = p[q + 3] - p[q + 1], D = Math.hypot(dx, dz); if (oneway(p[q] + dx / 2, p[q + 1] + dz / 2, dx, dz)) continue; for (let s = 0; s < D; s += 6) { const e = Math.min(D, s + 3); addStrip(bf.dash, [p[q] + dx * s / D, p[q + 1] + dz * s / D, p[q] + dx * e / D, p[q + 1] + dz * e / D], 0.22, 0.075, 1, false); } }

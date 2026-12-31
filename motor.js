@@ -31,9 +31,9 @@ export const DUDUK = {
   jetski: { supir: { pinggul: [0.87, -0.32], condong: 0.12, stang: [0.31, 1.01, 0.3], pijak: [0.35, 0.64, -0.12], lutut: 0.7 }, bonceng: { pinggul: [0.9, -0.72], condong: 0.04, pijak: [0.35, 0.64, -0.5], lutut: 0.8 } },
 };
 // motor langka (Garasi): letak duduknya sama dengan saudaranya
-for (const [k, dari] of [['jago', 'duatak'], ['pakdhe', 'vespa'], ['kumpeni', 'onthel']]) DUDUK[k] = structuredClone(DUDUK[dari]);
+for (const [k, dari] of [['jago', 'duatak'], ['pakdhe', 'vespa'], ['kumpeni', 'onthel'], ['rakitan', 'bebekbaru'], ['sepedaku', 'onthel']]) DUDUK[k] = structuredClone(DUDUK[dari]);
 // roda dua tidak bisa berdiri sendiri: saat berhenti, kaki kiri pengemudi turun ke aspal sejauh ini dari tengah motor
-for (const k of ['motor', 'bebek', 'sport', 'vespa', 'onthel', 'bebekbaru', 'duatak', 'laki', 'jago', 'pakdhe', 'kumpeni']) DUDUK[k].supir.tumpu = k === 'vespa' || k === 'pakdhe' ? 0.36 : k === 'onthel' || k === 'kumpeni' ? 0.24 : 0.31;
+for (const k of ['motor', 'bebek', 'sport', 'vespa', 'onthel', 'bebekbaru', 'duatak', 'laki', 'jago', 'pakdhe', 'kumpeni', 'rakitan', 'sepedaku']) DUDUK[k].supir.tumpu = k === 'vespa' || k === 'pakdhe' ? 0.36 : k === 'onthel' || k === 'kumpeni' || k === 'sepedaku' ? 0.24 : 0.31;
 for (const [k, v] of Object.entries(DUDUK)) for (const [n, p] of Object.entries(v)) v[n] = { id: k + n, pos: p };
 
 // kilap tiap bagian menurut bahannya: karet kusam, plastik hitam agak licin, cat, lalu krom, kaca dan lampu
@@ -53,10 +53,10 @@ export function kilau(p, col) {
   l.sumbu = K ? K.z - zb : p.sumbu; const g = gabung(l); if (S) g.userData.poros.stang = S; return g;
 }
 
-export function roda(p, r, t, z, jari = 5, x = 0, lebar = 1.15) { // ban, pelek, jari-jari, cakram
+export function roda(p, r, t, z, jari = 5, x = 0, lebar = 1.15, cat = besi) { // ban, pelek, jari-jari, cakram
   const awal = p.length;
   p.push([G.ring(r - t, t), karet, x, r, z, 0, PI / 2, 0, 1, 1, lebar], [G.ring(r - t * 2.1, 0.013), krom, x, r, z, 0, PI / 2, 0, 1, 1, 2.6], [G.cyl(0.04, 0.04, 0.12, 12), besi, x, r, z, 0, 0, PI / 2], [G.cyl(0.095, 0.095, 0.006, 18), krom, x + 0.045, r, z, 0, 0, PI / 2]);
-  const R = r - t * 2.1; for (let i = 0; i < jari; i++) { const a = i / jari * PI * 2 + 0.3; p.push([G.box(0.026, R, 0.034, 0.01), besi, x, r + cos(a) * R / 2, z + sin(a) * R / 2, a]); }
+  const R = r - t * 2.1; for (let i = 0; i < jari; i++) { const a = i / jari * PI * 2 + 0.3; p.push([G.box(0.026, R, 0.034, 0.01), cat, x, r + cos(a) * R / 2, z + sin(a) * R / 2, a]); }
   tandai(p, awal, r, z, r);
 }
 // stang: pipa melengkung, grip karet, tuas rem, spion; ujung grip = titik genggam
@@ -135,11 +135,15 @@ export function bebekGeo(col) {
   return kilau(p, col);
 }
 
-/* standar samping motor bebek: bagian terpisah, turun saat parkir dan terlipat ke belakang saat dinaiki */
-export function standar(g, col) {
-  const m = new THREE.Mesh(kilau([[pipa([[0, 0, 0], [0.07, -0.13, 0.07], [0.14, -0.255, 0.11]], 0.011, 4), hitam], [G.box(0.04, 0.01, 0.05, 0.003), hitam, 0.145, -0.258, 0.112]], col), matMobil);
-  const turun = new THREE.Quaternion(), lipat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0.14, -0.255, 0.11).normalize(), new THREE.Vector3(0.05, -0.03, -0.3).normalize()); let k = 0;
-  m.position.set(0.09, 0.27, -0.12); g.add(m); g.userData.gerak = (dt, v, on) => { const t = on ? 1 : 0; if (k !== t) { k += Math.sign(t - k) * Math.min(Math.abs(t - k), dt * 4); m.quaternion.slerpQuaternions(turun, lipat, k); } }; return g;
+/* standar samping: bagian terpisah di sisi kiri, turun saat parkir dan terlipat ke belakang saat dinaiki. x, y, z = engselnya di rangka.
+   Motor yang diparkir rebah SANDAR ke kiri, jadi ujung standar dibuat menyentuh tanah pada kemiringan itu. */
+export const SANDAR = 0.1;
+export function standar(g, col, x = 0.09, y = 0.27, z = -0.12) {
+  const h = y - (x + 0.145) * Math.tan(SANDAR) - 0.005, ujung = new THREE.Vector3(0.14, -h, 0.09), lama = g.userData.gerak;
+  const m = new THREE.Mesh(kilau([[pipa([[0, 0, 0], [0.07, -h * 0.5, 0.055], [0.14, -h + 0.004, 0.09]], 0.012, 4), hitam], [G.box(0.05, 0.01, 0.06, 0.003), hitam, 0.145, -h, 0.092, 0, 0, SANDAR], [G.cyl(0.02, 0.02, 0.03, 10), besi, -0.005, 0, 0, 0, 0, PI / 2]], col), matMobil);
+  const turun = new THREE.Quaternion(), lipat = new THREE.Quaternion().setFromUnitVectors(ujung.normalize(), new THREE.Vector3(0.05, -0.03, -0.3).normalize()); let k = 0;
+  m.position.set(x, y, z); g.add(m); g.userData.sandar = SANDAR;
+  g.userData.gerak = (dt, v, on) => { lama?.(dt, v, on); const t = on ? 1 : 0; if (k !== t) { k += Math.sign(t - k) * Math.min(Math.abs(t - k), dt * 4); m.quaternion.slerpQuaternions(turun, lipat, k); g.userData.sandar = SANDAR * (1 - k); } }; return g;
 }
 
 /* motor sport berfairing */

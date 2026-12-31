@@ -16,6 +16,53 @@ The version lives in `VERSION`, `GAME_VERSION` in `main.js` and the `main.js?v=`
 - Swimming (`renang.js`): walk into a pool to swim. Shift swims faster and uses breath.
 - Drag further up to look up at tall buildings; the view comes down again when walking.
 - Black and white painted kerbs between road and pavement across the whole city.
+- Seven missions at these places: a swimming race at Pagora, rubber ducks to collect in Tirtoyoso, a penalty shoot-out in Stadion Brawijaya, a 519 m running race in Hutan Joyoboyo, a small boy who wants to see the train, a clean-up under Menara Asmaul Husna, and seedlings from Kodim 0809. They appear online once the mission rows are in the live database.
+- New mission steps `lomba` (race, swimming or running) and `penalti`, and floating `cari` items with `kolam`; see `MISI.md`.
+- Sky (`langit.js`): colours follow the game clock, the sun and moon move, soft clouds drift, stars at night, faint light shafts early and late in the day. Distant fog always matches the horizon.
+- Rain: short showers, about one eighth of the time, the same for every player. Clouds close in, streaks fall and asphalt gets wet and shiny. There is no rain sound yet, and rain also falls through awnings.
+- Splashes when swimming and behind the jet ski, and faint speed lines with a slightly wider view at high speed (not when the device asks for reduced motion).
+- Reflections of the sky and sun on the river, pools, vehicles and windows (`bahan.js`).
+- In-game phone (`hp.js`): the HP button or the H key opens a phone with friends, Ojek Dolan and shortcuts to the map, shop search, missions, wallet, invites and leaderboard.
+- Friends: a friend is only added after the other player accepts. Friends can be removed or blocked, and "Jangan ganggu" makes you look offline. There is no chat. Open to adults whose account is 7 days old with 10 missions done.
+- Friends can send each other coins, up to 50 a day.
+- Ojek Dolan (`ojek.js`): a short ride with a driver to 22 well-known places, or to a friend who says yes. The first ride each day is free, after that 10 coins.
+- Sign-up asks for the year of birth. The year itself is not stored.
+- Shop report: owners open "Laporan" in Tokoku to see the last 30 days: visitors per day, items viewed, WhatsApp taps and confirmed sales. It shows counts only, never player names.
+- "Pasang iklan" (`iklan.js`): a public price list with a lower rate for small businesses, and a request form that goes to the admin panel. Open it from the wallet, the phone, or one of five empty billboards in the city. Nothing is paid in the game. Sponsored missions and the night bazaar are listed as coming soon.
+- Ride together: ask a friend standing next to their motorbike for a lift. The driver accepts first, and either side can end the ride.
+- Custom motorbike and bicycle (`rakit.js`): build them part by part in the Garasi tab, with a preview. Looks only, no extra speed. Friends see your build.
+- Sponsored missions: a clearly marked mission that invites players to visit one shop and look at its goods. The admin starts and stops them.
+- Night bazaar (`bazar.js`): stalls of real shops in front of Mall Alun-Alun, every Saturday from 18.00 to 22.00 WIB. A stall opens the shop itself.
+- Eleven items in Dolan Mart are marked "Khas Kediri", including a new Bandar ikat shirt.
+- Players can delete their account from the wallet. A privacy page (`privasi.html`) explains what is stored.
+
+### Changed
+- Pigeons and chickens (`unggas.js`) have a smooth body and real wings instead of boxes. Pigeons fold their wings on the ground, spread them and tuck their legs in flight, and vary in colour.
+- New jet ski shape (V hull, foot wells, two-level seat, mirrors, jet nozzle) and a real wake: bubbling foam in three trails that spreads and fades, with spray from the hull and the jet.
+- New coin prices: clothes, furniture, houses and rare motorbikes cost more. Items already bought stay with their owner. The daily coin limit from missions is now 1,500, and invites count for 5 friends a month.
+- Dolan Mart checks the price shown on screen. If it changed in the meantime, nothing is charged and the player is asked to reload.
+- Playing together is now only with accepted friends. The public rooms where strangers saw each other are gone.
+- The game now starts at Stasiun Kediri: in the opening the player walks out of the station, waves, and starts on the forecourt facing the city. The title page shows the station instead of the first shop.
+- The head office of Gudang Garam Unit 1 on Jalan Mayjend. Sungkono (`gudanggaram.js`) replaces a plain green block: leaning glass front with red and blue ornaments, red skirt roofs, a visitor canopy to walk under, white rear block with helipad, garden, pond, covered parking and a red fence with two open entrances. The footprint comes from OpenStreetMap; heights are estimated from photographs and the company logo is deliberately not copied.
+- The helicopter (`heli.js`) has a new body with one smooth skin, real windows, a proper tail and skids.
+- Missions that accept any land vehicle now have a scooter waiting nearby.
+- The mountains on the horizon (`gunung.js`) have ridges and valleys instead of plain cones: Wilis and Klotok to the west, Kelud with its crater to the east. They now darken at night.
+- Shadows turn with the sun during the day.
+- Dust, steam, leaves and fireworks move on the graphics chip (`partikel.js`). On weak devices the extra effects switch off by themselves.
+- Masjid Agung (`masjidagung.js`) is rebuilt from photographs: it faces east to Jalan Panglima Besar Sudirman and the square, with tiered green roofs, arcades, a checkered courtyard and a tall minaret. The houses that stood in front of it are gone.
+- The kuda lumping is now a flat woven horse with painted flames, saddle cloth and black fibre mane, held between the legs.
+- The balloon floats on its string: it sways in the wind and trails behind when the player walks.
+- The umbrella has a curved canopy with ribs and a hooked handle, the wings have layered feathers, and items worn on the back have shoulder straps that fit the body.
+- Fountains at the mall, Bundaran Sekartaji and Pagora have moving water with ripples (`airmancur.js`).
+- Cats (`kucing.js`) have a more natural body, face and gait.
+
+### Fixed
+- Nothing floats over the Brantas any more: the player, grass, bushes and trees stay on land all along the river, and the gap in the stone bank is closed.
+- Jet ski piers can be walked: down the stairs, onto the pontoon and back. A jet ski can be boarded from anywhere on its pier, and stepping off next to the pontoon puts you on it.
+- The motorcycle workshop no longer shows the same card twice after a purchase.
+- Every parked two-wheeler leans on a side stand. The stand folds when someone rides.
+- A truck is no longer held up by traffic it does not touch, and lighter vehicles are pushed aside by heavier ones.
+- Painted kerbs no longer run across the mouth of a junction like a zebra crossing.
 
 ## [1.12.0] - 2026-12-27
 

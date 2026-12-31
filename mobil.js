@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { G as G0, merge } from './bentuk.js?v=1.13.0';
 import { loft, pipa } from './lengkung.js?v=1.13.0';
+import { pantul } from './bahan.js?v=1.13.0';
 const { PI, sin, cos, abs, min, max, sqrt, hypot } = Math, mix = (a, b, t) => a + (b - a) * t, jepit = (v, a, b) => max(a, min(b, v));
 // bentuk dasar yang lebih hemat dari bentuk.js, karena satu mobil memakai puluhan bagian kecil dan jalan penuh mobil
 export const G = { ...G0, box: (w, h, d, r = 0.05) => (max(w, h, d) < 0.2 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 1, min(r, w / 2.01, h / 2.01, d / 2.01))) };
@@ -36,22 +37,16 @@ function olahMobil(s) {
       return v;
     }`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = ikutPoros(objectNormal, 0.0);')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = ikutPoros(transformed, 1.0); vKilap = kilap; vLampu = gerakan.y;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vKilap; varying float vLampu; uniform vec4 uGerak; uniform float uMalam;').replace('#include <opaque_fragment>', `
-    { vec3 vv = normalize(vViewPosition), nn = normalize(normal); float ndv = saturate(dot(nn, vv)), fr = pow(1.0 - ndv, 4.0);
-      vec3 rf = reflect(-vv, nn), rw = inverseTransformDirection(rf, viewMatrix); vec3 langit = vec3(1.0);
-      #if NUM_HEMI_LIGHTS > 0
-        langit = hemisphereLights[0].skyColor * RECIPROCAL_PI;
-      #endif
-      float atas = smoothstep(-0.05, 0.12, rw.y); vec3 lingkung = langit * mix(vec3(0.16, 0.15, 0.13), mix(vec3(1.0, 0.98, 0.94), vec3(0.55, 0.68, 0.86), smoothstep(0.1, 0.8, rw.y)), atas);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vKilap; varying float vLampu; uniform vec4 uGerak; uniform float uMalam;');
+  pantul(s, `vec3 vv = normalize(vViewPosition), nn = normalize(normal); float ndv = saturate(dot(nn, vv)), fr = pow(1.0 - ndv, 4.0);
+      vec3 rf = reflect(-vv, nn), rw = inverseTransformDirection(rf, viewMatrix);
+      vec3 lingkung = mix(uUfuk * vec3(0.13, 0.11, 0.09), langitKe(rw) * 0.75, smoothstep(-0.05, 0.12, rw.y)); // bawah: bayangan jalan, atas: langit
+      lingkung = mix(vec3(dot(lingkung, vec3(0.3333))), lingkung, clamp(vKilap - 0.75, 0.25, 1.0)); // di atas cat birunya ditahan supaya warna mobil tetap
       float kuat = vKilap > 1.0 ? mix(0.16, 0.34, vKilap - 1.0) : 0.16 * vKilap; outgoingLight = mix(outgoingLight, lingkung, saturate(kuat + fr * 0.55 * min(vKilap, 1.0)));
-      #if NUM_DIR_LIGHTS > 0
-        outgoingLight += directionalLights[0].color * RECIPROCAL_PI * pow(saturate(dot(rf, directionalLights[0].direction)), 90.0) * min(vKilap, 1.0) * 0.9;
-      #endif
+      outgoingLight += (kilauKe(rw, 90.0) * 0.8 + kilauKe(rw, 900.0) * 1.5) * min(vKilap, 1.0); // matahari: lingkaran lembut dengan titik tajam
       float nyala = uMalam * uGerak.z;
       if (vLampu > 1.5) outgoingLight += vec3(1.0, 0.05, 0.03) * (0.4 * nyala + 0.85 * uGerak.w); // lampu belakang, lebih terang saat mengerem
-      else if (vLampu > 0.5) outgoingLight = mix(outgoingLight, vec3(1.25, 1.18, 0.98), nyala);
-    }
-    #include <opaque_fragment>`);
+      else if (vLampu > 0.5) outgoingLight = mix(outgoingLight, vec3(1.25, 1.18, 0.98), nyala);`);
 }
 export const matMobil = bahanMobil();
 export const mobil3d = (geo) => { const g = new THREE.Group(); g.add(new THREE.Mesh(geo, matMobil)); return g; };

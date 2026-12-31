@@ -87,14 +87,26 @@ create table if not exists public.game_shop_hits (
   primary key (shop_id, day, kind)
 );
 alter table public.game_shop_hits drop constraint if exists game_shop_hits_kind_check;
-alter table public.game_shop_hits add constraint game_shop_hits_kind_check check (kind in ('masuk', 'wa_pesan', 'wa_tanya', 'misi'));
+alter table public.game_shop_hits add constraint game_shop_hits_kind_check check (kind in ('masuk', 'lihat', 'wa_pesan', 'wa_tanya', 'misi'));
+-- Untuk laporan toko: pengunjung harian dan barang yang dilihat. tamu = kunci acak yang dibuat browser dan diganti tiap hari,
+-- tidak disambungkan ke akun, nama, atau alamat jaringan. Baris yang lebih tua dari 31 hari dihapus sendiri.
+create table if not exists public.game_shop_tamu (
+  shop_id bigint not null references public.game_shops(id) on delete cascade,
+  day     date not null default (now() at time zone 'Asia/Jakarta')::date,
+  kind    text not null,
+  item    bigint not null default 0,  -- id barang untuk 'lihat', selain itu 0
+  tamu    text not null check (char_length(tamu) between 1 and 32),
+  n       int not null default 1,
+  primary key (shop_id, day, kind, item, tamu)
+);
 
 -- ---------- access ----------
 alter table public.game_shops         enable row level security;
 alter table public.game_shop_products enable row level security;
 alter table public.game_shop_promos   enable row level security;
 alter table public.game_shop_hits     enable row level security;
-revoke all on public.game_shops, public.game_shop_products, public.game_shop_promos, public.game_shop_hits from anon, authenticated;
+alter table public.game_shop_tamu     enable row level security; -- tanpa policy: hanya lewat fungsi
+revoke all on public.game_shops, public.game_shop_products, public.game_shop_promos, public.game_shop_hits, public.game_shop_tamu from public, anon, authenticated;
 
 create or replace function public.game_owns_shop(p_shop bigint) returns boolean
 language sql stable security definer set search_path = public as
@@ -157,18 +169,30 @@ language sql stable security definer set search_path = public as $$
   select coalesce(json_agg(hit), '[]') from hit
 $$;
 
-create or replace function public.game_shop_hit(p_shop bigint, p_kind text) returns void
+-- Batas supaya angka tidak mudah digelembungkan: 10 per pengunjung per hari untuk tiap jenis (dan tiap barang), 5.000 per toko per hari.
+-- p_tamu kosong = halaman game versi lama; semuanya dihitung sebagai satu pengunjung dengan batas yang lebih longgar.
+-- shortcut: orang yang sengaja mengganti kunci masih bisa menambah angka; pasang batas per jaringan kalau tarif nanti dihitung per kunjungan.
+drop function if exists public.game_shop_hit(bigint, text);
+create or replace function public.game_shop_hit(p_shop bigint, p_kind text, p_item bigint default null, p_tamu text default null) returns void
 language plpgsql security definer set search_path = public as $$
+declare hari date := (now() at time zone 'Asia/Jakarta')::date; k text := coalesce(p_tamu, 'lama');
 begin
-  if p_kind not in ('masuk', 'wa_pesan', 'wa_tanya', 'misi') or not exists (select 1 from public.game_shops where id = p_shop and active) then return; end if;
-  insert into public.game_shop_hits (shop_id, kind, n) values (p_shop, p_kind, 1)
+  if p_kind is null or p_kind not in ('masuk', 'lihat', 'wa_pesan', 'wa_tanya', 'misi') or k !~ '^[a-z0-9]{4,32}$' then return; end if;
+  if not exists (select 1 from public.game_shops where id = p_shop and active) then return; end if;
+  if p_kind = 'lihat' and not exists (select 1 from public.game_shop_products where id = p_item and shop_id = p_shop) then return; end if;
+  if (select coalesce(sum(n), 0) from public.game_shop_hits where shop_id = p_shop and day = hari) >= 5000 then return; end if;
+  insert into public.game_shop_tamu (shop_id, day, kind, item, tamu) values (p_shop, hari, p_kind, case when p_kind = 'lihat' then p_item else 0 end, k)
+  on conflict (shop_id, day, kind, item, tamu) do update set n = game_shop_tamu.n + 1 where game_shop_tamu.n < case when p_tamu is null then 500 else 10 end;
+  if not found then return; end if;
+  insert into public.game_shop_hits (shop_id, day, kind, n) values (p_shop, hari, p_kind, 1)
   on conflict (shop_id, day, kind) do update set n = game_shop_hits.n + 1;
+  delete from public.game_shop_tamu where shop_id = p_shop and day < hari - 31;
 end $$;
 
 revoke all on function public.game_owns_shop(bigint), public.game_shop_open(public.game_shops), public.game_shops_list(), public.game_shop_detail(bigint),
-  public.game_shop_search(text), public.game_shop_hit(bigint, text) from public, anon, authenticated;
+  public.game_shop_search(text), public.game_shop_hit(bigint, text, bigint, text) from public, anon, authenticated;
 grant execute on function public.game_owns_shop(bigint) to authenticated;
-grant execute on function public.game_shops_list(), public.game_shop_detail(bigint), public.game_shop_search(text), public.game_shop_hit(bigint, text) to anon, authenticated;
+grant execute on function public.game_shops_list(), public.game_shop_detail(bigint), public.game_shop_search(text), public.game_shop_hit(bigint, text, bigint, text) to anon, authenticated;
 
 -- ---------- first shop (inactive until the owner agrees and wa + products are filled in) ----------
 insert into public.game_shops (slug, name, category, address, lat, lon, color, active, note)

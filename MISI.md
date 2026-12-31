@@ -113,7 +113,7 @@ Yang **tebal** wajib. Teks boleh memakai `{i}`, `{n}`, `{nama}`, `{dapat}` pada 
 | `turun` | Yang membonceng turun | |
 | `naik` | Harus naik kendaraan dulu. Jenis tertentu (misalnya `becak`, `angkot`) diparkir di tepi jalan terdekat kalau tidak ada dalam 45 m. Taruh `pos` dekat jalan: jalan yang lebih jauh dari 260 m tidak dicari | **`kendaraan`**, `teks` |
 | `kejar` | Menangkap yang kabur | **`tokoh`** atau **`daftar`**, `nama`, `teks`, `kata`, `ejek`, `menyerah`, `bawa` {`oceh`}, `cepat`, `lambat`, `lelah`, `takut`, `radius`, `naik` (boleh dari kendaraan) |
-| `cari` | Mengumpulkan benda | **`benda`** (`"sandal"`, `"balon"` atau emoji), `jumlah`, `jarak`, `teks`, `kata`, `warna`, `lompat` (melayang, harus dilompati) |
+| `cari` | Mengumpulkan benda | **`benda`** (`"sandal"`, `"balon"` atau emoji), `jumlah`, `jarak`, `teks`, `kata`, `warna`, `lompat` (melayang, harus dilompati), `kolam` (id kolam: bendanya mengapung di air) |
 | `aksi` | Menekan tombol | **`tombol`**, `teks`, `foto`, `besar`, `kata` |
 | `gerak` | Meniru gerakan | `jumlah`, `minimal`, `gagal` |
 | `gerbang` | Balapan di jalan | `jumlah`, `jarak`, `laju`, `tambah`, `gagal` |
@@ -121,10 +121,12 @@ Yang **tebal** wajib. Teks boleh memakai `{i}`, `{n}`, `{nama}`, `{dapat}` pada 
 | `jaga` | Bawaan rusak kalau ngebut atau nabrak | **`nama`**, `batas` (laju), `gagal` |
 | `waktu` | Batas waktu; `detik: 0` mematikannya | `detik`, `gagal` |
 | `tunggu` | Jeda | **`detik`** |
-| `mampir` | Melihat barang di toko sungguhan yang diundi | `jenis` (`"kuliner"` atau kosong), `lihat` (jumlah barang), `teks`. Misinya tersembunyi kalau tidak ada toko yang cocok, dan tidak ikut titipan harian. |
+| `mampir` | Melihat barang di toko sungguhan yang diundi | `jenis` (`"kuliner"` atau kosong), `lihat` (jumlah barang), `teks`, `toko` (id satu toko; dipakai misi sponsor, tanpa pengganti toko lain). Misinya tersembunyi kalau tidak ada toko yang cocok, dan tidak ikut titipan harian. |
 | `pesan` | Pesan singkat | **`teks`** |
 | `bergilir` | Satu daftar langkah per giliran: penyelesaian pertama memakai daftar pertama, dan seterusnya | **`daftar`** (daftar berisi daftar `langkah`) |
 | `dikejar` | Pak Pol mengejar sampai pemain lolos atau berhenti. Taruh `naik` sebelumnya | `teks` |
+| `lomba` | Adu cepat dengan beberapa lawan. `lintas` berisi id kolam (`"pagora"`, `"tirtoyoso"`) untuk renang, atau daftar titik `[x, z]` untuk lari | **`lintas`**, **`lawan`** (daftar {`nama`, `tokoh`, `laju`}), `bolak` (berapa kali panjang kolam, bawaan 2), `juara` (peringkat terburuk yang masih lolos, bawaan 1), `gagal`. Mengisi `{juara}`, `{n}`, `{detik}`. Laju pemain: lari 8,5; renang cepat 3,3 selama napas ada |
+| `penalti` | Menendang bola ke gawang yang dijaga | **`bola`** `[x, z]`, **`gawang`** `[x, z]` (tengah garis gawang), `kiper` (rupa), `jumlah` (bawaan 5), `minimal` (bawaan 3), `cukup`, `ejek`, `gagal`. Mengisi `{gol}`, `{n}` |
 
 `kendaraan`: `darat` (apa saja di jalan), `motor`, `mobil`, `sport`, `vespa`, `jip`, `balap`,
 `pikap`, `angkot`, `becak`, `bus`, `kelinci` (kereta kelinci), `pemadam`, `kuda`, `heli`, `jetski`. Untuk `jetski`, tinggi di `titik` adalah 1.5

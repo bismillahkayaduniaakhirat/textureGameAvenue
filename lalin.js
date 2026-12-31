@@ -42,7 +42,12 @@ export function createLalin(d) {
   }
   const cari = (a, s) => { let i = 0, j = a.P.length - 1; while (i < j) { const m = (i + j) >> 1; if (a.P[m].d < s) i = m + 1; else j = m; } return i; }; // first point at or beyond s
   function di(a, s) { const i = max(1, cari(a, s)), p = a.P[i - 1], q = a.P[i], t = max(0, min(1, (s - p.d) / (q.d - p.d || 1))); return [p.x + (q.x - p.x) * t, p.z + (q.z - p.z) * t]; }
-  function pose(a, dt = 0) { const f = di(a, a.s + a.as), r = di(a, a.s - a.as); a.x = (f[0] + r[0]) / 2; a.z = (f[1] + r[1]) / 2; const h = atan2(f[0] - r[0], f[1] - r[1]); a.h = a.h == null || !dt ? h : a.h + atan2(sin(h - a.h), cos(h - a.h)) * min(1, dt * 14); }
+  function pose(a, dt = 0) { const f = di(a, a.s + a.as), r = di(a, a.s - a.as); a.x = (f[0] + r[0]) / 2 + a.gx; a.z = (f[1] + r[1]) / 2 + a.gz; const h = atan2(f[0] - r[0], f[1] - r[1]); a.h = a.h == null || !dt ? h : a.h + atan2(sin(h - a.h), cos(h - a.h)) * min(1, dt * 14); }
+
+  L.dorong = (a, x, z) => { // a heavier vehicle pushes this one out of its line (gx, gz) and stops it; false when there is a wall behind it, or it has been pushed far enough
+    if (hypot(a.gx + x, a.gz + z) > 8 || !d.freeAt(a.x + x, a.z + z, a.hw)) return false;
+    a.gx += x; a.gz += z; a.x += x; a.z += z; a.v = 0; return true;
+  };
 
   /* ---------- claims ---------- */
   const dekat = (a, R) => semua.filter((o) => o !== a && o.P && hypot(o.x - a.x, o.z - a.z) < R);
@@ -72,7 +77,7 @@ export function createLalin(d) {
     return true;
   };
 
-  L.tambah = (a, { hl, hw, bw = hw, maxC, r0, r1, far }) => { Object.assign(a, { hl, hw, bw, maxC, r0, r1, far, as: max(hl * 0.6, min(1, hl * 0.9)), v: 0, ac: 0, rg: null, macet: 0, x: null, P: null, coba: 0 }); semua.push(a); };
+  L.tambah = (a, { hl, hw, bw = hw, maxC, r0, r1, far }) => { Object.assign(a, { hl, hw, bw, maxC, r0, r1, far, as: max(hl * 0.6, min(1, hl * 0.9)), v: 0, ac: 0, rg: null, macet: 0, x: null, P: null, coba: 0, gx: 0, gz: 0 }); semua.push(a); };
   function mulai(a, bebas) {
     const pool = edgesNear(a.maxC, bebas ? 8 : a.r0, a.r1); if (!pool.length) return false;
     for (let t = 0; t < 10; t++) {
@@ -82,7 +87,7 @@ export function createLalin(d) {
       const p = di(b, b.s); if (!bebas && terlihat(p[0], p[1])) continue; if (hypot(p[0] - player.x, p[1] - player.z) < 8) continue;
       b.x = p[0]; b.z = p[1]; b.i0 = cari(b, b.s - a.hl); b.i1 = cari(b, b.s + a.hl + 0.5); const near = semua.filter((o) => o !== a && o.P && hypot(o.x - b.x, o.z - b.z) < 60); let ok = true;
       for (let i = b.i0; i <= b.i1 && ok; i++) if (b.P[i].j || dipakai(b, b.P[i], near)) ok = false; if (!ok) continue;
-      Object.assign(a, { P: b.P, J: b.J, e, from, arah: b.arah, s: b.s, i0: b.i0, i1: b.i1, v: a.spd * 0.5, ac: 0, rg: null, h: null, macet: 0 }); while (a.P.at(-1).d < a.s + 80) sambung(a); a.v = min(a.v, sqrt(2 * REM * 0.5)); pose(a); return true;
+      Object.assign(a, { P: b.P, J: b.J, e, from, arah: b.arah, s: b.s, i0: b.i0, i1: b.i1, v: a.spd * 0.5, ac: 0, rg: null, h: null, macet: 0, gx: 0, gz: 0 }); while (a.P.at(-1).d < a.s + 80) sambung(a); a.v = min(a.v, sqrt(2 * REM * 0.5)); pose(a); return true;
     }
     return false;
   }
@@ -136,7 +141,9 @@ export function createLalin(d) {
     const darurat = a.v * a.v / (2 * max(0.1, ruang)); a.ac = darurat > 4.4 ? -min(9, darurat) : a.ac + max(-14 * dt, min(8 * dt, mau - a.ac));
     const v0 = a.v; a.v = max(0, a.v + a.ac * dt); if (!a.v) a.ac = max(0, min(a.ac, mau)); const sisa = max(0, a.P[a.i1].d - depan); if (a.v * dt > sisa) a.v = min(a.v, max(0, v0 - 9 * dt)); a.s += min(a.v * dt, sisa);
     if (a.v < 0.05 && ruang < 0.3) a.v = 0;
-    a.sabar = orang && a.v < 0.05 ? (a.sabar || 0) + dt : 0; a.macet = a.v > 0.3 ? 0 : a.henti || orang && a.sabar < 2 ? max(0, a.macet - dt * 2) : a.macet + dt; pose(a, dt);
+    a.sabar = orang && a.v < 0.05 ? (a.sabar || 0) + dt : 0; a.macet = a.v > 0.3 ? 0 : a.henti || orang && a.sabar < 2 ? max(0, a.macet - dt * 2) : a.macet + dt;
+    if ((a.gx || a.gz) && a.v > 0.3) { const D = hypot(a.gx, a.gz), k = max(0, 1 - min(1.2, a.v * 0.4) * dt / D); a.gx *= k; a.gz *= k; } // pushed aside: steers back to its line once it drives again
+    pose(a, dt);
   }
 
   L.update = (dt, pindah) => {

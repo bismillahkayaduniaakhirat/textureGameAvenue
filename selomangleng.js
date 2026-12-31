@@ -7,7 +7,7 @@
    ========================================================= */
 import * as THREE from 'three';
 import { G, merge } from './bentuk.js?v=1.13.0';
-import { bebekGeo, scooterGeo } from './motor.js?v=1.13.0';
+import { bebekGeo, scooterGeo, standar, SANDAR } from './motor.js?v=1.13.0';
 import { bukit, GOA } from './bukit.js?v=1.13.0';
 const { PI, sin, cos, abs, min, max, hypot, atan2, floor } = Math;
 
@@ -62,7 +62,7 @@ export function createSelo(H) {
   }
   const garis = (x0, z0, x1, z1, L, f) => { const D = hypot(x1 - x0, z1 - z0), n = max(1, Math.round(D / L)), ry = -atan2(z1 - z0, x1 - x0); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; f(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, D / n, ry, i, n); } };
   const teduh = (list, b = 0) => pohon(list, b);
-  const motor = (root, list) => { const M = new THREE.Group(); for (const [i, [x, z, h]] of list.entries()) { const [X, Z] = F.ke(x, z), m = new THREE.Mesh((i % 3 ? bebekGeo : scooterGeo)(['#2b2d35', '#c8202c', '#2f6f9f', '#e9e4d6', '#3a3f4a'][i % 5]), bahan().polos[0]); m.position.set(X, bukit(X, Z) + 0.02, Z); m.rotation.y = F.h + h; m.rotation.z = -0.13; M.add(m); } root.add(M); };
+  const motor = (root, list) => { const M = new THREE.Group(); for (const [i, [x, z, h]] of list.entries()) { const [X, Z] = F.ke(x, z), c = ['#2b2d35', '#c8202c', '#2f6f9f', '#e9e4d6', '#3a3f4a'][i % 5], m = standar(new THREE.Mesh((i % 3 ? bebekGeo : scooterGeo)(c), bahan().polos[0]), c); m.position.set(X, bukit(X, Z) + 0.02, Z); m.rotation.y = F.h + h; m.rotation.z = -SANDAR; M.add(m); } root.add(M); };
   const orangeAtap = '#c9683c', kayu = '#6d4a32', putih = '#eeebe2', andesit = '#4a4b4f', bata = '#b5603c';
 
   /* ---------- bangunan dalam taman: bentuk umum menurut ukuran denahnya ---------- */

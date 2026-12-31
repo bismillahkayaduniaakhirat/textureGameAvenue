@@ -4,7 +4,9 @@
    Garis luar dari OpenStreetMap; susunan di dalamnya mengikuti foto pengunjung sejauh diketahui.
    ========================================================= */
 import * as THREE from 'three';
+import { airMancur, pancuran } from './airmancur.js?v=1.13.0';
 import { G, merge } from './bentuk.js?v=1.13.0';
+import { pantul } from './bahan.js?v=1.13.0';
 const { PI, sin, cos, abs, min, max, hypot, atan2 } = Math;
 
 const bk = (x, z, h) => { const s = sin(h), c = cos(h); return { x, z, h, ke: (a, b) => [x + a * c + b * s, z - a * s + b * c], dari: (X, Z) => [(X - x) * c - (Z - z) * s, (X - x) * s + (Z - z) * c] }; };
@@ -182,7 +184,9 @@ export function createKolam(H) {
       vec2 w = vec2(sin(q.y * 1.7 + uT * 1.1) + sin((q.x + q.y) * 1.1 - uT * 0.8), cos(q.x * 1.9 - uT) + sin((q.x - q.y) * 1.3 + uT * 0.7));
       diffuseColor *= texture2D(map, vMapUv + w * 0.045 / vec2(${k[0].toFixed(3)}, ${k[1].toFixed(3)}));
       float c1 = abs(sin(q.x * 1.35 + w.x * 0.9 + uT * 0.35)), c2 = abs(sin(q.y * 1.25 + w.y * 0.9 - uT * 0.3));
-      diffuseColor.rgb += vec3(0.75, 1.0, 1.0) * ${kilau.toFixed(3)} * pow(1.0 - min(c1, c2), 7.0);`); }; m.customProgramCacheKey = () => 'airkolam' + k + kilau; return m; };
+      diffuseColor.rgb += vec3(0.75, 1.0, 1.0) * ${kilau.toFixed(3)} * pow(1.0 - min(c1, c2), 7.0);`);
+    pantul(s, `vec3 p = -inverseTransformDirection(normalize(vViewPosition), viewMatrix), n = uHemat < 0.5 ? normalize(vec3(w.x * 0.035, 1.0, w.y * 0.035)) : vec3(0.0, 1.0, 0.0), r = reflect(p, n); r.y = abs(r.y);
+      outgoingLight = mix(outgoingLight, langitKe(r), min(fresnel(-dot(p, n), 0.05), 0.7)); if (uHemat < 0.5) outgoingLight += kilauKe(r, 1200.0);`); }; m.customProgramCacheKey = () => 'airkolam' + k + kilau; return m; };
   const ulang = (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const airLomba = () => AIR.lomba ??= air(canvasTex(512, 1024, (c) => { // 6 lajur, dasar ubin biru muda
     c.fillStyle = '#45bfd8'; c.fillRect(0, 0, 512, 1024); for (let j = 0; j < 64; j++) for (let i = 0; i < 32; i++) { const v = acak(i * 7 + j * 31); c.fillStyle = v < 0.5 ? `rgba(255,255,255,${v * 0.14})` : `rgba(0,80,130,${(v - 0.5) * 0.14})`; c.fillRect(i * 16, j * 16, 16, 16); }
@@ -330,7 +334,7 @@ export function createKolam(H) {
     const g = jadi(PG, Q); nyala(g, A.bola); muka(g, airTelaga(), gabung([R]), 0.16, 9); muka(g, airAnak(), gabung([bulat(...PATUNG, 4.1)]), 0.6, 2);
     rambu(g, [[9.6, 1.05, -134.68, 5.5, 43.8, -PI / 2, 84, huruf('TAMAN WISATA PAGORA', '#2f2a3a', '#ffd34d')], [9.6, 1.05, -134.12, 5.5, 43.8, PI / 2, 84, huruf('TERIMA KASIH · SAMPAI JUMPA', '#2f2a3a', '#ffd34d')], [4.6, 0.62, -88.18, 3.83, 43.4, -PI / 2, 72, huruf('TAMAN WISATA PAGORA', '#2f2a3a', '#ffd34d')], [2, 0.5, -123.5, 2.62, 47.72, PI, 48, huruf('LOKET', '#2f8fce', '#ffffff')], [6, 0.8, -87, 4.1, -89.7, 0, 56, huruf('GEDUNG SERBAGUNA', '#2f8fce', '#ffffff')], [2.6, 0.55, tx - 16, 2.05, tz + RZ + 4.42, 0, 48, huruf('PERAHU BEBEK', '#f5cf32', '#8c2f2a')]]);
     banyak(g, trembesi(), pP); banyak(g, ketapang(), kP); banyak(g, palem(), [[-129, 40, 0.9], [-129, 35.2, 1], [-98, 36, 1], [-98, 51, 1], [-112, 51.6, 0.9]]);
-    hidup.pagora = { bebek: banyak(g, SATWA.perahu(), Array.from({ length: 6 }, () => [tx, tz])), pancar: banyak(g, merge([[G.ball(0.09, 6), '#dff5fc']]), Array.from({ length: 40 }, () => [...PATUNG])) }; hidup.pagora.pancar.userData.noShadow = true; return g;
+    hidup.pagora = { bebek: banyak(g, SATWA.perahu(), Array.from({ length: 6 }, () => [tx, tz])) }; g.add(airMancur(Array.from({ length: 12 }, (_, i) => { const a = i / 6 * PI; return pancuran(PATUNG[0] + sin(a) * 3.7, 0.6, PATUNG[1] + cos(a) * 3.7, a + PI, 1.1, 1.5, 0.62); }))); return g;
   };
   S.buat.pagorasatwa = () => {
     const A = alat(), { Q, K, I, U } = A, kw = []; A.tembok('pagorasatwa', '#f3ead2', '#2f8fce');
@@ -417,7 +421,7 @@ export function createKolam(H) {
     rambu(g, [[17, 1.1, 58.72, 4.9, 13, PI / 2, 64, ombak], [17, 1.1, 58.72, 4.9, 30, PI / 2, 64, ombak], [8, 0.8, 22.8, 3.58, 43.5, -PI / 2, 72, huruf('KOLAM RENANG PAGORA', '#2f77c9', '#ffffff')], [8, 0.8, 23.2, 3.58, 43.5, PI / 2, 72, huruf('PINTU KELUAR', '#2f77c9', '#ffffff')], [3, 0.55, 33.02, 2.62, -17, PI / 2, 48, huruf('KAMAR GANTI', '#f5cf32', '#1f4f8f')], [4, 0.55, 103.1, 2.62, 22, -PI / 2, 48, huruf('KAMAR BILAS', '#2f8fce', '#ffffff')], [1.2, 0.7, ox - 10.2 - 2.4, 0.98, oz - 24, 0, 60, huruf('2,75 m', '#ffffff', '#c8322c', 'KHUSUS DEWASA')],
       ...Array.from({ length: 6 }, (_, i) => [0.36, 0.22, ox + AP[0] + (i + 0.5) * 3.4, 0.59, oz + 25.6, 0, 40, (c, W, Y) => { c.fillStyle = '#2f77c9'; c.fillRect(0, 0, W, Y); tulis(c, String(i + 1), W / 2, Y * 0.55, Y * 0.95, '#ffffff'); }])]);
     banyak(g, trembesi(), pK); banyak(g, ketapang(), kK);
-    const pancar = banyak(g, merge([[G.ball(0.075, 6), '#dff5fc']]), Array.from({ length: 48 }, () => [35, 6.5])); pancar.userData.noShadow = true; const ember = new THREE.Mesh(merge([[G.cyl(0.6, 0.4, 0.95, 12), '#54a84a', 0, 0, 0], [G.cyl(0.62, 0.62, 0.1, 12), '#f5cf32', 0, 0.45, 0], [G.cyl(0.05, 0.05, 2, 6), '#e9e5da', 0, 0.1, 0, 0, 0, PI / 2]]), H.bahan().polos[0]); ember.position.set(31, 3, 26); g.add(ember); hidup.pagorakolam = { pancar, ember }; return g;
+    g.add(airMancur([...Array.from({ length: 8 }, (_, i) => pancuran(35, 1.1, 6.5, i / 4 * PI, 0.7, 1.9, 0.24)), ...[-1, 1].map((s) => pancuran(35 + s * 6.2 - s * sin(1) * 1.7, 1.95, 4 + cos(1) * 1.7, -s, 0.25, 2.6, 0.24, 0.04))])); const ember = new THREE.Mesh(merge([[G.cyl(0.6, 0.4, 0.95, 12), '#54a84a', 0, 0, 0], [G.cyl(0.62, 0.62, 0.1, 12), '#f5cf32', 0, 0.45, 0], [G.cyl(0.05, 0.05, 2, 6), '#e9e5da', 0, 0.1, 0, 0, 0, PI / 2]]), H.bahan().polos[0]); ember.position.set(31, 3, 26); g.add(ember); hidup.pagorakolam = { ember }; return g;
   };
 
   /* ---------- gerak ---------- */
@@ -428,11 +432,10 @@ export function createKolam(H) {
     if ((h = hidup.tirtoyoso) && tampak('tirtoyoso')) { h.em.rotation.x = -tuang(W); for (let i = 0; i < 7; i++) { const t = W * 0.12 + i * 0.9, a = i * 0.9 + Math.floor(t * 2) * 0.35 + max(0, (t * 2 % 1) * 3 - 2) * 0.35, r = 1.9 + (i % 3) * 1.05, lompat = max(0, (t * 2 % 1) * 3 - 2); taruh(h.kl, i, -46 + sin(a) * r, 0.14 + sin(lompat * PI * 2) ** 2 * 0.16, -7.2 + cos(a) * r * 0.9, a + PI / 2, 1.2); } segar(h.kl); }
     if ((h = hidup.tamantirto) && tampak('tamantirto')) { for (let i = 0; i < 3; i++) { const a = W * 0.035 + i * 2.1; taruh(h.sampan, i, TK[0] + cos(a) * 18, 0.2 + sin(W + i) * 0.03, TK[1] + sin(a) * 8.5, -atan2(8.5 * cos(a), -18 * sin(a)) + PI / 2, 1.1); } segar(h.sampan); }
     if ((h = hidup.pagora) && tampak('pagora')) {
-      for (let i = 0; i < 6; i++) { const s = i < 3 ? -1 : 1, a = W * 0.07 * (i % 2 ? 1 : 1) + i * 2.1, x = KP2[0] + s * 14.6 + cos(a) * 7.8, z = KP2[1] + sin(a) * 11.2; if (i === 2) taruh(h.bebek, i, KP2[0] - 16, 0.12, KP2[1] + RZ - 6.4, 0.3, 1.15); else taruh(h.bebek, i, x, 0.12 + sin(W * 1.3 + i) * 0.03, z, atan2(-7.8 * sin(a), 11.2 * cos(a)), 1.15, sin(W + i) * 0.02); } segar(h.bebek);
-      for (let i = 0; i < 40; i++) { const a = i % 10 / 10 * PI * 2, t = (W * 0.7 + Math.floor(i / 10) / 4 + (i % 2) * 0.1) % 1; taruh(h.pancar, i, PATUNG[0] + sin(a) * (3.7 - t * 1.4), 0.6 + 4 * t * (1 - t) * 1.1, PATUNG[1] + cos(a) * (3.7 - t * 1.4), 0, 1.3 - t * 0.5); } segar(h.pancar); }
+      for (let i = 0; i < 6; i++) { const s = i < 3 ? -1 : 1, a = W * 0.07 * (i % 2 ? 1 : 1) + i * 2.1, x = KP2[0] + s * 14.6 + cos(a) * 7.8, z = KP2[1] + sin(a) * 11.2; if (i === 2) taruh(h.bebek, i, KP2[0] - 16, 0.12, KP2[1] + RZ - 6.4, 0.3, 1.15); else taruh(h.bebek, i, x, 0.12 + sin(W * 1.3 + i) * 0.03, z, atan2(-7.8 * sin(a), 11.2 * cos(a)), 1.15, sin(W + i) * 0.02); } segar(h.bebek); }
     if ((h = hidup.pagorasatwa) && tampak('pagorasatwa')) { for (let i = 0; i < 4; i++) { const a = W * (0.05 + i * 0.006) + i * 1.7, rx = 4 + (i % 2) * 2.4, rz = 3.4 + (i % 2) * 1.6; taruh(h.rusa, i, -51 + cos(a) * rx, 0.1 + abs(sin(W * 3 + i)) * 0.02, -98.6 + sin(a) * rz, atan2(-rx * sin(a), rz * cos(a)), 1 - (i === 3) * 0.35); } segar(h.rusa); for (let i = 0; i < 2; i++) taruh(h.owa, i, -3 + (i ? 1.8 : -1.8) + sin(W * 0.5 + i * 2) * 1.2, i ? 2.7 : 1.8, -64, PI + sin(W * 0.4 + i) * 0.5, 1, sin(W * 1.6 + i) * 0.3); segar(h.owa); }
     if ((h = hidup.pagoramain) && tampak('pagoramain')) { h.putar.rotation.y = W * 0.7; h.kuda.rotation.y = -W * 0.45; for (let i = 0; i < 3; i++) taruh(h.ayun, i, AYUN[0] - 2 + i * 2, 2.48, AYUN[1], 0, 1, sin(W * 2.1 + i * 1.3) * (0.18 + i * 0.12)); segar(h.ayun); for (let i = 0; i < 4; i++) { const a = W * 0.09 - i * 0.092; taruh(h.sepur, i, -8.5 + cos(a) * 20.9, 0.02, 9 + sin(a) * 23.5, atan2(-20.9 * sin(a), 23.5 * cos(a))); } segar(h.sepur); }
-    if ((h = hidup.pagorakolam) && tampak('pagorakolam')) { h.ember.rotation.x = tuang(W + 3); for (let i = 0; i < 48; i++) { if (i < 24) { const a = i % 8 / 8 * PI * 2, t = (W * 0.8 + Math.floor(i / 8) / 3) % 1; taruh(h.pancar, i, 35 + sin(a) * t * 1.9, 1.1 + 4 * t * (1 - t) * 0.9 - t * 0.85, 6.5 + cos(a) * t * 1.9, 0, 1.1); } else { const s = i % 2 ? 1 : -1, t = (W * 0.6 + Math.floor((i - 24) / 2) / 12) % 1, d = 1.7 + t * 2.6; taruh(h.pancar, i, 35 + s * 6.2 - s * sin(1) * d, 1.95 + 1.6 * t - 3.4 * t * t, 4 + cos(1) * d, 0, 1); } } segar(h.pancar); }
+    if ((h = hidup.pagorakolam) && tampak('pagorakolam')) { h.ember.rotation.x = tuang(W + 3); }
   };
   return S;
 }

@@ -3,61 +3,63 @@
    id dan harga harus sama dengan dolan_barang di supabase/dolan.sql.
    ========================================================= */
 import { merge, G, propMat } from './bentuk.js?v=1.13.0';
+import { pipa as selang } from './lengkung.js?v=1.13.0';
 
 export const SLOT = [['kaos', 'Kaos'], ['kostum', 'Kostum'], ['topi', 'Topi'], ['kacamata', 'Kacamata'], ['punggung', 'Punggung'], ['tangan', 'Bawaan'], ['efek', 'Efek']];
 export const BARANG = [
   { id: 'kaos_dolan', slot: 'kaos', nama: 'Kaos Dolan Kediri', harga: 60, ket: 'Buat pamer: aku wis dolan.' },
-  { id: 'kaos_tahu', slot: 'kaos', nama: 'Kaos Tahu Takwa', harga: 70, ket: 'Kuning, lembut, gampang dicintai.' },
-  { id: 'kaos_slg', slot: 'kaos', nama: 'Kaos Simpang Lima Gumul', harga: 80, ket: 'Paris punya, Kediri juga punya.' },
-  { id: 'kaos_jaranan', slot: 'kaos', nama: 'Kaos Jaranan', harga: 90, ket: 'Jangan dipakai dekat gamelan.' },
-  { id: 'jersey_ungu', slot: 'kaos', nama: 'Jersey Ungu Kediri', harga: 120, ket: 'Nomor 10, padahal kiper.' },
-  { id: 'batik', slot: 'kaos', nama: 'Batik Kediri', harga: 150, ket: 'Siap kondangan kapan saja.' },
+  { id: 'kaos_tahu', khas: 'kediri', slot: 'kaos', nama: 'Kaos Tahu Takwa', harga: 140, ket: 'Kuning, lembut, gampang dicintai.' },
+  { id: 'kaos_slg', khas: 'kediri', slot: 'kaos', nama: 'Kaos Simpang Lima Gumul', harga: 160, ket: 'Paris punya, Kediri juga punya.' },
+  { id: 'kaos_jaranan', khas: 'kediri', slot: 'kaos', nama: 'Kaos Jaranan', harga: 180, ket: 'Jangan dipakai dekat gamelan.' },
+  { id: 'jersey_ungu', khas: 'kediri', slot: 'kaos', nama: 'Jersey Ungu Kediri', harga: 360, ket: 'Nomor 10, padahal kiper.' },
+  { id: 'batik', khas: 'kediri', slot: 'kaos', nama: 'Batik Kediri', harga: 450, ket: 'Siap kondangan kapan saja.' },
+  { id: 'tenun_ikat', khas: 'kediri', slot: 'kaos', nama: 'Kemeja Tenun Ikat Bandar', harga: 500, ket: 'Ditenun di Bandar Kidul, dibawa ke mana-mana.' },
   // baju gaya: memakai slot kaos juga, jadi hanya satu atasan yang dipakai. Potongan dan bawahannya di GAYA
-  { id: 'flanel', slot: 'kaos', gaya: true, nama: 'Kemeja Flanel', harga: 120, ket: 'Kekinian. Lengkap dengan aura anak kos.' },
-  { id: 'hoodie', slot: 'kaos', gaya: true, nama: 'Hoodie Longgar', harga: 150, ket: 'Kekinian. Kediri panas, tapi gaya dulu.' },
-  { id: 'jaket_ojek', slot: 'kaos', gaya: true, nama: 'Jaket Ojek Dolan', harga: 150, ket: 'Hijau toska. Sesuai aplikasi, eh, peta.' },
-  { id: 'varsity', slot: 'kaos', gaya: true, nama: 'Jaket Varsity Dolan', harga: 200, ket: 'Kekinian. Kampusnya: jalan-jalan.' },
-  { id: 'kaos_band', slot: 'kaos', gaya: true, nama: 'Kaos Pentol Berduri', harga: 200, ket: 'Rock. Band paling keras se-gerobak.' },
-  { id: 'setelan_krem', slot: 'kaos', gaya: true, nama: 'Setelan Krem', harga: 220, ket: 'Kekinian. Jangan dekat-dekat kuah soto.' },
-  { id: 'beskap', slot: 'kaos', gaya: true, nama: 'Beskap dan Jarik', harga: 280, ket: 'Adat. Cocok dengan blangkon.' },
-  { id: 'kebaya', slot: 'kaos', gaya: true, nama: 'Kebaya dan Jarik', harga: 280, ket: 'Adat. Jalannya jadi otomatis anggun.' },
-  { id: 'rompi_jins', slot: 'kaos', gaya: true, nama: 'Rompi Jins', harga: 280, ket: 'Rock. Emblemnya lebih banyak dari lagunya.' },
-  { id: 'rompi_pendekar', slot: 'kaos', gaya: true, nama: 'Rompi Pendekar', harga: 300, ket: 'Ala anime. Jurusnya: lari dari hujan.' },
-  { id: 'jaket_kulit', slot: 'kaos', gaya: true, nama: 'Jaket Kulit', harga: 350, ket: 'Rock. Panasnya ditahan demi keren.' },
-  { id: 'setelan_panji', slot: 'kaos', gaya: true, nama: 'Setelan Panji', harga: 350, ket: 'Adat. Dari cerita Panji, asli tanah Kediri.' },
-  { id: 'seragam_jurus', slot: 'kaos', gaya: true, nama: 'Seragam Jurus', harga: 400, ket: 'Ala anime. Sabuknya hitam, nyalinya abu-abu.' },
-  { id: 'jubah_senja', slot: 'kaos', gaya: true, nama: 'Jubah Senja', harga: 600, ket: 'Ala anime. Ombak Brantas dan bulan sabit.' },
+  { id: 'flanel', slot: 'kaos', gaya: true, nama: 'Kemeja Flanel', harga: 360, ket: 'Kekinian. Lengkap dengan aura anak kos.' },
+  { id: 'hoodie', slot: 'kaos', gaya: true, nama: 'Hoodie Longgar', harga: 450, ket: 'Kekinian. Kediri panas, tapi gaya dulu.' },
+  { id: 'jaket_ojek', slot: 'kaos', gaya: true, nama: 'Jaket Ojek Dolan', harga: 450, ket: 'Hijau toska. Sesuai aplikasi, eh, peta.' },
+  { id: 'varsity', slot: 'kaos', gaya: true, nama: 'Jaket Varsity Dolan', harga: 600, ket: 'Kekinian. Kampusnya: jalan-jalan.' },
+  { id: 'kaos_band', slot: 'kaos', gaya: true, nama: 'Kaos Pentol Berduri', harga: 600, ket: 'Rock. Band paling keras se-gerobak.' },
+  { id: 'setelan_krem', slot: 'kaos', gaya: true, nama: 'Setelan Krem', harga: 660, ket: 'Kekinian. Jangan dekat-dekat kuah soto.' },
+  { id: 'beskap', slot: 'kaos', gaya: true, nama: 'Beskap dan Jarik', harga: 840, ket: 'Adat. Cocok dengan blangkon.' },
+  { id: 'kebaya', slot: 'kaos', gaya: true, nama: 'Kebaya dan Jarik', harga: 840, ket: 'Adat. Jalannya jadi otomatis anggun.' },
+  { id: 'rompi_jins', slot: 'kaos', gaya: true, nama: 'Rompi Jins', harga: 840, ket: 'Rock. Emblemnya lebih banyak dari lagunya.' },
+  { id: 'rompi_pendekar', slot: 'kaos', gaya: true, nama: 'Rompi Pendekar', harga: 900, ket: 'Ala anime. Jurusnya: lari dari hujan.' },
+  { id: 'jaket_kulit', slot: 'kaos', gaya: true, nama: 'Jaket Kulit', harga: 1050, ket: 'Rock. Panasnya ditahan demi keren.' },
+  { id: 'setelan_panji', khas: 'kediri', slot: 'kaos', gaya: true, nama: 'Setelan Panji', harga: 1050, ket: 'Adat. Dari cerita Panji, asli tanah Kediri.' },
+  { id: 'seragam_jurus', slot: 'kaos', gaya: true, nama: 'Seragam Jurus', harga: 1200, ket: 'Ala anime. Sabuknya hitam, nyalinya abu-abu.' },
+  { id: 'jubah_senja', slot: 'kaos', gaya: true, nama: 'Jubah Senja', harga: 2400, ket: 'Ala anime. Ombak Brantas dan bulan sabit.' },
   { id: 'caping', slot: 'topi', nama: 'Caping Pak Tani', harga: 40, ket: 'Adem. Bisa buat kipas juga.' },
-  { id: 'bando_tahu', slot: 'topi', nama: 'Bando Tahu Kembar', harga: 65, ket: 'Dua tahu, satu kepala.' },
-  { id: 'blangkon', slot: 'topi', nama: 'Blangkon', harga: 75, ket: 'Langsung kelihatan sopan.' },
+  { id: 'bando_tahu', slot: 'topi', nama: 'Bando Tahu Kembar', harga: 130, ket: 'Dua tahu, satu kepala.' },
+  { id: 'blangkon', slot: 'topi', nama: 'Blangkon', harga: 150, ket: 'Langsung kelihatan sopan.' },
   { id: 'helm_batok', slot: 'topi', nama: 'Helm Batok', harga: 40, ket: 'Pakai helm, jadi berani. Motor 5% lebih cepat.' },
-  { id: 'helm_ojek', slot: 'topi', nama: 'Helm Ojek Dolan', harga: 90, ket: 'Penumpang jadi percaya. Motor 5% lebih cepat.' },
-  { id: 'helm_bogo', slot: 'topi', nama: 'Helm Bogo', harga: 120, ket: 'Retro, padahal baru beli. Motor 5% lebih cepat.' },
-  { id: 'helm_full', slot: 'topi', nama: 'Helm Full Face', harga: 200, ket: 'Kalau disapa, tidak dengar. Motor 5% lebih cepat.' },
-  { id: 'barongan', slot: 'topi', nama: 'Topeng Barongan', harga: 180, ket: 'Kucing kampung minggir semua.' },
-  { id: 'mahkota', slot: 'topi', nama: 'Mahkota Raja Kediri', harga: 500, ket: 'Titisan Jayabaya, katanya.' },
+  { id: 'helm_ojek', slot: 'topi', nama: 'Helm Ojek Dolan', harga: 180, ket: 'Penumpang jadi percaya. Motor 5% lebih cepat.' },
+  { id: 'helm_bogo', slot: 'topi', nama: 'Helm Bogo', harga: 360, ket: 'Retro, padahal baru beli. Motor 5% lebih cepat.' },
+  { id: 'helm_full', slot: 'topi', nama: 'Helm Full Face', harga: 600, ket: 'Kalau disapa, tidak dengar. Motor 5% lebih cepat.' },
+  { id: 'barongan', khas: 'kediri', slot: 'topi', nama: 'Topeng Barongan', harga: 540, ket: 'Kucing kampung minggir semua.' },
+  { id: 'mahkota', khas: 'kediri', slot: 'topi', nama: 'Mahkota Raja Kediri', harga: 2000, ket: 'Titisan Jayabaya, katanya.' },
   { id: 'kc_hitam', slot: 'kacamata', nama: 'Kacamata Hitam', harga: 45, ket: 'Nutupi mata habis begadang.' },
   { id: 'kc_hati', slot: 'kacamata', nama: 'Kacamata Hati', harga: 55, ket: 'Semua jadi kelihatan manis.' },
   { id: 'kc_renang', slot: 'kacamata', nama: 'Kacamata Renang', harga: 60, ket: 'Siap nyebur Brantas. Jangan.' },
-  { id: 'ransel', slot: 'punggung', nama: 'Ransel Dolan', harga: 85, ket: 'Isinya cuma oleh-oleh.' },
-  { id: 'besek', slot: 'punggung', nama: 'Besek Tahu Raksasa', harga: 130, ket: 'Muat tahu sekampung.' },
-  { id: 'sayap', slot: 'punggung', nama: 'Sayap Garuda', harga: 350, ket: 'Tidak bisa terbang, tapi gagah.' },
+  { id: 'ransel', slot: 'punggung', nama: 'Ransel Dolan', harga: 170, ket: 'Isinya cuma oleh-oleh.' },
+  { id: 'besek', khas: 'kediri', slot: 'punggung', nama: 'Besek Tahu Raksasa', harga: 390, ket: 'Muat tahu sekampung.' },
+  { id: 'sayap', slot: 'punggung', nama: 'Sayap Garuda', harga: 1050, ket: 'Tidak bisa terbang, tapi gagah.' },
   { id: 'es_teh', slot: 'tangan', nama: 'Es Teh Jumbo', harga: 30, ket: 'Tiga ribuan, segede ember.' },
   { id: 'balon', slot: 'tangan', nama: 'Balon Merah', harga: 50, ket: 'Pegang yang erat.' },
-  { id: 'payung', slot: 'tangan', nama: 'Payung Warna-warni', harga: 70, ket: 'Sedia payung sebelum panas.' },
-  { id: 'kuda_lumping', slot: 'tangan', nama: 'Kuda Lumping', harga: 220, ket: 'Tidak perlu bensin.' },
-  { id: 'fx_kembang', slot: 'efek', nama: 'Jejak Kembang', harga: 160, ket: 'Harum ke mana-mana.' },
-  { id: 'fx_hati', slot: 'efek', nama: 'Jejak Hati', harga: 160, ket: 'Orang lewat jadi senyum.' },
-  { id: 'fx_koin', slot: 'efek', nama: 'Hujan Koin', harga: 300, ket: 'Pamer, tapi sopan.' },
-  { id: 'kos_ayam', slot: 'kostum', nama: 'Kostum Ayam Jago', harga: 800, ket: 'Berkokok jam berapa pun boleh.' },
-  { id: 'kos_kambing', slot: 'kostum', nama: 'Kostum Kambing', harga: 800, ket: 'Jangan lewat depan tukang sate.' },
-  { id: 'kos_kucing', slot: 'kostum', nama: 'Kostum Kucing Oren', harga: 900, ket: 'Merasa memiliki seluruh kota.' },
-  { id: 'kos_galon', slot: 'kostum', nama: 'Kostum Galon', harga: 900, ket: 'Isi ulang cukup dengan es teh.' },
-  { id: 'kos_pocong', slot: 'kostum', nama: 'Kostum Pocong', harga: 1200, ket: 'Kakinya lolos, biar bisa jalan.' },
+  { id: 'payung', slot: 'tangan', nama: 'Payung Warna-warni', harga: 140, ket: 'Sedia payung sebelum panas.' },
+  { id: 'kuda_lumping', khas: 'kediri', slot: 'tangan', nama: 'Kuda Lumping', harga: 660, ket: 'Tidak perlu bensin.' },
+  { id: 'fx_kembang', slot: 'efek', nama: 'Jejak Kembang', harga: 480, ket: 'Harum ke mana-mana.' },
+  { id: 'fx_hati', slot: 'efek', nama: 'Jejak Hati', harga: 480, ket: 'Orang lewat jadi senyum.' },
+  { id: 'fx_koin', slot: 'efek', nama: 'Hujan Koin', harga: 900, ket: 'Pamer, tapi sopan.' },
+  { id: 'kos_ayam', slot: 'kostum', nama: 'Kostum Ayam Jago', harga: 3200, ket: 'Berkokok jam berapa pun boleh.' },
+  { id: 'kos_kambing', slot: 'kostum', nama: 'Kostum Kambing', harga: 3200, ket: 'Jangan lewat depan tukang sate.' },
+  { id: 'kos_kucing', slot: 'kostum', nama: 'Kostum Kucing Oren', harga: 3600, ket: 'Merasa memiliki seluruh kota.' },
+  { id: 'kos_galon', slot: 'kostum', nama: 'Kostum Galon', harga: 3600, ket: 'Isi ulang cukup dengan es teh.' },
+  { id: 'kos_pocong', slot: 'kostum', nama: 'Kostum Pocong', harga: 4800, ket: 'Kakinya lolos, biar bisa jalan.' },
 ];
 // potongan = bentuk atasan di orang.js; bawah = bawahan yang ikut setelan, menggantikan pilihan di layar penampilan; tambah = benda di leher
 export const GAYA = {
-  flanel: { potongan: 'kemeja' }, hoodie: { potongan: 'panjang', tambah: ['tudung', '#7d8c78'] },
+  tenun_ikat: { potongan: 'kemeja' }, flanel: { potongan: 'kemeja' }, hoodie: { potongan: 'panjang', tambah: ['tudung', '#7d8c78'] },
   jaket_ojek: { potongan: 'jaket', dalam: '#2b2d33' }, varsity: { potongan: 'jaket', dalam: '#f4f0e6' }, kaos_band: {},
   setelan_krem: { potongan: 'kemeja', bawah: { pants: '#dccba8', shoes: '#6b4a30', sepatu: 'kulit' } },
   beskap: { potongan: 'kemeja', tambah: ['kerah', '#1d1b22'], bawah: { bottom: 'sarong', pants: '#c79a62', motifBawah: 'parang', shoes: 'sandal' } },
@@ -120,6 +122,10 @@ export function createBusana(d) {
       for (let y = 8; y < 160; y += 18) for (let x = 8; x < 256; x += 18) for (let k = 0; k < 4; k++) {
         g.save(); g.translate(x, y); g.rotate(k * PI / 2 + PI / 4); g.fillStyle = '#e8c078'; g.beginPath(); g.ellipse(5.4, 0, 4.6, 2.6, 0, 0, 7); g.fill(); g.fillStyle = '#3c1d0e'; g.fillRect(4, -0.6, 3, 1.2); g.restore(); }
       g.fillStyle = '#3c1d0e'; g.fillRect(125, 0, 6, 128); g.fillStyle = '#e8c078'; for (let y = 16; y < 120; y += 20) { g.beginPath(); g.arc(128, y, 2, 0, 7); g.fill(); } pinggir(g, '#3c1d0e'); }),
+    tenun_ikat: () => sablon('#7a1f2e', (g) => { // belah ketupat bertingkat dengan tepi bergerigi, seperti benang yang diikat sebelum dicelup
+      for (let r = 0; r < 6; r++) for (let q = 0; q < 9; q++) { const x = q * 32 + (r % 2) * 16, y = r * 28 + 6; for (const [s, w] of [[13, '#f0d9a8'], [9, '#1f3a5a'], [5, '#e0a13a']]) { g.fillStyle = w; for (let k = -s; k <= s; k += 2) { const l = s - Math.abs(k) + ((k / 2) & 1 ? 1.5 : 0); g.fillRect(x - l, y + k, l * 2, 2); } } }
+      for (let y = 20; y < 160; y += 28) { g.fillStyle = 'rgba(240,217,168,.55)'; for (let x = 0; x < 256; x += 6) g.fillRect(x, y + (x / 6 & 1), 3, 1.5); }
+      g.fillStyle = '#4e1420'; g.fillRect(125, 0, 6, 128); g.fillStyle = '#f0d9a8'; for (let y = 16; y < 120; y += 20) { g.beginPath(); g.arc(128, y, 2, 0, 7); g.fill(); } pinggir(g, '#4e1420'); }),
   };
   /* ---------- kain kostum ---------- */
   const bulu = (g, w, n = 420) => { g.strokeStyle = w; g.lineWidth = 0.9; for (let i = 0; i < n; i++) { const x = (i * 73.7) % 256, y = (i * 47.3) % 160; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (i % 3) - 1, y + 3.4); g.stroke(); } };
@@ -171,16 +177,57 @@ export function createBusana(d) {
 
   /* ---------- barang 3D: satu mesh per barang ---------- */
   // tempat pasang: k = kepala, t = badan, p = pinggul, L/R = tangan, g = seluruh badan
-  const kuda = () => { const c = '#8a4b24', m = '#2a1a14', r = '#d63b2c', y = '#f3b93c'; return [
-    [G.caps(0.13, 0.62), c, 0, 0, 0.05, PI / 2, 0, 0, 0.5, 1, 1.25], [G.caps(0.085, 0.34), c, 0, 0.27, 0.5, -0.5, 0, 0, 0.55, 1, 1.2], [G.caps(0.07, 0.16), c, 0, 0.46, 0.68, 1.15, 0, 0, 0.6, 1, 1.1],
-    [G.box(0.05, 0.42, 0.1, 0.02), m, 0, 0.33, 0.4, -0.5], [G.cyl(0.0, 0.03, 0.1, 6), m, 0.03, 0.6, 0.58], [G.cyl(0.0, 0.03, 0.1, 6), m, -0.03, 0.6, 0.58],
-    [G.caps(0.05, 0.4), m, 0, -0.05, -0.52, 0.45], [G.box(0.17, 0.05, 0.42, 0.02), r, 0, 0.15, 0.02], [G.box(0.18, 0.02, 0.44, 0.01), y, 0, 0.12, 0.02],
-    [G.ring(0.09, 0.018), y, 0, 0.42, 0.62, 0.3], [G.ball(0.02, 8), '#111', 0.05, 0.5, 0.68], [G.ball(0.02, 8), '#111', -0.05, 0.5, 0.68]]; };
-  const sayap = (s) => [0, 1, 2, 3, 4].flatMap((i) => { const a = 0.25 + i * 0.36, L = 0.62 - i * 0.07; return [[G.box(0.11, L, 0.03, 0.015), i % 2 ? '#f3b93c' : '#e08a26', s * (0.1 + Math.sin(a) * L * 0.5), 0.12 + Math.cos(a) * L * 0.5, -0.03 * i, 0, 0, -s * a]]; });
+  /* kuda lumping: anyaman bambu pipih yang dijepit di antara paha. Digambar menyamping (maju, naik), lapis demi lapis; tiap lapis sedikit lebih tebal supaya tampak di kedua sisi */
+  const lengkung = (T, tutup) => new THREE.CatmullRomCurve3(T.map(([a, b]) => new THREE.Vector3(a, b, 0)), !!tutup, 'centripetal');
+  const papan = (T, tebal, lebih = 0) => { // lebih = bingkai sekian meter di luar garis
+    const K = T.map((q) => q.slice()), n = 90, C = lengkung(K, true).getPoints(n).slice(0, n), luas = C.reduce((a, q, i) => { const r = C[(i + 1) % n]; return a + q.x * r.y - r.x * q.y; }, 0), t = luas > 0 ? 1 : -1;
+    const P = C.map((q, i) => { const a = C[(i + n - 1) % n], b = C[(i + 1) % n], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; return new THREE.Vector2(q.x + t * dy / l * lebih, q.y - t * dx / l * lebih); });
+    return new THREE.ExtrudeGeometry(new THREE.Shape(P), { depth: tebal, bevelEnabled: false, curveSegments: 1 }).translate(0, 0, -tebal / 2).rotateY(-PI / 2);
+  };
+  const kuas = (T, lebar, tebal, n = 16) => { // sapuan kuas: tebal di tengah, runcing di ujung
+    const C = lengkung(T), P = C.getPoints(n), A = [], B = [];
+    P.forEach((q, i) => { const d = C.getTangent(i / n), w = lebar * Math.sin(PI * (0.06 + 0.88 * i / n)) ** 0.7; A.push(new THREE.Vector2(q.x - d.y * w, q.y + d.x * w)); B.unshift(new THREE.Vector2(q.x + d.y * w, q.y - d.x * w)); });
+    return new THREE.ExtrudeGeometry(new THREE.Shape([...A, ...B]), { depth: tebal, bevelEnabled: false }).translate(0, 0, -tebal / 2).rotateY(-PI / 2);
+  };
+  const kuda = () => {
+    const badan = '#f3ead6', bingkai = '#a81f1a', merah = '#d0291f', emas = '#e9ab2e', ijuk = '#1d1715', o = [];
+    const T = [[-0.5, -0.2], [-0.32, -0.36], [0, -0.41], [0.27, -0.38], [0.45, -0.24], [0.53, -0.04], [0.55, 0.13], [0.6, 0.11], [0.69, 0.0], [0.76, -0.04], [0.815, 0.0], [0.8, 0.1], [0.73, 0.24], [0.655, 0.36], [0.56, 0.42], [0.44, 0.39], [0.33, 0.26], [0.24, 0.05], [0.13, -0.1], [-0.1, -0.14], [-0.3, -0.1], [-0.45, -0.02], [-0.55, 0.12], [-0.62, 0.2], [-0.655, 0.1], [-0.6, -0.07]];
+    o.push([papan(T, 0.014, 0.016), bingkai], [papan(T, 0.02), badan]);
+    // lidah api di dada, leher, perut dan pinggul
+    for (const [q, w] of [[[[0.44, -0.2], [0.45, -0.02], [0.4, 0.12], [0.47, 0.27]], 0.032], [[[0.34, -0.3], [0.37, -0.12], [0.3, 0.02], [0.36, 0.17]], 0.03], [[[0.22, -0.33], [0.25, -0.22], [0.16, -0.16]], 0.022], [[[-0.4, -0.22], [-0.33, -0.12], [-0.42, -0.04], [-0.53, 0.06]], 0.028], [[[-0.26, -0.31], [-0.2, -0.21], [-0.29, -0.16]], 0.022]]) o.push([kuas(q, w, 0.025), merah], [kuas(q, w * 0.36, 0.029), emas]);
+    // pelana: kain merah bertepi emas, rumbai di bawahnya
+    o.push([papan([[-0.17, -0.135], [0.12, -0.12], [0.16, -0.2], [0.1, -0.31], [-0.03, -0.34], [-0.16, -0.31], [-0.21, -0.21]], 0.026, 0.012), emas], [papan([[-0.17, -0.135], [0.12, -0.12], [0.16, -0.2], [0.1, -0.31], [-0.03, -0.34], [-0.16, -0.31], [-0.21, -0.21]], 0.031), merah]);
+    for (const [a, b, r] of [[-0.02, -0.225, 0.045], [-0.02, -0.225, 0.02]]) o.push([G.cyl(r, r, r > 0.03 ? 0.035 : 0.039, 16), r > 0.03 ? emas : bingkai, 0, b, a, 0, 0, PI / 2]);
+    for (let i = 0; i < 9; i++) o.push([G.cyl(0.004, 0.012, 0.07, 5), i % 2 ? emas : merah, 0, -0.375 + Math.abs(i - 4) * 0.006, -0.17 + i * 0.036]);
+    // kendali di moncong dan pipi, mata, lubang hidung, mulut
+    for (const q of [[[0.625, 0.105], [0.7, 0.15], [0.765, 0.17]], [[0.565, 0.15], [0.63, 0.25], [0.69, 0.31]], [[0.625, 0.105], [0.6, 0.2], [0.55, 0.36]]]) o.push([kuas(q, 0.013, 0.028), emas]);
+    o.push([kuas([[0.7, 0.012], [0.745, 0.02], [0.78, 0.05]], 0.007, 0.024), ijuk], [G.cyl(0.011, 0.011, 0.024, 8), ijuk, 0, 0.055, 0.782, 0, 0, PI / 2], [G.cyl(0.031, 0.031, 0.026, 14), '#ffffff', 0, 0.255, 0.645, 0, 0, PI / 2], [G.cyl(0.018, 0.018, 0.031, 12), '#141014', 0, 0.25, 0.652, 0, 0, PI / 2], [kuas([[0.6, 0.275], [0.645, 0.305], [0.69, 0.275]], 0.009, 0.028), ijuk]);
+    for (const x of [-1, 1]) o.push([new THREE.ConeGeometry(0.028, 0.11, 6), bingkai, x * 0.016, 0.465, 0.59, 0.12, 0, -x * 0.18, 0.55, 1, 1]);
+    // surai dan ekor ijuk: helai dari garis tengkuk, melengkung ke belakang lalu jatuh
+    const helai = (z, y, dz, dy, L, x) => { const g = new THREE.CylinderGeometry(0.0015, 0.011, 1, 4, 3).translate(0, 0.5, 0), A = g.attributes.position; for (let i = 0; i < A.count; i++) { const k = A.getY(i); A.setXYZ(i, A.getX(i) + x * k, y + dy * L * k - 0.55 * L * k * k, z + dz * L * k + A.getZ(i)); } g.computeVertexNormals(); o.push([g, ijuk]); };
+    const tengkuk = lengkung([[0.6, 0.425], [0.55, 0.42], [0.44, 0.39], [0.33, 0.26], [0.24, 0.05], [0.15, -0.07]]);
+    for (let i = 0; i < 54; i++) { const u = (i + 0.5) / 54, q = tengkuk.getPointAt(u), d = tengkuk.getTangentAt(u), a = Math.sin(i * 12.9898) * 0.5; helai(q.x, q.y - 0.01, d.y - 0.1 + a * 0.3, -d.x + 0.25, (0.15 + 0.05 * Math.sin(i * 7.1)) * (u > 0.85 ? 0.7 : 1), ((i % 5) - 2) * 0.022); }
+    for (let i = 0; i < 18; i++) helai(-0.615, 0.17 - (i % 6) * 0.02, -0.75 - 0.25 * Math.sin(i * 5.3), 0.5 + 0.3 * Math.sin(i * 3.1), 0.27 + 0.06 * Math.sin(i * 7.7), ((i % 5) - 2) * 0.02);
+    return o;
+  };
+  const sayap = (s) => { // lengan sayap melengkung naik lalu turun; bulu panjang di ujung, makin pendek ke punggung, tiga lapis bertumpuk
+    const lengan = lengkung([[0.03, 0.05], [0.2, 0.3], [0.4, 0.44], [0.58, 0.38]]), o = [], warna = ['#b8681c', '#e39a2a', '#f7cf62'];
+    const bulu = (u, L, w, a, z, c) => { const q = lengan.getPointAt(u), x = Math.sin(a), y = -Math.cos(a), g = kuas([[q.x, q.y], [q.x + x * L * 0.55 + y * L * 0.03, q.y + y * L * 0.55], [q.x + x * L, q.y + y * L * 0.97]], w, 0.008, 9).rotateY(PI / 2); if (s < 0) { g.scale(-1, 1, 1); const I = g.index, A = I || g.attributes.position; if (I) I.array.reverse(); else for (const n of ['position', 'normal']) { const B = g.attributes[n].array; for (let k = 0; k < A.count * 3; k += 9) for (let m = 0; m < 3; m++) { const t = B[k + m]; B[k + m] = B[k + 6 + m]; B[k + 6 + m] = t; } } } o.push([g, c, 0, 0, z]); };
+    [[13, 0.3, 0.42, 0.038, 0], [10, 0.2, 0.2, 0.036, 1], [8, 0.13, 0.1, 0.034, 2]].forEach(([n, L0, L1, w, l]) => { for (let i = 0; i < n; i++) { const u = 0.06 + 0.94 * i / (n - 1); bulu(u, L0 + L1 * u, w, 0.08 + 1.05 * u ** 1.8, -0.012 * l + (i % 2) * 0.004, i % 2 ? warna[l] : new THREE.Color(warna[l]).lerp(new THREE.Color('#7a3f10'), 0.18).getStyle()); } });
+    const P = lengan.getPoints(6).map((q) => [q.x * s, q.y, -0.022]); o.push([selang(P, 0.026, 12, 7), '#f9dc86'], [G.ball(0.026, 8), '#f9dc86', ...P[6]]);
+    return o; };
   const hati = (r, w) => [[G.ball(r, 12), w, -r * 0.55, r * 0.35, 0], [G.ball(r, 12), w, r * 0.55, r * 0.35, 0], [G.cyl(r * 1.28, 0.002, r * 1.7, 14), w, 0, -r * 0.72, 0, 0, 0, 0, 1, 1, 0.72]];
-  const payung = () => { const w = ['#e2583e', '#f6c453', '#2f9d8f', '#fff1d2', '#5a7fd0', '#f08a4b', '#8a5bc4', '#7bb661'], o = [];
-    for (let i = 0; i < 8; i++) o.push([new THREE.ConeGeometry(0.62, 0.28, 3, 1, false, i * PI / 4, PI / 4), w[i], 0, 1.02, 0]);
-    o.push([G.cyl(0.014, 0.014, 1.05, 8), '#6b4a30', 0, 0.55, 0], [G.ball(0.03, 8), '#6b4a30', 0, 1.18, 0]); return o; };
+  const payung = () => { // delapan juring kain melengkung, ditarik jari-jari; tepinya cekung di antara dua jari-jari
+    const w = ['#e2583e', '#f6c453', '#2f9d8f', '#fff1d2', '#5a7fd0', '#f08a4b', '#8a5bc4', '#7bb661'], o = [], kayu = '#6b4a30', besi = '#b9bec5';
+    const kain = (a, v, s) => { const r = 0.6 * Math.sin(v * 1.32) / Math.sin(1.32) * (1 - 0.075 * v * v * s); return [Math.sin(a) * r, 0.86 + 0.32 * Math.cos(v * 1.32) + 0.035 * v * v * s, Math.cos(a) * r]; };
+    for (let i = 0; i < 8; i++) {
+      const f = (t) => (u, v) => { const q = kain((i + u) * PI / 4, v, Math.sin(PI * u)); q[1] += t; return q; };
+      o.push(kisi(6, 8, f(0), w[i]), kisi(6, 8, f(-0.004), w[i], true));
+      const a = i * PI / 4, R = [0.15, 0.4, 0.7, 1].map((v) => { const q = kain(a, v, 0); return [q[0], q[1] - 0.012, q[2]]; }), t = kain(a, 0.5, 0);
+      o.push([selang(R, 0.004, 6, 4), besi], [selang([[Math.sin(a) * 0.015, 0.86, Math.cos(a) * 0.015], [t[0], t[1] - 0.014, t[2]]], 0.0035, 1, 4), besi]);
+    }
+    o.push([G.cyl(0.008, 0.008, 1.12, 8), besi, 0, 0.64, 0], [G.cyl(0.018, 0.018, 0.05, 10), kayu, 0, 0.86, 0], [G.cyl(0.004, 0.009, 0.05, 8), besi, 0, 1.2, 0], [selang([[0, 0.24, 0], [0, 0.05, 0], [0, -0.01, 0.012], [0, -0.035, 0.045], [0, -0.01, 0.08], [0, 0.02, 0.085]], 0.014, 16, 8), kayu]);
+    return o; };
   /* ---------- topi, topeng, kacamata: dibuat dalam meter di kepala acuan ----------
      Titik 0 topi = tengah kepala sedikit di atas mata (KC di orang.js); setengah lebar tengkorak 0.078, depan 0.108, belakang -0.112, puncak 0.096, dagu -0.14, telinga -0.01 sampai -0.07.
      Titik 0 kacamata = tengah kedua mata. Penyesuaian ke kepala tiap orang (dan tebal hijab) ada di wadah kop dan mata di orang.js. */
@@ -333,7 +380,7 @@ export function createBusana(d) {
     caping: ['k', 0, 0, 0, caping], bando_tahu: ['k', 0, 0, 0, bando], blangkon: ['k', 0, 0, 0, blangkon], helm_ojek: ['k', 0, 0, 0, () => helm()], helm_pinjam: ['k', 0, 0, 0, () => helm('#f7d51d', '#e58a12', '#c06f0a')], helm_batok: ['k', 0, 0, 0, helmBatok], helm_bogo: ['k', 0, 0, 0, helmBogo], helm_full: ['k', 0, 0, 0, helmFull], barongan: ['k', 0, 0, 0, barongan], mahkota: ['k', 0, 0, 0, mahkota],
     kc_hitam: ['m', 0, 0, 0, kcHitam], kc_hati: ['m', 0, 0, 0, kcHati], kc_renang: ['m', 0, 0, 0, kcRenang],
     ransel: ['t', 0, 0.3, -0.24, () => [[G.box(0.34, 0.42, 0.18, 0.07), '#2f7f75', 0, 0, 0], [G.box(0.26, 0.17, 0.07, 0.03), '#f08a4b', 0, -0.08, -0.11], [G.box(0.35, 0.1, 0.19, 0.04), '#255f58', 0, 0.17, 0], [G.ring(0.04, 0.01), '#fff1d2', 0, 0.24, 0], [G.cyl(0.075, 0.075, 0.42, 14), '#e6c99a', 0, 0.29, -0.01, 0, 0, PI / 2], [G.ball(0.028, 8), '#f6c453', 0.1, -0.08, -0.15]]],
-    besek: ['t', 0, 0.36, -0.3, () => [[G.box(0.5, 0.36, 0.32, 0.03), '#dcb46a', 0, -0.02, 0], [G.box(0.53, 0.1, 0.35, 0.03), '#c49546', 0, 0.17, 0], [G.box(0.06, 0.38, 0.34, 0.01), '#e2583e', 0, 0, 0], ...[-0.14, 0, 0.14].map((x, i) => [G.box(0.12, 0.11, 0.12, 0.02), i % 2 ? '#ffd86b' : '#f3b93c', x, 0.27, 0, 0, 0.3 * i, 0]), ...[-1, 1].map((s) => [G.box(0.05, 0.46, 0.03, 0.01), '#8a5a2a', s * 0.15, 0, 0.17])]],
+    besek: ['t', 0, 0.36, -0.275, () => [[G.box(0.5, 0.36, 0.32, 0.03), '#dcb46a', 0, -0.02, 0], [G.box(0.53, 0.1, 0.35, 0.03), '#c49546', 0, 0.17, 0], [G.box(0.06, 0.38, 0.34, 0.01), '#e2583e', 0, 0, 0], ...[-0.14, 0, 0.14].map((x, i) => [G.box(0.12, 0.11, 0.12, 0.02), i % 2 ? '#ffd86b' : '#f3b93c', x, 0.27, 0, 0, 0.3 * i, 0]), ...[-1, 1].map((s) => [G.box(0.05, 0.46, 0.03, 0.01), '#8a5a2a', s * 0.15, 0, 0.17])]],
     sayap: ['t', 0, 0.3, -0.2, () => [...sayap(1), ...sayap(-1), [G.ball(0.07, 10), '#d63b2c', 0, 0.14, 0]]],
     es_teh: ['L', 0, -0.36, 0.06, () => [[G.cyl(0.085, 0.06, 0.24, 16), '#c9782e', 0, 0, 0], [G.cyl(0.09, 0.09, 0.02, 16), '#fff1d2', 0, 0.125, 0], [G.cyl(0.008, 0.008, 0.2, 6), '#e2583e', 0.03, 0.2, 0, 0, 0, -0.2], [G.box(0.05, 0.05, 0.05, 0.01), '#ffe9bf', 0.02, 0.09, 0.045, 0.4, 0.3, 0], [G.box(0.12, 0.08, 0.004, 0.002), '#fff1d2', 0, 0, 0.074]]],
     balon: ['g', 0.42, 1.0, 0.05, () => [[G.ball(0.24, 18), '#e2392e', 0.05, 1.28, 0, 0, 0, 0, 1, 1.15, 1], [G.cyl(0.0, 0.035, 0.05, 8), '#b8281f', 0.05, 0.99, 0], [G.cyl(0.004, 0.004, 1.0, 5), '#fff1d2', 0.025, 0.5, 0, 0, 0, -0.05], [G.ball(0.035, 8), '#ffc4bd', -0.05, 1.4, 0.17]]],
@@ -345,6 +392,23 @@ export function createBusana(d) {
   };
   const bentuk = (id) => { if (!geo.has(id)) geo.set(id, merge(BENDA[id][4]())); return geo.get(id); };
   const mesh = (id) => new THREE.Mesh(bentuk(id), mat);
+  /* balon di tangan: gas mendorong ke atas, angin dan laju jalan menariknya ke belakang, benang menahannya. Dihitung di ruang kota, digambar di dalam wadah tangan */
+  const PANJANG = 0.92, RUAS = 12, balon2 = new Set(), vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), ATAS = new THREE.Vector3(0, 1, 0);
+  function balon() {
+    if (!geo.has('balon_b')) geo.set('balon_b', merge([[G.ball(0.24, 18), '#e2392e', 0, 0.29, 0, 0, 0, 0, 1, 1.15, 1], [G.cyl(0.012, 0.035, 0.05, 8), '#b8281f', 0, 0.005, 0], [G.ball(0.035, 8), '#ffc4bd', -0.1, 0.41, 0.17]]));
+    const o = new THREE.Group(), b = new THREE.Mesh(geo.get('balon_b'), mat), n = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 1, 4, RUAS, true), benang); b.castShadow = true; n.frustumCulled = false; o.add(n, b);
+    b.position.set(0, 0.06 + PANJANG, 0); o.userData = { b, n, p: null, v: new THREE.Vector3(), f: Math.random() * 9, x0: n.geometry.attributes.position.array.slice() }; balon2.add(o); return o;
+  }
+  const benang = new THREE.MeshLambertMaterial({ color: '#fff1d2' });
+  function gerakBalon(o, dt, t) {
+    const u = o.userData; o.updateWorldMatrix(true, false); vA.set(0, 0.06, 0).applyMatrix4(o.matrixWorld); if (!u.p || u.p.distanceTo(vA) > 4) { u.p = vA.clone().addScaledVector(ATAS, PANJANG); u.v.set(0, 0, 0); }
+    vB.set(0.55 + 0.45 * sin(t * 0.7 + u.f) + 0.2 * sin(t * 2.3 + u.f * 2), 0.1 * sin(t * 1.7 + u.f), 0.35 * sin(t * 0.9 + u.f * 3)); // angin
+    const k = Math.exp(-2.2 * dt); u.v.sub(vB).multiplyScalar(k).add(vB); u.v.y += 6 * dt; vC.copy(u.p); u.p.addScaledVector(u.v, dt);
+    vB.subVectors(u.p, vA); const L = vB.length(); if (L > PANJANG) { u.p.copy(vA).addScaledVector(vB, PANJANG / L); if (dt > 0) u.v.subVectors(u.p, vC).divideScalar(dt).clampLength(0, 12); } // benang tegang
+    const q = o.worldToLocal(vC.copy(u.p)), y0 = 0.06, l = Math.hypot(q.x, q.y - y0, q.z) || 1; u.b.position.copy(q); u.b.quaternion.setFromUnitVectors(ATAS, vB.set(q.x / l, (q.y - y0) / l + 0.6, q.z / l).normalize());
+    const A = u.n.geometry.attributes.position, sag = 0.1 * l; for (let i = 0; i < A.count; i++) { const w = u.x0[i * 3 + 1] + 0.5, s = 4 * w * (1 - w) * sag * Math.hypot(q.x, q.z) / l; A.setXYZ(i, u.x0[i * 3] + q.x * w, y0 + (q.y - y0) * w - s, u.x0[i * 3 + 2] + q.z * w); } A.needsUpdate = true;
+  }
+  const benda = (id) => (id === 'balon' ? balon() : mesh(id)), buang = (o) => { berputar.delete(o); for (const q of [o, ...o.children]) if (balon2.delete(q)) q.userData.n.geometry.dispose(); };
 
   /* ---------- pasang ke badan ---------- */
   // badan cadangan dari bentuk.js kepalanya bulat dan lebih besar: wadahnya dibuat di sini
@@ -363,9 +427,24 @@ export function createBusana(d) {
       benLeher.set(k, merge([g])); }
     const m = new THREE.Mesh(benLeher.get(k), matLeher); m.castShadow = true; return m;
   }
+  // tali bahu untuk barang punggung: sinar dari dalam badan mencari permukaan bajunya, jadi tali menempel di semua bentuk badan
+  const TALI = { ransel: ['#255f58', 0.016], besek: ['#8a5a2a', 0.012], sayap: ['#7a3f10', 0.011] }, benTali = new Map(), sinar = new THREE.Raycaster();
+  function tali(c, id) {
+    const k = id + c.badan; if (benTali.has(k)) return new THREE.Mesh(benTali.get(k), mat);
+    const J = c.D.J, sd = c.parts.dada.scale.y, y0 = J.hip_R[1] + 0.14 * sd, b = new THREE.Mesh(c.parts.shirt.geometry, benTaliMat), [w, r] = TALI[id], o = [];
+    const kena = (x, y, dx, dy, dz) => { sinar.set(vA.set(x * sd, y * sd + y0, 0), vB.set(dx, dy, dz).normalize()); const h = sinar.intersectObject(b, false)[0]; return h ? h.point.addScaledVector(vB, r * 0.5).toArray().map((v, i) => (v - (i === 1 ? y0 : 0)) / sd) : null; };
+    for (const s of [-1, 1]) {
+      const x = s * 0.1, P = [[x, 0.42, -0.17]];
+      for (const q of [2.35, 1.95, 1.57, 1.2, 0.85, 0.5, 0.2, -0.1]) P.push(kena(x, 0.36, 0, sin(q), Math.cos(q))); // naik dari punggung, lewat bahu, turun ke dada
+      for (const [y, f] of [[0.25, 0.75], [0.19, 1.1], [0.15, 1.5], [0.13, 1.95], [0.13, 2.35]]) P.push(kena(0, y, s * sin(f), 0, Math.cos(f))); // lewat bawah ketiak ke belakang
+      P.push([s * 0.12, 0.14, -0.17]); o.push([selang(P.filter(Boolean), r, 40, 6), w]);
+    }
+    const g = merge(o); benTali.set(k, g); return new THREE.Mesh(g, mat);
+  }
+  const benTaliMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   function taruh(c, id, o) {
     const [di, x, y, z] = BENDA[id], h = PEGANG[id], g = c.D?.genggam?.R;
-    if (!h || !g || !c.parts.handR) { o.position.set(x, y, z); indukDari(c, di).add(o); return; }
+    if (!h || !g || !c.parts.handR) { o.position.set(x, y, z); indukDari(c, di).add(o); if (TALI[id] && c.parts.shirt && c.D) { const m = tali(c, id); m.position.set(-x, -y, -z); m.castShadow = true; o.add(m); } return; }
     const J = c.D.J.tangan_R, t = new THREE.Group(); o.scale.setScalar(h[3]); o.position.set(0, -h[0] * h[3], 0); t.add(o);
     t.position.set(...g.p.map((v, i) => v - J[i] + g.n[i] * h[4] + g.d[i] * h[5])); c.parts.handR.add(t); c.barang = { o: t, miring: h[1], jari: h[2] }; return t;
   }
@@ -373,7 +452,7 @@ export function createBusana(d) {
     const p = c.parts, sm = p.shirt?.material; if (!sm) return;
     let e = bersih(pakai); if (c.pinjam) e.topi = c.pinjam; if (kerja) delete e.kostum; e = sandang(e); // helm kuning Pak Pol (polisi.js)
     sm.map = kerja && SERAGAM[kerja[0]] ? seragam(...kerja) : kaos(e.kaos, c.polos); sm.needsUpdate = true;
-    for (const a of p.acc || []) { a.parent?.remove(a); berputar.delete(a); }
+    for (const a of p.acc || []) { a.parent?.remove(a); buang(a); }
     p.acc = []; c.tekan?.([e.topi || TEKAN_KOSTUM[e.kostum] || (e.kostum && 'helm_full'), e.kacamata].filter(Boolean)); c.longgar = e.kostum === 'kos_galon' ? 0.27 : 0; // rambut atau hijab ditekan di bawah topi dan tali
     if (c.barang) { c.barang = null; c.kepal = 9; }
     const hias = !kerja && !c.hijab && GAYA[e.kaos]?.tambah; if (hias && !(c.panjang && hias[0] === 'tudung')) { const m = leher(...hias); indukDari(c, 't').add(m); p.acc.push(m); }
@@ -382,7 +461,7 @@ export function createBusana(d) {
       const id = e[s]; if (!id) continue;
       let o;
       if (BENDA[id][0] === 'fx') { o = kembangan(id); berputar.add(o); }
-      else o = mesh(id);
+      else o = benda(id);
       p.acc.push(taruh(c, id, o) || o);
     }
   }
@@ -390,10 +469,10 @@ export function createBusana(d) {
   function tempel(c, id) {
     if (barang(id).slot === 'topi' || barang(id).slot === 'kacamata') c.tekan?.(c.ditekan = [...(c.ditekan || []), id]);
     let o;
-    if (BENDA[id][0] === 'fx') { o = kembangan(id); berputar.add(o); } else o = mesh(id);
+    if (BENDA[id][0] === 'fx') { o = kembangan(id); berputar.add(o); } else o = benda(id);
     (c.parts.acc ||= []).push(taruh(c, id, o) || o);
   }
-  function update(dt, t) { for (const o of berputar) { o.rotation.y += dt * 1.5; o.children.forEach((m, i) => { m.position.y = 0.35 + (i % 4) * 0.42 + Math.sin(t * 2 + i) * 0.08; }); } }
-  function lepas(c) { for (const a of c.parts.acc || []) berputar.delete(a); }
+  function update(dt, t) { for (const o of balon2) gerakBalon(o, Math.min(dt, 0.05), t); for (const o of berputar) { o.rotation.y += dt * 1.5; o.children.forEach((m, i) => { m.position.y = 0.35 + (i % 4) * 0.42 + Math.sin(t * 2 + i) * 0.08; }); } }
+  function lepas(c) { for (const a of c.parts.acc || []) buang(a); }
   return { pakaikan, tempel, update, mesh, lepas, KAOS };
 }

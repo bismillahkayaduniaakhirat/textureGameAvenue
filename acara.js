@@ -6,7 +6,7 @@ const TEMA = {
   hari_jadi: { warna: ['#d9a93a', '#8a3a4a', '#3f8f83', '#fffaf0'], kain: '#8a3a4a', pinggir: '#f2b53c', huruf: '#fff6dc', tulis: () => ['DIRGAHAYU KOTA KEDIRI', 'Sugeng ambal warsa, kotaku'] },
   agustusan: { warna: ['#d3281e', '#ffffff'], kain: '#d3281e', pinggir: '#ffffff', huruf: '#ffffff', tulis: () => ['DIRGAHAYU REPUBLIK INDONESIA', 'Merdeka! Lomba dimulai pukul delapan, hadir pukul sembilan'] },
 };
-const TITIK = [[40, 14], [69.8, 740]], ALUN = [69.8, 759.5]; // spanduk dekat titik mulai dan dekat Alun-Alun
+const TITIK = [[285, -352], [69.8, 740]], ALUN = [69.8, 759.5]; // spanduk dekat titik mulai dan dekat Alun-Alun
 const PI = Math.PI, JUMLAH = 90, LETUS = 4;
 
 export function createAcara(d) {
@@ -46,13 +46,16 @@ export function createAcara(d) {
     const map = canvasTex(32, 32, (g) => { const q = g.createRadialGradient(16, 16, 0, 16, 16, 16); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.35, 'rgba(255,255,255,.7)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 32, 32); });
     for (let i = 0; i < LETUS; i++) {
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(JUMLAH * 3), 3)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(JUMLAH * 3), 3));
-      const m = new THREE.Points(geo, new THREE.PointsMaterial({ size: 2.2, map, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); m.frustumCulled = false; m.visible = false; scene.add(m);
-      letusan.push({ m, v: new Float32Array(JUMLAH * 3), t: 9, tunda: i * 1.1 });
+      const m = new THREE.Points(geo, new THREE.PointsMaterial({ size: 2.2, map, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })), uT = { value: 0 }; m.frustumCulled = false; m.visible = false; scene.add(m);
+      // position menyimpan kecepatan awal; hambatan 1,5 dan gravitasi 3,2 dihitung dari umur letusan
+      m.material.onBeforeCompile = (s) => { s.uniforms.uT = uT; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', 'float rem = (1.0 - exp(-1.5 * uT)) / 1.5; vec3 transformed = position * rem; transformed.y -= 3.2 * (uT - rem) / 1.5;'); };
+      letusan.push({ m, uT, t: 9, tunda: i * 1.1 });
     }
   }
   function nyalakan(l) {
-    const p = l.m.geometry.attributes.position, c = l.m.geometry.attributes.color, x = ALUN[0] + (Math.random() - 0.5) * 60, y = 42 + Math.random() * 26, z = ALUN[1] + (Math.random() - 0.5) * 60, W = TEMA[H.tema].warna, w1 = W[Math.floor(Math.random() * W.length)], laju = 11 + Math.random() * 7;
-    for (let i = 0; i < JUMLAH; i++) { const a = Math.random() * 2 * PI, b = Math.acos(2 * Math.random() - 1), s = laju * (0.75 + Math.random() * 0.25); l.v.set([Math.sin(b) * Math.cos(a) * s, Math.cos(b) * s, Math.sin(b) * Math.sin(a) * s], i * 3); p.setXYZ(i, x, y, z); C.set(i % 5 ? w1 : '#ffffff'); c.setXYZ(i, C.r, C.g, C.b); }
+    const p = l.m.geometry.attributes.position, c = l.m.geometry.attributes.color, W = TEMA[H.tema].warna, w1 = W[Math.floor(Math.random() * W.length)], laju = 11 + Math.random() * 7;
+    l.m.position.set(ALUN[0] + (Math.random() - 0.5) * 60, 42 + Math.random() * 26, ALUN[1] + (Math.random() - 0.5) * 60);
+    for (let i = 0; i < JUMLAH; i++) { const a = Math.random() * 2 * PI, b = Math.acos(2 * Math.random() - 1), s = laju * (0.75 + Math.random() * 0.25); p.setXYZ(i, Math.sin(b) * Math.cos(a) * s, Math.cos(b) * s, Math.sin(b) * Math.sin(a) * s); C.set(i % 5 ? w1 : '#ffffff'); c.setXYZ(i, C.r, C.g, C.b); }
     p.needsUpdate = c.needsUpdate = true; l.t = 0; l.m.visible = true; l.m.material.opacity = 1;
   }
   function api(dt, malam) {
@@ -61,8 +64,7 @@ export function createAcara(d) {
     for (const l of letusan) {
       if (!l.m.visible) { if (boleh && (l.tunda -= dt) < 0) nyalakan(l); continue; }
       l.t += dt; if (l.t > 2.6) { l.m.visible = false; l.tunda = 0.6 + Math.random() * 2.6; continue; }
-      const p = l.m.geometry.attributes.position.array, v = l.v, rem = Math.exp(-1.5 * dt); for (let i = 0; i < v.length; i += 3) { v[i] *= rem; v[i + 1] = v[i + 1] * rem - 3.2 * dt; v[i + 2] *= rem; p[i] += v[i] * dt; p[i + 1] += v[i + 1] * dt; p[i + 2] += v[i + 2] * dt; }
-      l.m.geometry.attributes.position.needsUpdate = true; l.m.material.opacity = Math.min(1, (2.6 - l.t) / 1.3);
+      l.uT.value = l.t; l.m.material.opacity = Math.min(1, (2.6 - l.t) / 1.3);
     }
   }
   H.update = (dt, malam = 0) => {

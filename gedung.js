@@ -4,6 +4,7 @@
    assets/kota/gedung.json (tools/build_tempat.py). The footprint and position are the real ones; the look is a
    general one per kind, not a copy of the real front. Used by the hand-made centre (main.js) and kota.js.
    ========================================================= */
+import { jendela } from './bahan.js?v=1.13.0';
 export function createGedung(d) {
   const { THREE, lam, canvasTex, addRoof, TILEC, FLATC } = d, C = (h) => new THREE.Color(h), D = { kinds: [], b: {}, ready: false };
   const memo = new Map(), col = (h) => { let c = memo.get(h); if (!c) memo.set(h, c = C(h)); return c; };
@@ -61,7 +62,8 @@ export function createGedung(d) {
   };
   const TEX = canvasTex(S * 8, S * 4, draw(false)); TEX.wrapS = TEX.wrapT = THREE.ClampToEdgeWrapping; TEX.anisotropy = 8;
   const LIT = canvasTex(S * 8, S * 4, draw(true)); LIT.wrapS = LIT.wrapT = THREE.ClampToEdgeWrapping;
-  D.wallMat = lam({ map: TEX, vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0, emissiveMap: LIT }); D.partMat = lam({ vertexColors: true, side: THREE.DoubleSide });
+  D.wallMat = jendela(lam({ map: TEX, vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0, emissiveMap: LIT }), 'floor(vMapUv.x * 8.0) == 5.0 && abs(vMapUv.y - 0.375) > 0.125'); // toko dan warung (kolom 5, selain lantai atas) terbuka, tanpa kaca
+  D.partMat = lam({ vertexColors: true, side: THREE.DoubleSide });
   // look = panel column, wall colours, roof ('' = flat), roof colours, ground panel for the street side
   const TILES = null, LOOK = {
     sekolah: [0, ['#fff1c9', '#ffe6b0', '#e8f0d8', '#fbe3cf'], 'limas', TILES], kampus: [2, ['#f7efe0', '#e9eef0'], 'limas', ['#8a5a4a', '#a5523a']], tk: [0, ['#ffd66b', '#9fdcd0', '#ffb3a0', '#b9d8f2'], 'limas', ['#e2583e', '#3f8f83']], kantor: [1, ['#fff8ea', '#f3ead6', '#eef0e6'], 'limas', ['#a5442e', '#8a4a38', '#b5522f']],

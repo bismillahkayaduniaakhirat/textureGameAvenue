@@ -12,7 +12,7 @@ export function createToko(d) {
   const rp = (n) => (n == null ? 'Tanya harga' : 'Rp' + fmt(n));
   const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
   const open = (id) => !$(id).classList.contains('hidden');
-  const UI = ['tkItem', 'tkList', 'tkCart', 'tkPromo', 'tkAsk', 'tkKopi', 'mlDaftar', 'mlLift', 'aju', 'lapak', 'admin', 'cari', 'pasang'];
+  const UI = ['tkItem', 'tkList', 'tkCart', 'tkPromo', 'tkAsk', 'tkKopi', 'mlDaftar', 'mlLift', 'aju', 'lapak', 'admin', 'cari', 'pasang', 'iklan'];
   T.busy = () => !!T.inside || UI.some(open);
   const cart = (s) => (save.cart[s.id] ??= {});
   const lines = (s) => Object.entries(cart(s)).map(([id, q]) => ({ p: s.products.find((x) => String(x.id) === id), q })).filter((l) => l.p && l.q > 0);
@@ -109,8 +109,6 @@ export function createToko(d) {
     for (const [x, z] of [[dx, Math.min(depth - 0.4, 2.75)], [dx, 1.7], [0, 2.4], [0, 1.6]]) { const [a, c] = at(x, z); if (d.freeAt(a, c, 0.45)) { s.x = a; s.z = c; s.m.grp.position.set(a, bukit(a, c) + 0.06, c); break; } } // marker in front of the door
     return true;
   }
-  T.front = (s) => { if (!s.front && !s.noFront) s.noFront = !storefront(s); };
-  T.wave = (s) => { if (s?.keeper) d.showEmote(s.keeper, 0); };
   T.idle = (dt) => { for (const s of T.shops) if (s.crew && !T.inside) { const D = Math.hypot(s.x - P.pos.x, s.z - P.pos.z), on = D < 90; for (const c of s.crew) { c.group.visible = on; if (on && D < 40) { d.animChar(c, 0, dt); c.parts.torso.rotation.x = 0.03 + Math.sin(performance.now() / 700 + c.phase) * 0.02; d.emotePose(c, dt); } } if (D < 9 && !s.hello) { s.hello = true; T.wave(s); } if (D > 30) s.hello = false; } };
   let sup = null, busy = false;
   T.diPintu = () => T.shops.some((s) => s !== sup && Math.hypot(s.x - P.pos.x, s.z - P.pos.z) < 2.6);
@@ -275,7 +273,7 @@ export function createToko(d) {
   function setQty(s, p, q) { q = clamp(Math.round(q) || 0, 0, 99); if (q) cart(s)[p.id] = q; else delete cart(s)[p.id]; persist(); refresh(); promo(s, 'belanja', total(s)); }
   let item = null, qty = 1; const seen = new Map();
   function openItem(p) {
-    const s = T.inside; item = p; qty = 1; if (!seen.has(s.id)) seen.set(s.id, new Set()); seen.get(s.id).add(p.id);
+    const s = T.inside; item = p; qty = 1; if (!seen.has(s.id)) seen.set(s.id, new Set()); if (!s.lokal && !s.belum && !seen.get(s.id).has(p.id)) d.NET?.shopHit(s.id, 'lihat', p.id); seen.get(s.id).add(p.id);
     $('tiPic').innerHTML = img(p); $('tiName').textContent = p.name; $('tiPrice').textContent = rp(p.price) + (p.price != null && p.unit ? ` / ${p.unit}` : ''); $('tiDesc').textContent = p.description || '';
     $('tiQty').textContent = qty; $('tiAdd').disabled = p.ready === false; $('tiAdd').textContent = p.ready === false ? 'Stok habis' : 'Masuk keranjang'; show('tiQtyRow', p.ready !== false);
     show('tkItem'); promo(s, 'lihat', seen.get(s.id).size); T.kabar?.('lihat', s, p);

@@ -97,9 +97,9 @@ export function createPolisi(d) {
     if (!O?.ada) return; const D = hypot(O.x - P.pos.x, O.z - P.pos.z), t = D < 170; O.c.group.visible = O.g.visible = t; if (!t) return;
     if (O.naik) {
       const y = groundY(O.x, O.z); O.mx = O.x; O.mz = O.z; O.mh = O.h; O.g.position.set(O.x, y, O.z); O.g.rotation.set(0, O.h, 0); jalankan(O.g, dt, O.v, O.h); dudukkan(O.c.group, O.x, y, O.z, O.h, JENIS.laki.duduk);
-      const kk = tumpu(O.g, 'laki', O.v, dt); O.g.rotateZ(-MIRING * kk); O.c.group.rotateZ(-MIRING * kk); animChar(O.c, 0, dt, 'ride', JENIS.laki.naik.supir, 0, O.g.userData.jalan, kk);
+      const kk = tumpu(O.g, 'laki', O.v, dt); O.g.userData.gerak(dt, O.v, true); O.g.rotateZ(-MIRING * kk); O.c.group.rotateZ(-MIRING * kk); animChar(O.c, 0, dt, 'ride', JENIS.laki.naik.supir, 0, O.g.userData.jalan, kk);
     } else {
-      O.g.position.set(O.mx, groundY(O.mx, O.mz), O.mz); O.g.rotation.set(0, O.mh, 0); if (pos && O.x === pos.orang[0]) { const mau = D < 14 ? Math.atan2(P.pos.x - O.x, P.pos.z - O.z) : Math.atan2(pos.jalan[0] - O.x, pos.jalan[1] - O.z); let a = (mau - O.h) % (2 * PI); if (a > PI) a -= 2 * PI; if (a < -PI) a += 2 * PI; O.h += a * min(1, 4 * dt); }
+      O.g.position.set(O.mx, groundY(O.mx, O.mz), O.mz); O.g.rotation.set(0, O.mh, -(O.g.userData.sandar || 0)); O.g.userData.gerak(dt, 0, false); if (pos && O.x === pos.orang[0]) { const mau = D < 14 ? Math.atan2(P.pos.x - O.x, P.pos.z - O.z) : Math.atan2(pos.jalan[0] - O.x, pos.jalan[1] - O.z); let a = (mau - O.h) % (2 * PI); if (a > PI) a -= 2 * PI; if (a < -PI) a += 2 * PI; O.h += a * min(1, 4 * dt); }
       O.c.group.position.set(O.x, groundY(O.x, O.z), O.z); O.c.group.rotation.set(0, O.h, 0); animChar(O.c, O.v, dt);
     }
     emotePose(O.c, dt);

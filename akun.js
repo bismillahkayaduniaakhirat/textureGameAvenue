@@ -80,26 +80,27 @@ export function createAkun(d) {
   };
 
   /* ---------- belanja (wajib masuk) ---------- */
-  A.beli = async (id) => { A.me = await NET.beli(id); berubah(); };
+  A.beli = async (id, harga) => { A.me = await NET.beli(id, harga); berubah(); };
   A.setPakai = async (slot, id) => { A.me = await NET.pakai(slot, id); berubah(); };
 
   /* ---------- layar ---------- */
   let mode = 'masuk', selesaiCb = null, batalCb = null, sibuk = false;
   const JUDUL = {
-    daftar: ['Bikin akun Dolan', 'Cukup nama dan password. Tidak perlu email atau nomor HP. Nama tampil di papan juara.', 'Daftar'],
+    daftar: ['Bikin akun Dolan', 'Tidak perlu email atau nomor HP. Nama tampil di papan juara.', 'Daftar'],
     masuk: ['Masuk', 'Pakai akun Dolan Kediri kamu.', 'Masuk'],
     lupa: ['Lupa password', 'Isi nama, kode pemulihan yang muncul waktu daftar, dan password baru.', 'Ganti password'],
     kode: ['Simpan kode ini', 'Kode ini satu-satunya cara masuk lagi kalau lupa password. Foto atau catat sekarang, karena tidak akan ditampilkan lagi.', 'Sudah kucatat'],
   };
+  JUDUL.hapus = ['Hapus akun ini?', 'Koin, barang, rumah, teman, dan riwayat pesananmu hilang untuk selamanya. Kalau punya toko, tokonya ikut ditutup. Ketik passwordmu untuk melanjutkan.', 'Hapus selamanya'];
   const pesan = (t = '', jelek = false) => { $('akMsg').textContent = t; $('akMsg').className = jelek ? 'err' : 'muted'; };
   function ganti(m, kode) {
     mode = m; const [j, t, b] = JUDUL[m];
     $('akJudul').textContent = j; $('akTeks').textContent = t + (m === 'daftar' && tamu.koin > 0 ? (tamu.koin > 100 ? ` Koin tamu yang ikut pindah paling banyak 100, sisanya hangus. Koinmu sekarang ${fmt(tamu.koin)}.` : ` ${fmt(tamu.koin)} koin tamumu ikut pindah.`) : ''); if (m === 'daftar' && save.ajak && A.adaAjak) $('akTeks').textContent += ` Kode ajakan temanmu, ${save.ajak}, ikut terpasang.`; $('akGo').textContent = b; pesan();
     const lihat = (id, on) => $(id).classList.toggle('hidden', !on);
-    lihat('akTabs', m === 'daftar' || m === 'masuk'); lihat('akNama', m !== 'kode'); lihat('akKode', m === 'lupa'); lihat('akSandiBox', m !== 'kode'); lihat('akBesar', m === 'kode');
+    lihat('akTabs', m === 'daftar' || m === 'masuk'); lihat('akNama', m !== 'kode' && m !== 'hapus'); lihat('akPriv', m === 'daftar'); lihat('akKode', m === 'lupa'); lihat('akSandiBox', m !== 'kode'); lihat('akBesar', m === 'kode'); lihat('akTahunBox', m === 'daftar' && A.adaHp);
     lihat('akLupa', m === 'masuk'); lihat('akBalik', m === 'lupa'); lihat('akBatal', m !== 'kode');
-    $('akSandi').placeholder = m === 'masuk' ? 'Password' : m === 'lupa' ? 'Password baru (min. 6 karakter)' : 'Buat password (min. 6 karakter)';
-    $('akSandi').autocomplete = m === 'masuk' ? 'current-password' : 'new-password';
+    $('akSandi').placeholder = m === 'masuk' || m === 'hapus' ? 'Password' : m === 'lupa' ? 'Password baru (min. 6 karakter)' : 'Buat password (min. 6 karakter)';
+    $('akSandi').autocomplete = m === 'masuk' || m === 'hapus' ? 'current-password' : 'new-password';
     for (const b2 of $('akTabs').children) b2.classList.toggle('on', b2.dataset.m === m);
     if (kode) $('akBesar').textContent = kode;
   }
@@ -115,14 +116,17 @@ export function createAkun(d) {
   async function kirim() {
     if (sibuk) return;
     if (mode === 'kode') return beres();
+    if (mode === 'hapus') return hapus();
     const nama = $('akNama').value.trim(), sandi = $('akSandi').value;
     if (nama.length < 3) { pesan('Isi namanya dulu, minimal 3 huruf.', true); $('akNama').focus(); return; }
     if (sandi.length < (mode === 'masuk' ? 1 : 6)) { pesan(mode === 'masuk' ? 'Isi passwordnya dulu.' : 'Password minimal 6 karakter.', true); $('akSandi').focus(); return; }
+    const tahun = $('akTahun').value.trim(); if (mode === 'daftar' && A.adaHp && !(/^\d{4}$/.test(tahun) && +tahun > 1900 && +tahun < new Date().getFullYear() - 2)) { pesan('Isi tahun lahirmu, 4 angka.', true); $('akTahun').focus(); return; }
     sibuk = true; $('akGo').disabled = true; pesan('Sebentar…');
     try {
       const bawa = tamu.koin;
       const r = mode === 'daftar' ? await NET.daftar(nama, sandi, bawa) : mode === 'lupa' ? await NET.pulihkan(nama, $('akKode').value.trim(), sandi) : await NET.masuk(nama, sandi);
       A.me = r.akun;
+      if (mode === 'daftar' && A.adaHp) await NET.umur(+tahun).catch((e) => console.warn('umur', e?.message || e)); $('akTahun').value = ''; // gagal, atau server lama: ditanya lagi di HP
       if (mode === 'daftar') Object.assign(tamu, { koin: 0, total: 0, beres: 0, selesai: {} }); // koin tamu sudah pindah ke akun (maks. 100)
       tamu.jeda = {}; save.pernahMasuk = 1; persist(); d.onMasuk?.(); berubah(); $('akSandi').value = '';
       if (sesi && !A.me.rupa) await A.setRupa(sesi).catch(() => {}); // simpan sekarang: halaman bisa ditutup sebelum kode dicatat. Gagal = dicoba lagi di urusRupa
@@ -133,12 +137,23 @@ export function createAkun(d) {
     } catch (e) { pesan(NET.errText(e), true); }
     sibuk = false; $('akGo').disabled = false;
   }
+  async function hapus() {
+    const sandi = $('akSandi').value, nama = A.me?.nama; if (!sandi) { pesan('Ketik passwordmu dulu.', true); $('akSandi').focus(); return; }
+    sibuk = true; $('akGo').disabled = true; pesan('Sebentar…');
+    try {
+      await NET.hapus(sandi); A.me = null; sesi = null; tutup(); $('dompet').classList.add('hidden');
+      for (const k of ['gajiAjak', 'koinBelanja', 'rupaLihat']) if (save[k]) delete save[k][nama]; delete save.pernahMasuk; persist(); // sisa catatan akun itu di browser ini
+      berubah(); toast('Akunmu sudah dihapus. Matur nuwun sudah mampir.', 4500);
+    } catch (e) { pesan(NET.errText(e), true); }
+    sibuk = false; $('akGo').disabled = false;
+  }
+  A.hapus = () => { A.buka('hapus'); pesan(''); if (!d.isTouch) setTimeout(() => $('akSandi').focus(), 60); };
   $('akGo').onclick = kirim;
   $('akBatal').onclick = () => { const cb = batalCb; selesaiCb = batalCb = null; tutup(); cb?.(); };
   for (const b of $('akTabs').children) b.onclick = () => ganti(b.dataset.m);
   $('akLupa').onclick = () => ganti('lupa'); $('akBalik').onclick = () => ganti('masuk');
   $('akMata').onclick = () => { const i = $('akSandi'), on = i.type === 'password'; i.type = on ? 'text' : 'password'; $('akMata').textContent = on ? 'Tutup' : 'Lihat'; };
-  for (const id of ['akNama', 'akSandi', 'akKode']) $(id).addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') kirim(); });
+  for (const id of ['akNama', 'akSandi', 'akKode', 'akTahun']) $(id).addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') kirim(); });
   A.keluar = async () => {
     if (!(await ask('Keluar dari akun?', 'Koin dan barangmu aman. Masuk lagi kapan saja dengan nama dan password yang sama.', 'Keluar'))) return;
     await NET?.keluar(); A.me = null; sesi = null; $('dompet').classList.add('hidden'); berubah(); toast('Sudah keluar. Kamu main sebagai tamu.', 3000);
@@ -193,6 +208,7 @@ export function createAkun(d) {
   /* ---------- dompet dan papan juara ---------- */
   A.bukaDompet = () => { d.onDompet?.(); d.releaseInput?.(); gambar(); $('dompet').classList.remove('hidden'); };
   $('dpTutup').onclick = () => $('dompet').classList.add('hidden');
+  $('dpHapus').onclick = () => { $('dompet').classList.add('hidden'); A.hapus(); };
   $('dpMasuk').onclick = () => { if (A.me) A.keluar(); else { $('dompet').classList.add('hidden'); A.buka('daftar'); } };
   $('dpRupa').onclick = () => { $('dompet').classList.add('hidden'); d.gantiRupa?.(); };
   A.perbarui = (akun) => { A.me = akun; berubah(); };
@@ -226,6 +242,7 @@ export function createAkun(d) {
       : `Tamu · ${fmt(tamu.beres)} misi beres. Koin tamu cuma ada di browser ini. Waktu bikin akun, sampai 100 koin ikut pindah.`;
     $('dpPesan').classList.toggle('hidden', !(A.me && 'belanja' in A.me));
     $('dpAjak').classList.toggle('hidden', !(A.me ? 'ajak' in A.me : A.adaAjak)); // server lama belum punya ajakan
+    $('dpHapus').classList.toggle('hidden', !(A.me && 'rakit' in A.me)); // server lama belum bisa menghapus
     $('dpMasuk').textContent = A.me ? 'Keluar akun' : 'Bikin akun / masuk';
     $('acct').innerHTML = A.me ? `Main sebagai <b>${esc(A.me.nama)}</b> · ${fmt(A.me.koin)} koin` : '';
     $('btnLogin').textContent = A.me ? 'Ganti akun' : 'Masuk / daftar';

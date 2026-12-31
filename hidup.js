@@ -5,10 +5,12 @@
    Every kind of thing is ONE instanced mesh that is refilled when the player has walked a bit, so the cost stays flat.
    ========================================================= */
 import { bukit } from './bukit.js?v=1.13.0';
+import { CAHAYA } from './cahaya.js?v=1.13.0';
 import { PAV } from './jalan.js?v=1.13.0';
 import { buatKucing, CORAK } from './kucing.js?v=1.13.0';
+import { badanMerpati, sayapLipat, sayapBentang, badanAyam, kepalaAyam, kakiAyam } from './unggas.js?v=1.13.0';
 export function createHidup(d) {
-  const { THREE, scene, P, freeAt, lam, canvasTex, merge, G, propMat, crownGeo, MAP, KOTA, BLD, LOT, wallMat, hemi, dir, sky, fog, WIND, vehicles } = d;
+  const { THREE, scene, P, freeAt, lam, canvasTex, merge, G, propMat, crownGeo, MAP, KOTA, BLD, LOT, wallMat, WIND, vehicles } = d;
   const H = { night: 0 }, R = 62, PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
   const rnd = (a, b, s = 0) => { const v = Math.sin(a * 12.9898 + b * 78.233 + s * 37.719) * 43758.5453; return v - Math.floor(v); };
   const dark = '#8a5230', wood = '#b9713f', cream = '#fff3dc', red = '#e2583e', teal = '#3f8f83', gold = '#f2b53c';
@@ -188,42 +190,36 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
   // cart keepers and their customers
   const crew = []; for (let i = 0; i < 6; i++) { const c = d.makeChar({ ...d.randomPerson(Math.random), ...(i & 1 ? {} : { apron: PAL[i], hat: i === 2 ? 'caping' : 'cap', style: 'short', scarf: null }) }); c.group.visible = false; scene.add(c.group); crew.push({ c, h: 0 }); }
 
-  /* ---------- small particles: dust, steam, leaves ---------- */
-  const PN = 70, puff = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.34, depthWrite: false, emissive: '#6b5f50' }), PN), dots = [...Array(PN)].map(() => ({ t: 9, l: 1 })); puff.userData.noShadow = puff.userData.keep = true; puff.frustumCulled = false; puff.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PN * 3).fill(1), 3); scene.add(puff); let pi = 0;
-  H.puff = (x, y, z, s = 0.2, c = '#f3e6cc', vy = 0.5, l = 0.7) => { const q = dots[pi = (pi + 1) % PN]; Object.assign(q, { x, y, z, s, vy, l, t: 0, vx: (Math.random() - 0.5) * 0.6, vz: (Math.random() - 0.5) * 0.6 }); puff.setColorAt(pi, COL.set(c)); puff.instanceColor.needsUpdate = true; };
-  const LN = 46, lg = new THREE.PlaneGeometry(0.16, 0.1), daun = new THREE.InstancedMesh(lg, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), LN), leaves = [...Array(LN)].map((_, i) => { daun.setColorAt(i, COL.set(['#9cc94f', '#d8b43c', '#c98a3a', '#7fb352'][i % 4])); return { x: 1e9, y: -1, z: 0, a: Math.random() * 9 }; }); daun.userData.noShadow = true; daun.frustumCulled = false; scene.add(daun);
+  H.puff = d.partikel.puff; // dust and steam; falling leaves live in partikel.js too
   const E = new THREE.Euler();
 
   /* ---------- pigeons: peck on the street, take off when someone comes near ---------- */
-  const BN = 16, bodyG = merge([[G.ball(0.09, 10), '#8f9db3', 0, 0.12, 0, 0, 0, 0, 0.9, 0.85, 1.5], [G.ball(0.052, 8), '#5f7f8f', 0, 0.225, 0.13], [new THREE.ConeGeometry(0.016, 0.05, 6), gold, 0, 0.22, 0.195, PI / 2], [G.box(0.08, 0.015, 0.14, 0.005), '#6f7d93', 0, 0.12, -0.17], [G.caps(0.008, 0.04), '#e07a5a', 0.03, 0.03, 0.01], [G.caps(0.008, 0.04), '#e07a5a', -0.03, 0.03, 0.01]]);
-  const wingG = (() => { const g = merge([[G.box(0.22, 0.014, 0.13, 0.005), '#a9b6c9', 0.11, 0, 0], [G.box(0.1, 0.012, 0.09, 0.005), '#5f6d83', 0.25, 0, -0.01]]); return g; })();
-  const bBody = new THREE.InstancedMesh(bodyG, plain, BN), wL = new THREE.InstancedMesh(wingG, plain, BN), wR = new THREE.InstancedMesh(wingG, plain, BN); for (const m of [bBody, wL, wR]) { m.frustumCulled = false; scene.add(m); }
+  const BN = 16, [bBody, lipat, wL, wR] = [badanMerpati(), sayapLipat(), sayapBentang(1), sayapBentang(-1)].map((g) => { const m = new THREE.InstancedMesh(g, plain, BN); m.frustumCulled = false; scene.add(m); return m; });
+  ['#ffffff', '#ffffff', '#8b8f9b', '#f2d9c2', '#ffffff', '#c9d2dd', '#ffffff', '#b98f78', '#ffffff'].forEach((c, i, L) => { for (const m of [bBody, lipat, wL, wR]) for (let k = i; k < BN; k += L.length) m.setColorAt(k, new THREE.Color(c)); }); // tiap ekor bulunya sedikit beda
   const birds = [...Array(BN)].map((_, i) => ({ f: i < 9 ? 0 : 1, x: 1e9, y: 0, z: 0, h: Math.random() * 6, t: Math.random() * 9, fly: 0 })), flock = { x: 1e9, z: 0, wait: 0 }, flight = { t: 1, a: 0 };
   function spot(r0, r1, open = 0.6, farm = false) { for (let n = 0; n < 24; n++) { const a = Math.random() * PI * 2, r = r0 + Math.random() * (r1 - r0), x = P.pos.x + Math.sin(a) * r, z = P.pos.z + Math.cos(a) * r; if (freeAt(x, z, open) && !special(x, z, -3) && (!farm || ((q) => !q.formal && q.home < 16)(zone(x, z)))) return [x, z]; } return null; }
   const PM = new THREE.Matrix4(), WM = new THREE.Matrix4();
   function birdUpdate(dt, t) {
     const D = Math.hypot(flock.x - P.pos.x, flock.z - P.pos.z); flock.wait -= dt;
-    if (D > 42 && flock.wait < 0) { const s = spot(11, 20); if (s) { [flock.x, flock.z] = s; for (const b of birds) if (!b.f) { b.x = s[0] + (Math.random() - 0.5) * 2.6; b.z = s[1] + (Math.random() - 0.5) * 2.6; b.y = 0.03; b.fly = 0; } } }
-    if (D < 3.6 && flock.wait < 0) { flock.wait = 6; d.sfx?.('whoosh', 0.25); for (const b of birds) if (!b.f) { b.fly = 1; b.h = Math.atan2(b.x - P.pos.x, b.z - P.pos.z) + (Math.random() - 0.5) * 0.9; b.v = 4 + Math.random() * 2; b.up = 2.4 + Math.random() * 1.6; } setTimeout(() => { flock.x = 1e9; }, 5200); }
+    if (D > 42 && flock.wait < 0) { const s = spot(11, 20); if (s) { [flock.x, flock.z] = s; for (const b of birds) if (!b.f) { b.x = s[0] + (Math.random() - 0.5) * 2.6; b.z = s[1] + (Math.random() - 0.5) * 2.6; b.y = 0.005; b.fly = 0; } } }
+    if (D < 3.6 && flock.wait < 0) { flock.wait = 6; d.sfx?.('whoosh', 0.25); for (const b of birds) if (!b.f) { b.fly = 1; b.y += d.groundY(b.x, b.z) - bukit(b.x, b.z); b.h = Math.atan2(b.x - P.pos.x, b.z - P.pos.z) + (Math.random() - 0.5) * 0.9; b.v = 4 + Math.random() * 2; b.up = 2.4 + Math.random() * 1.6; } setTimeout(() => { flock.x = 1e9; }, 5200); }
     if ((flight.t -= dt * 0.055) < 0) { flight.t = 1; flight.a = Math.random() * 6.28; flight.x = P.pos.x; flight.z = P.pos.z; }
     birds.forEach((b, i) => {
       let flap = 0, pitch = 0; b.t += dt;
       if (b.f) { const k = i - 9, s = Math.sin(flight.a), c = Math.cos(flight.a), run = (0.5 - flight.t) * 110 - Math.abs(k - 3) * 1.1, sd = (k - 3) * 1.3; b.x = (flight.x || 0) + s * run + c * sd; b.z = (flight.z || 0) + c * run - s * sd; b.y = 8.6 + Math.sin(t + k) * 0.3; b.h = flight.a; flap = Math.sin(t * 9 + k * 0.6) * 0.7; }
       else if (b.fly) { b.x += Math.sin(b.h) * b.v * dt; b.z += Math.cos(b.h) * b.v * dt; b.y += b.up * dt; flap = Math.sin(b.t * 24) * 1.05; pitch = -0.4; }
-      else { const w = (b.t * 0.7 + i) % 3; if (w < 0.7) { b.x += Math.sin(b.h) * 0.35 * dt; b.z += Math.cos(b.h) * 0.35 * dt; b.y = 0.03 + Math.abs(Math.sin(b.t * 12)) * 0.02; } else { pitch = Math.max(0, Math.sin(b.t * 7 + i)) * 0.75; if (Math.random() < dt * 0.5) b.h += (Math.random() - 0.5) * 2.2; } if (Math.hypot(b.x - flock.x, b.z - flock.z) > 1.8) b.h = Math.atan2(flock.x - b.x, flock.z - b.z); }
-      const sc = b.f ? 1.9 : 1.25; PM.compose(V.set(b.x, b.y + bukit(b.x, b.z), b.z), Qn.setFromEuler(E.set(pitch, b.h, 0, 'YXZ')), S.setScalar(sc)); bBody.setMatrixAt(i, PM);
-      const air = b.f || b.fly; for (const [m, sg] of [[wL, 1], [wR, -1]]) { WM.compose(V.set(sg * (air ? 0.05 : 0.07), 0.16, air ? 0.02 : -0.02), Qn.setFromEuler(E.set(0, air ? (sg < 0 ? PI : 0) : sg < 0 ? PI + 1.35 : -1.35 + PI, air ? flap : -0.5, 'YXZ')), S.set(1, 1, 1)); if (!air) WM.compose(V.set(sg * 0.075, 0.14, 0.09), Qn.setFromEuler(E.set(0, PI / 2, sg * 0.0, 'YXZ')), S.set(1, 1, 0.9)); m.setMatrixAt(i, WM.premultiply(PM)); }
+      else { const w = (b.t * 0.7 + i) % 3; if (w < 0.7) { b.x += Math.sin(b.h) * 0.35 * dt; b.z += Math.cos(b.h) * 0.35 * dt; b.y = 0.005 + Math.abs(Math.sin(b.t * 12)) * 0.02; } else { pitch = Math.max(0, Math.sin(b.t * 7 + i)) * 0.75; if (Math.random() < dt * 0.5) b.h += (Math.random() - 0.5) * 2.2; } if (Math.hypot(b.x - flock.x, b.z - flock.z) > 1.8) b.h = Math.atan2(flock.x - b.x, flock.z - b.z); }
+      const sc = b.f ? 1.9 : 1.25; PM.compose(V.set(b.x, b.y + (b.f || b.fly ? bukit : d.groundY)(b.x, b.z), b.z), Qn.setFromEuler(E.set(pitch, b.h, 0, 'YXZ')), S.setScalar(sc)); bBody.setMatrixAt(i, PM);
+      const air = b.f || b.fly; for (const [m, sg] of [[lipat, 0], [wL, 1], [wR, -1]]) { WM.compose(sg ? V.set(sg * 0.035, 0.16, 0.035) : V.set(0, 0, 0), Qn.setFromEuler(E.set(0, 0, sg * flap)), S.setScalar(!sg === !air ? 1 : 0)); m.setMatrixAt(i, WM.premultiply(PM)); }
     });
-    for (const m of [bBody, wL, wR]) m.instanceMatrix.needsUpdate = true;
+    for (const m of [bBody, lipat, wL, wR]) m.instanceMatrix.needsUpdate = true;
   }
 
   /* ---------- cats and chickens ---------- */
   const pets = []; const petMesh = (geo, g, x, y, z) => { const m = new THREE.Mesh(geo, plain); m.position.set(x, y, z); g.add(m); return m; };
   for (const k of ['oranye', 'hitamputih', 'telon']) { const q = buatKucing(CORAK[k]); scene.add(q.group); pets.push({ cat: 1, g: q.group, kucing: q, t: 0, x: 1e9, z: 0, h: 0, go: 0 }); }
   for (const c of ['#d9803c', '#fffaf0', '#8a4a2c', '#f2c14e', '#f2c14e']) {
-    const kid = pets.length > 5, g = new THREE.Group(), body = petMesh(merge([[G.ball(0.13, 12), c, 0, 0, 0, 0, 0, 0, 0.9, 0.9, 1.2], ...(kid ? [] : [[G.ball(0.08, 8), '#3f5a4a', 0, 0.1, -0.15, 0.6, 0, 0, 0.5, 1.4, 1], [G.box(0.05, 0.1, 0.15, 0.02), c, 0.115, 0.01, -0.01], [G.box(0.05, 0.1, 0.15, 0.02), c, -0.115, 0.01, -0.01]])]), g, 0, 0.23, 0);
-    const head = petMesh(merge([[G.caps(0.045, 0.1), c, 0, 0.04, 0], [G.ball(0.06, 10), c, 0, 0.13, 0.02], [new THREE.ConeGeometry(0.022, 0.06, 6), '#f0a030', 0, 0.12, 0.095, PI / 2], ...(kid ? [] : [[G.box(0.02, 0.06, 0.08, 0.01), red, 0, 0.2, 0.02], [G.ball(0.022, 6), red, 0, 0.08, 0.08]]), [G.ball(0.011, 6), '#26231f', 0.045, 0.145, 0.05], [G.ball(0.011, 6), '#26231f', -0.045, 0.145, 0.05]]), body, 0, 0.06, 0.12);
-    const l1 = petMesh(merge([[G.caps(0.012, 0.12), '#e8973a', 0.05, -0.07, 0], [G.box(0.05, 0.012, 0.08, 0.004), '#e8973a', 0.05, -0.145, 0.02]]), g, 0, 0.16, 0), l2 = petMesh(merge([[G.caps(0.012, 0.12), '#e8973a', -0.05, -0.07, 0], [G.box(0.05, 0.012, 0.08, 0.004), '#e8973a', -0.05, -0.145, 0.02]]), g, 0, 0.16, 0);
+    const kid = pets.length > 5, g = new THREE.Group(), body = petMesh(badanAyam(c, kid), g, 0, 0.23, 0), head = petMesh(kepalaAyam(c, kid), body, 0, 0.06, 0.12), [l1, l2] = [1, -1].map((s) => petMesh(kakiAyam(s), g, 0, 0.16, 0));
     g.scale.setScalar(kid ? 0.62 : 1.2); scene.add(g); pets.push({ g, body, head, legs: [l1, l2], t: 0, x: 1e9, z: 0, h: 0, go: 0, kid });
   }
   const hen = pets.find((p) => !p.cat);
@@ -237,7 +233,7 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
       else if (p.t < 0) { p.go = Math.random() < 0.55 ? (p.cat ? 0.75 : 0.5) : 0; p.t = 1 + Math.random() * 3; p.h += (Math.random() - 0.5) * 2.4; if (p.kid) { p.h = Math.atan2(hen.x - p.x, hen.z - p.z) + (Math.random() - 0.5) * 0.8; p.go = Math.hypot(hen.x - p.x, hen.z - p.z) > 0.7 ? 0.9 : p.go; p.t = 0.7; } }
       if (vehicles) for (const vv of vehicles()) { if (vv.x == null) continue; const vd = Math.hypot(vv.x - p.x, vv.z - p.z); if (vd < 3 && vd > 0.1) { p.h = Math.atan2(p.x - vv.x, p.z - vv.z); p.go = p.cat ? 3 : 3.5; p.t = 0.8; break; } }
       if (p.go) { const nx = p.x + Math.sin(p.h) * p.go * dt, nz = p.z + Math.cos(p.h) * p.go * dt; if (freeAt(nx, nz, 0.25)) { p.x = nx; p.z = nz; v = p.go; } else p.h += 1.8; }
-      p.ph = (p.ph || 0) + v * dt * (p.cat ? 11 : 16); p.g.position.set(p.x, bukit(p.x, p.z) + 0.03, p.z); { let a = (p.h - p.g.rotation.y) % (PI * 2); if (a > PI) a -= PI * 2; if (a < -PI) a += PI * 2; p.g.rotation.y += a * Math.min(1, 7 * dt); }
+      p.ph = (p.ph || 0) + v * dt * (p.cat ? 11 : 16); p.g.position.set(p.x, d.groundY(p.x, p.z) + (p.cat ? 0.03 : 0.015), p.z); { let a = (p.h - p.g.rotation.y) % (PI * 2); if (a > PI) a -= PI * 2; if (a < -PI) a += PI * 2; p.g.rotation.y += a * Math.min(1, 7 * dt); }
       const s = Math.sin(p.ph) * Math.min(1, v) * 0.75; if (p.cat) { p.diam = v ? 0 : (p.diam || 0) + dt; p.kucing.gerak(dt, v, p.diam > 0.5 ? 1 : 0, v ? 0 : Math.sin(t * 0.6 + p.h) * 0.6); }
       else { p.legs[0].rotation.x = s; p.legs[1].rotation.x = -s; p.body.rotation.x = v ? 0 : Math.max(0, Math.sin(t * 1.3 + p.h * 3)) * 0.55; p.head.position.z = 0.12 + (v ? Math.sin(p.ph * 2) * 0.03 : 0); p.head.rotation.x = v ? 0 : Math.max(0, Math.sin(t * 1.3 + p.h * 3)) * (0.8 + Math.sin(t * 14) * 0.35); }
     }
@@ -245,15 +241,10 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
   H.sapa = () => { let ok = false; for (const p of pets) if (p.cat && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < 5) { p.love = 4; ok = true; } if (ok) d.toast('Meong!', 1200); };
 
   /* ---------- day and night (one game minute = one second) ---------- */
-  const KEY = [ // hour, sky light, its colour, sun, its colour, tint of sky, fog, night
-    [0, 1.5, '#9fb0ea', 0.7, '#a9bdf5', '#33447a', '#4a5a8c', 1], [4.6, 1.5, '#9fb0ea', 0.7, '#a9bdf5', '#3a4a80', '#53639a', 1], [5.8, 1.35, '#ffd9c9', 1.3, '#ffb98a', '#f0b8a8', '#f0cdbb', 0.25], [7, 1.65, '#eef4ff', 2.4, '#ffdca6', '#ffffff', '#d6e8e8', 0],
-    [15.5, 1.7, '#e6f3ff', 2.6, '#ffe2b0', '#ffffff', '#cfe6ea', 0], [17, 1.5, '#ffe3c4', 2.3, '#ffbd78', '#ffdcb8', '#f3d9bd', 0.05], [18, 1.25, '#e8b8c4', 1.1, '#ff9a6a', '#d98fa0', '#d9a3a6', 0.6], [19, 1.5, '#a0b0ea', 0.7, '#a9bdf5', '#3f5088', '#55659c', 1], [24, 1.5, '#9fb0ea', 0.7, '#a9bdf5', '#33447a', '#4a5a8c', 1]];
-  const c1 = new THREE.Color(), mix = (out, a, b, k) => out.set(a).lerp(c1.set(b), k); let dayT = 0;
+  let dayT = 0;
   const lamp = new THREE.PointLight('#ffc070', 0, 13, 1.4); scene.add(lamp);
   function day() {
-    const h = d.minute() / 60; let i = 0; while (KEY[i + 1][0] <= h && i < KEY.length - 2) i++; const a = KEY[i], b = KEY[i + 1], k = clamp((h - a[0]) / (b[0] - a[0]), 0, 1);
-    hemi.intensity = lerp(a[1], b[1], k); mix(hemi.color, a[2], b[2], k); dir.intensity = lerp(a[3], b[3], k); mix(dir.color, a[4], b[4], k); mix(sky.color, a[5], b[5], k); mix(fog.color, a[6], b[6], k); scene.background?.isColor && scene.background.copy(fog.color);
-    const n = H.night = lerp(a[7], b[7], k); wallMat.emissiveIntensity = n * 0.95; if (d.gedMat) d.gedMat.emissiveIntensity = n * 0.9; glowMat.opacity = n * 0.8; lampMat.color.set(n > 0.3 ? '#ffe9a8' : '#fff6dc'); kinds.sinar.m.visible = n > 0.05;
+    const n = H.night = CAHAYA.uMalam.value; wallMat.emissiveIntensity = n * 0.95; if (d.gedMat) d.gedMat.emissiveIntensity = n * 0.9; glowMat.opacity = n * 0.8; lampMat.color.set(n > 0.3 ? '#ffe9a8' : '#fff6dc'); kinds.sinar.m.visible = n > 0.05;
     let s = null, bd = 60; for (const q of d.shops()) if (q.front) { const D = Math.hypot(q.x - P.pos.x, q.z - P.pos.z); if (D < bd) { bd = D; s = q; } } lamp.intensity = s ? n * 26 : 0; if (s) lamp.position.set(s.x + Math.sin(s.h) * 0.2, bukit(s.x, s.z) + 2.5, s.z + Math.cos(s.h) * 0.2);
   }
 
@@ -268,8 +259,6 @@ const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 2, 6), ring = (r, t) => n
     const v = P.onBike ? Math.abs(d.bikeSpeed()) : P.speed; // dust behind fast feet and wheels
     if ((step -= dt * v) < 0 && v > 5 && P.grounded !== false) { step = P.onBike ? 2.6 : 1.6; H.puff(x - Math.sin(P.heading) * (P.onBike ? 1 : 0.25), 0.1, z - Math.cos(P.heading) * (P.onBike ? 1 : 0.25), 0.12, '#f3e6cc', 0.35, 0.5); }
     if (!was && P.grounded) for (let i = 0; i < 6; i++) H.puff(x + Math.sin(i) * 0.3, 0.08, z + Math.cos(i) * 0.3, 0.13); was = P.grounded;
-    dots.forEach((q, i) => { q.t += dt; const k = q.t / q.l, s = k < 1 ? q.s * (0.5 + k * 1.3) * Math.sin(PI * Math.min(1, k * 0.9 + 0.1)) : 0; if (k < 1) { q.x += (q.vx + 0.25) * dt; q.z += q.vz * dt; q.y += q.vy * dt; } puff.setMatrixAt(i, M4.compose(V.set(q.x || 0, (q.y || -5) + (q.t < q.l ? bukit(q.x, q.z) : 0), q.z || 0), Qn.identity(), S.setScalar(s))); }); puff.instanceMatrix.needsUpdate = true;
-    leaves.forEach((q, i) => { if (q.y < 0.02 || Math.hypot(q.x - x, q.z - z) > 26) { q.rest = (q.rest ?? Math.random() * 5) - dt; if (q.rest < 0) { q.rest = 2 + Math.random() * 4; q.x = x + (Math.random() - 0.5) * 40; q.z = z + (Math.random() - 0.5) * 40; q.y = 3 + Math.random() * 4; } } else { q.a += dt * 2.4; q.y -= (0.55 + Math.sin(q.a) * 0.25) * dt; q.x += (0.7 + Math.sin(q.a * 0.7)) * dt; q.z += Math.cos(q.a * 0.8) * 0.6 * dt; } const air = q.y > 0.03; daun.setMatrixAt(i, M4.compose(V.set(q.x, Math.max(q.y, 0.02) + bukit(q.x, q.z), q.z), Qn.setFromEuler(E.set(air ? q.a : -PI / 2, q.a * 0.7, air ? Math.sin(q.a) : 0)), S.setScalar(1))); }); daun.instanceMatrix.needsUpdate = true;
   };
   H.refill = () => { at = null; for (const b of BLD) b.isi = null; }; H.kinds = kinds; H.zone = zone; H.about = about; H.wallDist = wallDist; H.pets = pets; H.crew = crew; H.flock = flock; H.carts = () => carts;
   return H;

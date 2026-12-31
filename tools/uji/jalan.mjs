@@ -1,0 +1,31 @@
+// Uji di browser tanpa jendela: node tools/uji/jalan.mjs <port> <skrip.js> <folder gambar> [lebar] [tinggi]
+// Memakai port (server berkas) dan port+1000 (Edge). Permintaan ke Supabase dan semua WebSocket diblokir, jadi database dan room pemain yang live tidak tersentuh.
+// Isi skrip dijalankan di halaman game sesudah mulai; pakai `await foto('nama')`, `await ukur()`, `await ke(x, z, jam)`; hasil `return` dicetak.
+import http from 'http'; import fs from 'fs'; import path from 'path'; import { spawn } from 'child_process'; import { createRequire } from 'module'; import { fileURLToPath } from 'url';
+const AKAR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), WS = createRequire(path.join(AKAR, '../node_modules/x.js'))('ws');
+const TUMPANG = process.env.TUMPANG; // folder berkas pengganti, untuk mencoba perubahan tanpa menyentuh repo
+const [, , PORT, SKRIP, KE, W = 1280, H = 720] = process.argv, tidur = (ms) => new Promise((r) => setTimeout(r, ms)); fs.mkdirSync(KE, { recursive: true });
+const JENIS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
+const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html'; let f = path.join(AKAR, p); if (TUMPANG && fs.existsSync(path.join(TUMPANG, p))) f = path.join(TUMPANG, p); else if (!f.startsWith(AKAR) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': JENIS[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); fs.createReadStream(f).pipe(r); }).listen(+PORT, '127.0.0.1');
+const D = +PORT + 1000, edge = spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', ['--headless=new', `--remote-debugging-port=${D}`, `--user-data-dir=${path.resolve(KE, 'profil')}`, '--use-angle=d3d11', '--mute-audio', '--no-first-run', '--disable-background-timer-throttling', `--window-size=${W},${H}`, 'about:blank'], { stdio: 'ignore' });
+const selesai = (k) => { edge.kill(); srv.close(); process.exit(k); }; setTimeout(() => { console.log('WAKTU HABIS (170 detik)'); selesai(1); }, 170000);
+let tab; for (let i = 0; i < 60 && !tab; i++) { await tidur(300); tab = await fetch(`http://127.0.0.1:${D}/json`).then((r) => r.json()).then((l) => l.find((x) => x.type === 'page')).catch(() => 0); }
+const ws = new WS(tab.webSocketDebuggerUrl, { maxPayload: 1e9 }); await new Promise((r) => ws.on('open', r)); let id = 0; const w = new Map(), galat = new Set();
+const send = (method, params = {}) => new Promise((r) => { w.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+ws.on('message', async (m) => { const d = JSON.parse(m); if (d.id) { w.get(d.id)?.(d); w.delete(d.id); return; }
+  if (d.method === 'Runtime.exceptionThrown') galat.add('GALAT ' + (d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text).slice(0, 400));
+  if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') galat.add('console.error ' + d.params.args.map((a) => a.value || a.description).join(' ').slice(0, 600));
+  if (d.method === 'Runtime.bindingCalled') { const n = d.params.payload, f = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 }); fs.writeFileSync(path.join(KE, n + '.jpg'), Buffer.from(f.result.data, 'base64')); send('Runtime.evaluate', { expression: '__fotoOk()' }); } });
+const js = async (e) => { const r = await send('Runtime.evaluate', { expression: `(async()=>{${e}})()`, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || '?'); return r.result?.result?.value; };
+try {
+  await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable'); await send('Runtime.addBinding', { name: '__foto' }); await send('Network.setBlockedURLs', { urls: ['*supabase.co*', '*supabase-js*'] });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.WebSocket = class { constructor() { throw new Error("uji: tanpa jaringan"); } };' }); // room pemain memakai WebSocket, yang tidak ikut terblokir di atas
+  await send('Emulation.setDeviceMetricsOverride', { width: +W, height: +H, deviceScaleFactor: 1, mobile: false }); await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/` });
+  let ok = 0; for (let i = 0; i < 160 && !ok; i++) { await tidur(500); ok = await js('return !!window.__dolan?.KOTA?.ready').catch(() => 0); } if (!ok) throw new Error('game tidak siap');
+  await js(`document.getElementById('btnPlay').click(); for (let i = 0; i < 8; i++) { await new Promise(r => setTimeout(r, 400)); for (const b of document.querySelectorAll('button')) if (b.offsetParent && /^(Langsung jalan|Lewati|LEWATI|Nanti saja|Pakai ini|Nanti)$/.test(b.textContent.trim())) b.click(); } __dolan.DLG.on = false;
+    window.tidur = (ms) => new Promise((r) => setTimeout(r, ms)); window.foto = (n) => new Promise((r) => { window.__fotoOk = r; __foto(n); });
+    window.ke = async (x, z, jam) => { const D = __dolan; if (jam != null) D.setMin(jam * 60); D.P.pos.set(x, 0, z); await D.KOTA.settle(x, z); D.P.pos.set(x, D.groundY(x, z), z); await tidur(1200); if (jam != null) D.setMin(jam * 60); await tidur(300); };
+    // rata-rata waktu satu gambar, GPU ikut ditunggu (readPixels), dalam milidetik
+    window.ukur = async (n = 40) => { const D = __dolan, g = D.renderer.getContext(), b = new Uint8Array(4), L = []; for (let i = 0; i < n; i++) { const t = performance.now(); D.step(1, 1 / 60); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); L.push(performance.now() - t); if (i % 8 === 0) await tidur(0); } L.sort((a, b) => a - b); return { ms: +L[n >> 1].toFixed(2), panggilan: D.renderer.info.render.calls, segitiga: D.renderer.info.render.triangles }; };`);
+  console.log(JSON.stringify(await js(fs.readFileSync(SKRIP, 'utf8')), null, 1)); console.log(galat.size ? [...galat].join('\n') : 'tidak ada galat'); await tidur(100); selesai(0);
+} catch (e) { console.log('GAGAL', e.message, [...galat].join('\n')); selesai(1); }

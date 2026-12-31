@@ -25,12 +25,14 @@ export function createSungai({ scene, lam, canvasTex, offsetLine, shapeGeo, airM
     const n = p.length / 2, mir = min(LANDAI, -y * 0.75), D = []; let s = 0;
     const arah = (i) => { const x0 = p[((i - 1 + n) % n) * 2], z0 = p[((i - 1 + n) % n) * 2 + 1], x = p[i * 2], z = p[i * 2 + 1], x1 = p[((i + 1) % n) * 2], z1 = p[((i + 1) % n) * 2 + 1]; let a = hypot(x - x0, z - z0) || 1, b = hypot(x1 - x, z1 - z) || 1, nx = -(z - z0) / a - (z1 - z) / b, nz = (x - x0) / a + (x1 - x) / b, l = hypot(nx, nz) || 1; return [nx / l, nz / l]; };
     const sg = (() => { let k = 0; for (let i = 0; i < n; i++) { const [a, b] = arah(i); k += S.di(p[i * 2] + a * 0.4, p[i * 2 + 1] + b * 0.4) ? 1 : -1; } return k >= 0 ? 1 : -1; })();
-    for (let i = 0; i < n; i++) { const [a, b] = arah(i); let m = mir; for (const t of [1, 0.6, 0.3, 0.12]) { m = mir * t; if (S.di(p[i * 2] + a * sg * m * 1.8, p[i * 2 + 1] + b * sg * m * 1.8)) break; } D.push([p[i * 2] + a * sg * m, p[i * 2 + 1] + b * sg * m]); }
+    // sisi yang menempel ke poligon sungai lain bukan tepi. Di ujungnya kaki talud mengikuti garis sambungan, supaya bertemu dengan talud poligon sebelah
+    const sisi = (i) => { const j = (i + 1) % n, dx = p[j * 2] - p[i * 2], dz = p[j * 2 + 1] - p[i * 2 + 1], L = hypot(dx, dz) || 1; return { x: dx / L, z: dz / L, luar: S.di((p[i * 2] + p[j * 2]) / 2 + dz / L * sg * 0.7, (p[i * 2 + 1] + p[j * 2 + 1]) / 2 - dx / L * sg * 0.7) }; }, tepi = Array.from({ length: n }, (_, i) => sisi(i));
+    for (let i = 0; i < n; i++) { const q = tepi[(i - 1 + n) % n], r = tepi[i], temu = q.luar !== r.luar, [a, b] = !temu ? arah(i) : r.luar ? [r.x * sg, r.z * sg] : [-q.x * sg, -q.z * sg]; let m = mir; for (const t of [1, 0.6, 0.3, 0.12]) { m = mir * t; if (temu || S.di(p[i * 2] + a * sg * m * 1.8, p[i * 2 + 1] + b * sg * m * 1.8)) break; } D.push([p[i * 2] + a * sg * m, p[i * 2 + 1] + b * sg * m]); }
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, ax = p[i * 2], az = p[i * 2 + 1], bx = p[j * 2], bz = p[j * 2 + 1], L = hypot(bx - ax, bz - az); if (L < 0.01) continue;
-      const mx = (ax + bx) / 2, mz = (az + bz) / 2, ox = (bz - az) / L * sg, oz = -(bx - ax) / L * sg; // ke luar
-      const s1 = s + L, k = B.pos.length / 3, y1 = y - 0.7; const luar = S.di(mx + ox * 0.7, mz + oz * 0.7); // sambungan dua poligon sungai, bukan tepi
-      if (!luar) { B.pos.push(ax, 0.01, az, bx, 0.01, bz, D[i][0], y1, D[i][1], D[j][0], y1, D[j][1]); B.uv.push(s / 3, 0, s1 / 3, 0, s / 3, 1.7, s1 / 3, 1.7); for (const c of [1, 1, 0.55, 0.55]) B.col.push(c, c, c); if (sg > 0) B.idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); else B.idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+      const s1 = s + L, k = B.pos.length / 3, y1 = y - 0.7;
+      if (!tepi[i].luar) { const { x: ux, z: uz } = tepi[i], e = tepi[(i - 1 + n) % n].luar ? 0.15 : 0, f = tepi[j].luar ? 0.15 : 0; // di sambungan kedua talud saling menumpuk sedikit, titik petanya tidak persis sama
+        B.pos.push(ax - ux * e, 0.01, az - uz * e, bx + ux * f, 0.01, bz + uz * f, D[i][0] - ux * e, y1, D[i][1] - uz * e, D[j][0] + ux * f, y1, D[j][1] + uz * f); B.uv.push(s / 3, 0, s1 / 3, 0, s / 3, 1.7, s1 / 3, 1.7); for (const c of [1, 1, 0.55, 0.55]) B.col.push(c, c, c); if (sg > 0) B.idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); else B.idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
       s = s1;
     }
   }
